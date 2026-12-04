@@ -1,0 +1,215 @@
+--!strict
+-- Mobile-first & mouse-friendly tap-to-select and drag-and-drop controller for the active 6x3 grid.
+
+local CollectionService = game:GetService("CollectionService")
+local RunService = game:GetService("RunService")
+local UserInputService = game:GetService("UserInputService")
+local Workspace = game:GetService("Workspace")
+
+local Trove = require("@packages/Trove")
+local PerfUtil = require("@shared/Devkit/PerfUtil")
+local StudioBridge = require("@shared/Devkit/StudioBridge")
+local GameConfig = require("@shared/Modules/GameConfig")
+
+local ArenaController = require("./ArenaController")
+local MatchStateController = require("./MatchStateController")
+
+local DRAG_THRESHOLD_PX = 14
+local RAYCAST_LENGTH = 250
+
+local GridInputController = {}
+
+local controllerTrove = Trove.new()
+local started = false
+
+-- Module-level reusable RaycastParams (zero per-frame allocations)
+local tileRaycastParams = PerfUtil.createExcludeRaycastParams(false)
+tileRaycastParams.FilterType = Enum.RaycastFilterType.Include
+
+local pointerActive = false
+local activeTouchInput: InputObject? = nil
+local pressScreenPos = Vector2.zero
+local pressTileIndex: number? = nil
+local isDragging = false
+local hoveredTileIndex: number? = nil
+
+local function refreshTileFilter(): ()
+	tileRaycastParams.FilterDescendantsInstances =
+		CollectionService:GetTagged(ArenaController.ACTIVE_TILE_TAG)
+end
+
+local function raycastActiveTile(screenPosition: Vector2): number?
+	local camera = Workspace.CurrentCamera
+	if camera == nil then
+		return nil
+	end
+	local unitRay = camera:ViewportPointToRay(screenPosition.X, screenPosition.Y)
+	local result =
+		Workspace:Raycast(unitRay.Origin, unitRay.Direction * RAYCAST_LENGTH, tileRaycastParams)
+	if result == nil or result.Instance == nil then
+		return nil
+	end
+	local tileIndex = result.Instance:GetAttribute("TileIndex")
+	if type(tileIndex) == "number" and tileIndex >= 1 and tileIndex <= GameConfig.GRID_SIZE then
+		return tileIndex
+	end
+	return nil
+end
+
+local function resetPointerState(): ()
+	pointerActive = false
+	activeTouchInput = nil
+	pressTileIndex = nil
+	isDragging = false
+	hoveredTileIndex = nil
+	MatchStateController.setDragState(nil, nil)
+end
+
+local function isPointerBeginInput(input: InputObject): boolean
+	return input.UserInputType == Enum.UserInputType.MouseButton1
+		or input.UserInputType == Enum.UserInputType.Touch
+end
+
+local function onInputBegan(input: InputObject, gameProcessedEvent: boolean): ()
+	if gameProcessedEvent then
+		return
+	end
+	if not isPointerBeginInput(input) then
+		return
+	end
+	if pointerActive then
+		return
+	end
+
+	local state = MatchStateController.matchStateAtom()
+	if state.status ~= "Active" then
+		return
+	end
+
+	local pos = Vector2.new(input.Position.X, input.Position.Y)
+	local hitTile = raycastActiveTile(pos)
+
+	pointerActive = true
+	activeTouchInput = if input.UserInputType == Enum.UserInputType.Touch then input else nil
+	pressScreenPos = pos
+	pressTileIndex = hitTile
+	isDragging = false
+	hoveredTileIndex = hitTile
+end
+
+local function onInputChanged(input: InputObject, _gameProcessedEvent: boolean): ()
+	if not pointerActive then
+		return
+	end
+
+	if activeTouchInput ~= nil then
+		if input ~= activeTouchInput then
+			return
+		end
+	elseif input.UserInputType ~= Enum.UserInputType.MouseMovement then
+		return
+	end
+
+	local fromTile = pressTileIndex
+	if fromTile == nil then
+		return
+	end
+
+	local state = MatchStateController.matchStateAtom()
+	if state.status ~= "Active" or state.tiles[fromTile] == nil then
+		return
+	end
+
+	local pos = Vector2.new(input.Position.X, input.Position.Y)
+	if not isDragging then
+		if (pos - pressScreenPos).Magnitude >= DRAG_THRESHOLD_PX then
+			isDragging = true
+		else
+			return
+		end
+	end
+
+	local nextHover = raycastActiveTile(pos)
+	if nextHover ~= hoveredTileIndex or MatchStateController.draggingFromTileAtom() ~= fromTile then
+		hoveredTileIndex = nextHover
+		MatchStateController.setDragState(fromTile, nextHover)
+	end
+end
+
+local function onInputEnded(input: InputObject, _gameProcessedEvent: boolean): ()
+	if not pointerActive then
+		return
+	end
+
+	if activeTouchInput ~= nil then
+		if input ~= activeTouchInput then
+			return
+		end
+	elseif input.UserInputType ~= Enum.UserInputType.MouseButton1 then
+		return
+	end
+
+	local releasePos = Vector2.new(input.Position.X, input.Position.Y)
+	local releaseTile = raycastActiveTile(releasePos)
+	local fromTile = pressTileIndex
+	local wasDragging = isDragging
+
+	resetPointerState()
+
+	local state = MatchStateController.matchStateAtom()
+	if state.status ~= "Active" then
+		return
+	end
+
+	if wasDragging then
+		if fromTile ~= nil and releaseTile ~= nil and releaseTile ~= fromTile then
+			MatchStateController.moveOrSwapTile(fromTile, releaseTile)
+			MatchStateController.setSelectedTile(releaseTile)
+		end
+		return
+	end
+
+	-- Tap / click behavior
+	if releaseTile == nil or state.tiles[releaseTile] == nil then
+		MatchStateController.setSelectedTile(nil)
+		return
+	end
+
+	local currentSelected = MatchStateController.selectedTileAtom()
+	if currentSelected == releaseTile then
+		MatchStateController.setSelectedTile(nil)
+	else
+		MatchStateController.setSelectedTile(releaseTile)
+	end
+end
+
+function GridInputController.Init(_registry: { [string]: any }): ()
+	debug.setmemorycategory("GridInputController")
+end
+
+function GridInputController.Start(): ()
+	if started then
+		return
+	end
+	started = true
+
+	refreshTileFilter()
+	controllerTrove:Connect(
+		CollectionService:GetInstanceAddedSignal(ArenaController.ACTIVE_TILE_TAG),
+		refreshTileFilter
+	)
+	controllerTrove:Connect(
+		CollectionService:GetInstanceRemovedSignal(ArenaController.ACTIVE_TILE_TAG),
+		refreshTileFilter
+	)
+
+	controllerTrove:Connect(UserInputService.InputBegan, onInputBegan)
+	controllerTrove:Connect(UserInputService.InputChanged, onInputChanged)
+	controllerTrove:Connect(UserInputService.InputEnded, onInputEnded)
+end
+
+if __STUDIO_DEV__ ~= false and RunService:IsStudio() then
+	return StudioBridge.expose("GridInputController", GridInputController)
+end
+
+return GridInputController
