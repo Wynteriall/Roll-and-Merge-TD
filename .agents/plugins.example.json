@@ -1,0 +1,10 @@
+{
+  "entries": [
+    {
+      "path": "<ABSOLUTE_PATH_TO_ROBLOX_DEVKIT>/plugins",
+      "include_only": [
+        "roblox-devkit"
+      ]
+    }
+  ]
+}
