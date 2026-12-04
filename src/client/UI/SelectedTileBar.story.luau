@@ -11,7 +11,9 @@ return {
 	},
 	story = function(props: { controls: { [string]: any } })
 		local view = Vide.source(HudHelpers.createMockView())
-		local selected = Vide.source((props.controls.selectedTile or 1) :: number?)
+		local selected = Vide.derive(function(): number?
+			return HudHelpers.readControl(props.controls.selectedTile, 1)
+		end)
 		return SelectedTileBar({
 			matchState = view,
 			selectedTile = selected,

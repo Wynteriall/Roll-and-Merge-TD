@@ -11,8 +11,9 @@ return {
 	},
 	story = function(props: { controls: { [string]: any } })
 		local view = Vide.source(HudHelpers.createMockView())
-		local visible =
-			Vide.source(if props.controls.visible ~= nil then props.controls.visible else true)
+		local visible = Vide.derive(function(): boolean
+			return HudHelpers.readControl(props.controls.visible, true)
+		end)
 		return UpgradesPanel({
 			matchState = view,
 			visible = visible,

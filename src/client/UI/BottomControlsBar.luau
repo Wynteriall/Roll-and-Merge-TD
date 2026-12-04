@@ -5,6 +5,7 @@
 local Vide = require("@packages/Vide")
 local Theme = require("@shared/Devkit/Theme")
 local GameConfig = require("@shared/Modules/GameConfig")
+local MatchLogic = require("@shared/Modules/MatchLogic")
 local MatchStateController = require("../Controllers/MatchStateController")
 local HudHelpers = require("./HudHelpers")
 
@@ -24,17 +25,18 @@ local function BottomControlsBar(props: BottomControlsBarProps): Frame
 	local matchState = props.matchState
 
 	local function summonEnabled(): boolean
-		return HudHelpers.canSummon(matchState())
+		return MatchLogic.canSummon(HudHelpers.asReadView(matchState()))
 	end
 
 	local function mythicEnabled(): boolean
-		return HudHelpers.getMythicRecipeFlags(matchState()).canCraft
+		return MatchLogic.canCraftMythic(HudHelpers.asReadView(matchState()))
 	end
 
 	return create("Frame")({
 		Name = "BottomControlsBar",
 		LayoutOrder = 3,
 		Size = UDim2.new(1, 0, 0, 68),
+		Active = true,
 		BackgroundColor3 = Theme.Colors.Surface,
 		BorderSizePixel = 0,
 
@@ -71,7 +73,7 @@ local function BottomControlsBar(props: BottomControlsBarProps): Frame
 			end,
 			BorderSizePixel = 0,
 			AutoButtonColor = summonEnabled,
-			Active = summonEnabled,
+			Active = true,
 			Font = Theme.Typography.HeadingFont,
 			TextSize = Theme.Typography.BodySize,
 			TextColor3 = function()
@@ -81,8 +83,8 @@ local function BottomControlsBar(props: BottomControlsBarProps): Frame
 			end,
 			TextWrapped = true,
 			Text = function()
-				local view = matchState()
-				if not HudHelpers.hasSummonSlot(view) then
+				local readView = HudHelpers.asReadView(matchState())
+				if not MatchLogic.hasAnySummonSlot(readView) then
 					return "SUMMON\n(Board Full)"
 				end
 				return string.format("SUMMON\n%d Stones", GameConfig.SUMMON_COST)
@@ -94,7 +96,7 @@ local function BottomControlsBar(props: BottomControlsBarProps): Frame
 			end,
 
 			create("UIFlexItem")({
-				FlexMode = Enum.UIFlexMode.Grow,
+				FlexMode = Enum.UIFlexMode.Fill,
 			}),
 
 			create("UICorner")({
@@ -116,7 +118,7 @@ local function BottomControlsBar(props: BottomControlsBarProps): Frame
 			end,
 			BorderSizePixel = 0,
 			AutoButtonColor = mythicEnabled,
-			Active = mythicEnabled,
+			Active = true,
 			Font = Theme.Typography.HeadingFont,
 			TextSize = Theme.Typography.CaptionSize,
 			TextColor3 = function()
@@ -142,7 +144,7 @@ local function BottomControlsBar(props: BottomControlsBarProps): Frame
 			end,
 
 			create("UIFlexItem")({
-				FlexMode = Enum.UIFlexMode.Grow,
+				FlexMode = Enum.UIFlexMode.Fill,
 			}),
 
 			create("UICorner")({
@@ -165,6 +167,7 @@ local function BottomControlsBar(props: BottomControlsBarProps): Frame
 					else Theme.Colors.SurfaceHover
 			end,
 			BorderSizePixel = 0,
+			Active = true,
 			Font = Theme.Typography.HeadingFont,
 			TextSize = Theme.Typography.BodySize,
 			TextColor3 = function()
@@ -180,7 +183,7 @@ local function BottomControlsBar(props: BottomControlsBarProps): Frame
 			end,
 
 			create("UIFlexItem")({
-				FlexMode = Enum.UIFlexMode.Grow,
+				FlexMode = Enum.UIFlexMode.Fill,
 			}),
 
 			create("UICorner")({

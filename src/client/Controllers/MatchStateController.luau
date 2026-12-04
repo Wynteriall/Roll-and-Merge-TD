@@ -17,10 +17,7 @@ type UnitId = MatchTypes.UnitId
 type UpgradeTrack = MatchTypes.UpgradeTrack
 type UpgradeLevels = MatchTypes.UpgradeLevels
 
-export type ClientTileView = {
-	unitId: UnitId,
-	count: number,
-}
+export type ClientTileView = MatchTypes.TileState
 
 export type ClientMatchView = {
 	synced: boolean,
@@ -93,6 +90,7 @@ local function applySnapshot(payload: NetTypes.MatchSnapshotPayload): ()
 		tiles[entry.TileIndex] = {
 			unitId = unitId,
 			count = entry.Count,
+			attackCooldown = 0,
 		}
 	end
 

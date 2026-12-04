@@ -10,13 +10,15 @@ return {
 		wave = 12,
 	},
 	story = function(props: { controls: { [string]: any } })
-		local view = HudHelpers.createMockView()
-		view.status = "Lost"
-		view.wave = props.controls.wave or 12
-		view.aliveMobs = view.mobCap
-		local stateSource = Vide.source(view)
+		local stateDerived = Vide.derive(function()
+			local view = HudHelpers.createMockView()
+			view.status = "Lost"
+			view.wave = HudHelpers.readControl(props.controls.wave, 12)
+			view.aliveMobs = view.mobCap
+			return view
+		end)
 		return LossOverlay({
-			matchState = stateSource,
+			matchState = stateDerived,
 			onRestart = function() end,
 		})
 	end,

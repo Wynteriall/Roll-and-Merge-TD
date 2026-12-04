@@ -211,4 +211,15 @@ test.suite("CombatLogic", function()
 			check.equal(fresh.luckyStones, GameConfig.STARTING_LUCKY_STONES)
 		end
 	)
+
+	test.case("unit attack cooldowns recover even when no enemies are alive", function()
+		local state = MatchLogic.createInitialState()
+		state.nextWaveCountdown = 100
+		state.tiles[1] = { unitId = "CommonA", count = 1, attackCooldown = 0.8 }
+		CombatLogic.stepCombat(state, 0.5)
+		local t1 = state.tiles[1]
+		check.is_true(t1 ~= nil and math.abs(t1.attackCooldown - 0.3) < 1e-6)
+		CombatLogic.stepCombat(state, 0.5)
+		check.is_true(t1 ~= nil and t1.attackCooldown == 0)
+	end)
 end)

@@ -24,6 +24,7 @@ local function LossOverlay(props: LossOverlayProps): Frame
 		Visible = function()
 			return matchState().status == "Lost"
 		end,
+		Active = true,
 		BackgroundColor3 = Theme.Colors.Background,
 		BackgroundTransparency = 0.35,
 		BorderSizePixel = 0,

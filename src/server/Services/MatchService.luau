@@ -196,93 +196,71 @@ function MatchService.Start(): ()
 		sendEnemyFrame(session)
 	end))
 
-	serviceTrove:Add(NetServer.Summon.On(function(player: Player)
+	local function runPlayerAction(
+		player: Player,
+		action: (PlayerSession) -> MatchTypes.ActionResult
+	): ()
 		local session = sessions[player]
 		if session == nil then
 			return
 		end
-		local result = MatchLogic.summon(session.state, session.rng)
+		local result = action(session)
 		if result.ok then
 			sendSnapshot(session)
 		end
+	end
+
+	serviceTrove:Add(NetServer.Summon.On(function(player: Player)
+		runPlayerAction(player, function(session: PlayerSession)
+			return MatchLogic.summon(session.state, session.rng)
+		end)
 	end))
 
 	serviceTrove:Add(
 		NetServer.MoveOrSwapTile.On(function(player: Player, payload: NetTypes.MoveOrSwapPayload)
-			local session = sessions[player]
-			if session == nil then
-				return
-			end
-			local result =
-				MatchLogic.moveOrSwapTile(session.state, payload.FromTile, payload.ToTile)
-			if result.ok then
-				sendSnapshot(session)
-			end
+			runPlayerAction(player, function(session: PlayerSession)
+				return MatchLogic.moveOrSwapTile(session.state, payload.FromTile, payload.ToTile)
+			end)
 		end)
 	)
 
 	serviceTrove:Add(
 		NetServer.MergeTile.On(function(player: Player, payload: NetTypes.TileIndexPayload)
-			local session = sessions[player]
-			if session == nil then
-				return
-			end
-			local result = MatchLogic.mergeTile(session.state, payload.TileIndex, session.rng)
-			if result.ok then
-				sendSnapshot(session)
-			end
+			runPlayerAction(player, function(session: PlayerSession)
+				return MatchLogic.mergeTile(session.state, payload.TileIndex, session.rng)
+			end)
 		end)
 	)
 
 	serviceTrove:Add(
 		NetServer.PeelRerollTile.On(function(player: Player, payload: NetTypes.TileIndexPayload)
-			local session = sessions[player]
-			if session == nil then
-				return
-			end
-			local result = MatchLogic.peelRerollTile(session.state, payload.TileIndex, session.rng)
-			if result.ok then
-				sendSnapshot(session)
-			end
+			runPlayerAction(player, function(session: PlayerSession)
+				return MatchLogic.peelRerollTile(session.state, payload.TileIndex, session.rng)
+			end)
 		end)
 	)
 
 	serviceTrove:Add(
 		NetServer.SellTileUnit.On(function(player: Player, payload: NetTypes.TileIndexPayload)
-			local session = sessions[player]
-			if session == nil then
-				return
-			end
-			local result = MatchLogic.sellTileUnit(session.state, payload.TileIndex)
-			if result.ok then
-				sendSnapshot(session)
-			end
+			runPlayerAction(player, function(session: PlayerSession)
+				return MatchLogic.sellTileUnit(session.state, payload.TileIndex)
+			end)
 		end)
 	)
 
 	serviceTrove:Add(NetServer.CraftMythic.On(function(player: Player)
-		local session = sessions[player]
-		if session == nil then
-			return
-		end
-		local result = MatchLogic.craftMythic(session.state)
-		if result.ok then
-			sendSnapshot(session)
-		end
+		runPlayerAction(player, function(session: PlayerSession)
+			return MatchLogic.craftMythic(session.state)
+		end)
 	end))
 
 	serviceTrove:Add(
 		NetServer.PurchaseUpgrade.On(
 			function(player: Player, payload: NetTypes.PurchaseUpgradePayload)
-				local session = sessions[player]
-				if session == nil then
-					return
-				end
-				local track: UpgradeTrack = payload.Track
-				local result = MatchLogic.purchaseUpgrade(session.state, track)
-				if result.ok then
-					sendSnapshot(session)
-				end
+				runPlayerAction(player, function(session: PlayerSession)
+					local track: UpgradeTrack = payload.Track
+					return MatchLogic.purchaseUpgrade(session.state, track)
+				end)
 			end
 		)
 	)

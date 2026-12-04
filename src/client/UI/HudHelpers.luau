@@ -1,13 +1,15 @@
 --!strict
--- Pure client-side HUD state queries derived from GameConfig and ClientMatchView.
+-- Thin UI helpers: bridges ClientMatchView into shared MatchLogic queries,
+-- provides reactive story control unwrapping (UI Labs + UiStoryMounter), and mock story data.
 
 local GameConfig = require("@shared/Modules/GameConfig")
+local MatchLogic = require("@shared/Modules/MatchLogic")
 local MatchTypes = require("@shared/Modules/MatchTypes")
 local MatchStateController = require("../Controllers/MatchStateController")
 
-type UnitId = MatchTypes.UnitId
-type UpgradeTrack = MatchTypes.UpgradeTrack
 type ClientMatchView = MatchStateController.ClientMatchView
+type MatchReadView = MatchTypes.MatchReadView
+type UnitId = MatchTypes.UnitId
 
 export type MythicRecipeFlags = {
 	hasLegendaryA: boolean,
@@ -18,120 +20,33 @@ export type MythicRecipeFlags = {
 
 local HudHelpers = {}
 
-function HudHelpers.isBoardFull(view: ClientMatchView): boolean
-	for i = 1, GameConfig.GRID_SIZE do
-		if view.tiles[i] == nil then
-			return false
-		end
-	end
-	return true
-end
-
-function HudHelpers.hasSummonSlot(view: ClientMatchView): boolean
-	if not HudHelpers.isBoardFull(view) then
-		return true
-	end
-	for i = 1, GameConfig.GRID_SIZE do
-		local tile = view.tiles[i]
-		if tile ~= nil then
-			local unitId: UnitId = tile.unitId
-			local def = GameConfig.getUnitDef(unitId)
-			if def.rarity ~= "Mythic" and tile.count < def.maxStack then
-				return true
-			end
-		end
-	end
-	return false
-end
-
-function HudHelpers.canSummon(view: ClientMatchView): boolean
-	return view.status == "Active"
-		and view.luckyStones >= GameConfig.SUMMON_COST
-		and HudHelpers.hasSummonSlot(view)
-end
-
-function HudHelpers.canMergeTile(view: ClientMatchView, tileIdx: number): boolean
-	if view.status ~= "Active" then
-		return false
-	end
-	local tile = view.tiles[tileIdx]
-	if tile == nil or tile.count ~= 3 then
-		return false
-	end
-	local unitId: UnitId = tile.unitId
-	local def = GameConfig.getUnitDef(unitId)
-	return GameConfig.getNextMergeRarity(def.rarity) ~= nil
-end
-
-function HudHelpers.canPeelRerollTile(view: ClientMatchView, tileIdx: number): boolean
-	if view.status ~= "Active" then
-		return false
-	end
-	local tile = view.tiles[tileIdx]
-	if tile == nil then
-		return false
-	end
-	local unitId: UnitId = tile.unitId
-	local def = GameConfig.getUnitDef(unitId)
-	local cost = GameConfig.PEEL_REROLL_COST_BY_RARITY[def.rarity]
-	if cost == nil or view.luckyStones < cost then
-		return false
-	end
-	if tile.count >= 2 and HudHelpers.isBoardFull(view) then
-		return false
-	end
-	return true
+function HudHelpers.asReadView(view: ClientMatchView): MatchReadView
+	return view :: any
 end
 
 function HudHelpers.getMythicRecipeFlags(view: ClientMatchView): MythicRecipeFlags
-	local hasLegendaryA = false
-	local hasEpicA = false
-	local hasCommonA = false
-	for i = 1, GameConfig.GRID_SIZE do
-		local tile = view.tiles[i]
-		if tile ~= nil and tile.count >= 1 then
-			if tile.unitId == "LegendaryA" then
-				hasLegendaryA = true
-			elseif tile.unitId == "EpicA" then
-				hasEpicA = true
-			elseif tile.unitId == "CommonA" then
-				hasCommonA = true
-			end
-		end
-	end
+	local readView = HudHelpers.asReadView(view)
+	local status = MatchLogic.getMythicRecipeStatus(readView)
 	return {
-		hasLegendaryA = hasLegendaryA,
-		hasEpicA = hasEpicA,
-		hasCommonA = hasCommonA,
-		canCraft = view.status == "Active" and hasLegendaryA and hasEpicA and hasCommonA,
+		hasLegendaryA = status["LegendaryA" :: UnitId] == true,
+		hasEpicA = status["EpicA" :: UnitId] == true,
+		hasCommonA = status["CommonA" :: UnitId] == true,
+		canCraft = MatchLogic.canCraftMythic(readView),
 	}
 end
 
-function HudHelpers.getUpgradeLevel(view: ClientMatchView, track: UpgradeTrack): number
-	if track == "StoneGenerator" then
-		return view.upgrades.StoneGenerator
-	elseif track == "SummonOdds" then
-		return view.upgrades.SummonOdds
-	elseif track == "BaseDamage" then
-		return view.upgrades.BaseDamage
+function HudHelpers.readControl<T>(control: any, fallback: T): T
+	if type(control) == "function" then
+		local value = control()
+		if value ~= nil then
+			return value :: T
+		end
+		return fallback
 	end
-	return view.upgrades.HighTierDamage
-end
-
-function HudHelpers.canAffordUpgrade(view: ClientMatchView, track: UpgradeTrack): boolean
-	if view.status ~= "Active" then
-		return false
+	if control ~= nil then
+		return control :: T
 	end
-	local level = HudHelpers.getUpgradeLevel(view, track)
-	local cost = GameConfig.getUpgradeCost(track, level)
-	if cost == nil then
-		return false
-	end
-	local currency = GameConfig.UPGRADE_CURRENCY[track]
-	if currency == "Gold" then
-		return view.gold >= cost
-	end
-	return view.luckyStones >= cost
+	return fallback
 end
 
 function HudHelpers.createMockView(): ClientMatchView
@@ -152,10 +67,10 @@ function HudHelpers.createMockView(): ClientMatchView
 		aliveMobs = 18,
 		mobCap = GameConfig.MOB_CAP,
 		tiles = {
-			[1] = { unitId = "CommonA", count = 3 },
-			[2] = { unitId = "EpicA", count = 1 },
-			[3] = { unitId = "LegendaryA", count = 1 },
-			[8] = { unitId = "RareB", count = 2 },
+			[1] = { unitId = "CommonA", count = 3, attackCooldown = 0 },
+			[2] = { unitId = "EpicA", count = 1, attackCooldown = 0 },
+			[3] = { unitId = "LegendaryA", count = 1, attackCooldown = 0 },
+			[8] = { unitId = "RareB", count = 2, attackCooldown = 0 },
 		},
 	}
 end

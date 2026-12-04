@@ -48,6 +48,14 @@ export type TileState = {
 	attackCooldown: number,
 }
 
+export type MatchReadView = {
+	status: MatchStatus,
+	gold: number,
+	luckyStones: number,
+	upgrades: UpgradeLevels,
+	tiles: { [number]: TileState? },
+}
+
 export type UpgradeLevels = {
 	StoneGenerator: number,
 	SummonOdds: number,

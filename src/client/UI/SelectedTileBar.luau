@@ -5,6 +5,7 @@
 local Vide = require("@packages/Vide")
 local Theme = require("@shared/Devkit/Theme")
 local GameConfig = require("@shared/Modules/GameConfig")
+local MatchLogic = require("@shared/Modules/MatchLogic")
 local MatchTypes = require("@shared/Modules/MatchTypes")
 local MatchStateController = require("../Controllers/MatchStateController")
 local HudHelpers = require("./HudHelpers")
@@ -41,7 +42,7 @@ local function makeActionButton(
 		AutoButtonColor = function()
 			return enabledFn()
 		end,
-		Active = enabledFn,
+		Active = true,
 		Font = Theme.Typography.HeadingFont,
 		TextSize = Theme.Typography.CaptionSize,
 		TextColor3 = function()
@@ -56,7 +57,7 @@ local function makeActionButton(
 		end,
 
 		create("UIFlexItem")({
-			FlexMode = Enum.UIFlexMode.Grow,
+			FlexMode = Enum.UIFlexMode.Fill,
 		}),
 
 		create("UICorner")({
@@ -91,6 +92,7 @@ local function SelectedTileBar(props: SelectedTileBarProps): Frame
 			local idx, tile = getSelectedTileInfo()
 			return idx ~= nil and tile ~= nil and matchState().status == "Active"
 		end,
+		Active = true,
 		BackgroundColor3 = Theme.Colors.Surface,
 		BorderSizePixel = 0,
 
@@ -147,7 +149,8 @@ local function SelectedTileBar(props: SelectedTileBarProps): Frame
 			end,
 			function()
 				local idx = selectedTile()
-				return idx ~= nil and HudHelpers.canMergeTile(matchState(), idx)
+				return idx ~= nil
+					and MatchLogic.canMergeTile(HudHelpers.asReadView(matchState()), idx)
 			end,
 			Theme.Colors.Success,
 			function()
@@ -176,7 +179,8 @@ local function SelectedTileBar(props: SelectedTileBarProps): Frame
 			end,
 			function()
 				local idx = selectedTile()
-				return idx ~= nil and HudHelpers.canPeelRerollTile(matchState(), idx)
+				return idx ~= nil
+					and MatchLogic.canPeelRerollTile(HudHelpers.asReadView(matchState()), idx)
 			end,
 			Theme.Colors.Accent,
 			function()

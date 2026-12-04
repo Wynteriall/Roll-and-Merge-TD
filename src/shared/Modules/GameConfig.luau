@@ -294,10 +294,6 @@ function GameConfig.getMythicResultUnit(): UnitId
 	return MYTHIC_RESULT_UNIT
 end
 
-function GameConfig.getUnitsInRarity(rarity: Rarity): { UnitId }
-	return UNITS_BY_RARITY[rarity]
-end
-
 function GameConfig.getNextMergeRarity(rarity: Rarity): Rarity?
 	return NEXT_MERGE_RARITY[rarity]
 end

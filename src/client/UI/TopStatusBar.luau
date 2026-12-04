@@ -26,11 +26,12 @@ local function makeStatCard(
 		Name = name,
 		LayoutOrder = layoutOrder,
 		Size = UDim2.fromOffset(148, 56),
+		Active = true,
 		BackgroundColor3 = Theme.Colors.Surface,
 		BorderSizePixel = 0,
 
 		create("UIFlexItem")({
-			FlexMode = Enum.UIFlexMode.Grow,
+			FlexMode = Enum.UIFlexMode.Fill,
 		}),
 
 		create("UICorner")({
@@ -53,7 +54,7 @@ local function makeStatCard(
 			FillDirection = Enum.FillDirection.Vertical,
 			HorizontalAlignment = Enum.HorizontalAlignment.Left,
 			VerticalAlignment = Enum.VerticalAlignment.Center,
-			Padding = UDim.new(0, 2),
+			Padding = UDim.new(0, Theme.Spacing.Xs),
 			SortOrder = Enum.SortOrder.LayoutOrder,
 		}),
 

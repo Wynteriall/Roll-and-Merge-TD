@@ -109,7 +109,15 @@ function CombatLogic.stepCombat(state: MatchState, dt: number): CombatStepResult
 		return result
 	end
 
-	-- 4. Unified-target stack combat
+	-- 4. Tick unit attack cooldowns even during empty inter-wave gaps
+	for tileIdx = 1, GameConfig.GRID_SIZE do
+		local tile = state.tiles[tileIdx]
+		if tile ~= nil and tile.attackCooldown > 0 then
+			tile.attackCooldown = math.max(0, tile.attackCooldown - dt)
+		end
+	end
+
+	-- 5. Unified-target stack combat
 	local enemyCount = #state.enemies
 	if enemyCount > 0 then
 		local enemyX = table.create(enemyCount) :: { number }
@@ -122,55 +130,52 @@ function CombatLogic.stepCombat(state: MatchState, dt: number): CombatStepResult
 
 		for tileIdx = 1, GameConfig.GRID_SIZE do
 			local tile = state.tiles[tileIdx]
-			if tile ~= nil and tile.count > 0 then
-				tile.attackCooldown = math.max(0, tile.attackCooldown - dt)
-				if tile.attackCooldown <= 0 then
-					local unitId: UnitId = tile.unitId
-					local def = GameConfig.getUnitDef(unitId)
-					local tilePos = TrackGeometry.getTilePosition("Active", tileIdx)
-					local rangeSq = def.range * def.range
+			if tile ~= nil and tile.count > 0 and tile.attackCooldown <= 0 then
+				local unitId: UnitId = tile.unitId
+				local def = GameConfig.getUnitDef(unitId)
+				local tilePos = TrackGeometry.getTilePosition("Active", tileIdx)
+				local rangeSq = def.range * def.range
 
-					local bestIdx: number? = nil
-					local bestDist = -1
-					for eIdx = 1, enemyCount do
-						local enemy = state.enemies[eIdx]
-						if enemy.hp > 0 then
-							local dx = enemyX[eIdx] - tilePos.x
-							local dz = enemyZ[eIdx] - tilePos.z
-							if (dx * dx + dz * dz) <= rangeSq then
-								if enemy.totalDistanceTraveled > bestDist then
-									bestDist = enemy.totalDistanceTraveled
-									bestIdx = eIdx
-								end
+				local bestIdx: number? = nil
+				local bestDist = -1
+				for eIdx = 1, enemyCount do
+					local enemy = state.enemies[eIdx]
+					if enemy.hp > 0 then
+						local dx = enemyX[eIdx] - tilePos.x
+						local dz = enemyZ[eIdx] - tilePos.z
+						if (dx * dx + dz * dz) <= rangeSq then
+							if enemy.totalDistanceTraveled > bestDist then
+								bestDist = enemy.totalDistanceTraveled
+								bestIdx = eIdx
 							end
 						end
 					end
+				end
 
-					if bestIdx ~= nil then
-						local target = state.enemies[bestIdx]
-						local mult = GameConfig.getDamageMultiplierForRarity(
-							def.rarity,
-							state.upgrades.BaseDamage,
-							state.upgrades.HighTierDamage
-						)
-						local totalDamage = def.damage * tile.count * mult
-						target.hp -= totalDamage
-						tile.attackCooldown = 1 / def.attackRate
+				if bestIdx ~= nil then
+					local target = state.enemies[bestIdx]
+					local mult = GameConfig.getDamageMultiplierForRarity(
+						def.rarity,
+						state.upgrades.BaseDamage,
+						state.upgrades.HighTierDamage
+					)
+					local totalDamage = def.damage * tile.count * mult
+					target.hp -= totalDamage
+					tile.attackCooldown = 1 / def.attackRate
 
-						table.insert(result.shots, {
-							tileIndex = tileIdx,
+					table.insert(result.shots, {
+						tileIndex = tileIdx,
+						enemyId = target.id,
+						damage = totalDamage,
+						unitId = unitId,
+					})
+
+					if target.hp <= 0 then
+						state.gold += target.killGold
+						table.insert(result.kills, {
 							enemyId = target.id,
-							damage = totalDamage,
-							unitId = unitId,
+							goldAwarded = target.killGold,
 						})
-
-						if target.hp <= 0 then
-							state.gold += target.killGold
-							table.insert(result.kills, {
-								enemyId = target.id,
-								goldAwarded = target.killGold,
-							})
-						end
 					end
 				end
 			end

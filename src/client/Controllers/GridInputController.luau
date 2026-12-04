@@ -164,7 +164,6 @@ local function onInputEnded(input: InputObject, _gameProcessedEvent: boolean): (
 	if wasDragging then
 		if fromTile ~= nil and releaseTile ~= nil and releaseTile ~= fromTile then
 			MatchStateController.moveOrSwapTile(fromTile, releaseTile)
-			MatchStateController.setSelectedTile(releaseTile)
 		end
 		return
 	end

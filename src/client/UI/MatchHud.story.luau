@@ -11,17 +11,21 @@ return {
 		selectedTile = 1,
 	},
 	story = function(props: { controls: { [string]: any } })
-		local mock = HudHelpers.createMockView()
-		if props.controls.lost == true then
-			mock.status = "Lost"
-			mock.aliveMobs = mock.mobCap
-		end
-		local stateSource = Vide.source(mock)
-		local selectedSource = Vide.source((props.controls.selectedTile or 1) :: number?)
+		local stateDerived = Vide.derive(function()
+			local mock = HudHelpers.createMockView()
+			if HudHelpers.readControl(props.controls.lost, false) then
+				mock.status = "Lost"
+				mock.aliveMobs = mock.mobCap
+			end
+			return mock
+		end)
+		local selectedDerived = Vide.derive(function(): number?
+			return HudHelpers.readControl(props.controls.selectedTile, 1)
+		end)
 		local scaleSource = Vide.source(1)
 		return MatchHud({
-			matchState = stateSource,
-			selectedTile = selectedSource,
+			matchState = stateDerived,
+			selectedTile = selectedDerived,
 			viewportScale = scaleSource,
 			onSummon = function() end,
 			onCraftMythic = function() end,

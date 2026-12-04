@@ -24,8 +24,6 @@ local ArenaController = {}
 ArenaController.ACTIVE_TILE_TAG = ACTIVE_TILE_TAG
 
 local controllerTrove = Trove.new()
-local arenaFolder: Folder? = nil
-local activeTileParts: { [number]: BasePart } = {}
 local started = false
 
 local function makeStaticPart(
@@ -60,7 +58,6 @@ local function buildArenaGeometry(): ()
 	folder.Name = ARENA_FOLDER_NAME
 	folder.Parent = Workspace
 	controllerTrove:Add(folder)
-	arenaFolder = folder
 
 	-- Base arena floor slab
 	local floorWidth = (TrackGeometry.TRACK_HALF_X + TrackGeometry.TRACK_WIDTH) * 2 + 12
@@ -119,7 +116,6 @@ local function buildArenaGeometry(): ()
 	activeFolder.Name = "ActiveGrid"
 	activeFolder.Parent = folder
 
-	table.clear(activeTileParts)
 	for tileIdx = 1, GameConfig.GRID_SIZE do
 		local pos = TrackGeometry.getTilePosition("Active", tileIdx)
 		local isCheckerAlt = ((pos.col + pos.row) % 2) == 0
@@ -143,7 +139,6 @@ local function buildArenaGeometry(): ()
 		outline.Parent = tilePart
 
 		tilePart.Parent = activeFolder
-		activeTileParts[tileIdx] = tilePart
 	end
 
 	-- Dormant opposing 6x3 grid (co-op layout placeholder)
@@ -223,7 +218,7 @@ local function disableDefaultPlayerControls(): ()
 		return
 	end
 
-	task.spawn(function()
+	controllerTrove:Add(task.spawn(function()
 		local playerScripts = localPlayer:WaitForChild("PlayerScripts", 5)
 		if playerScripts == nil then
 			return
@@ -240,24 +235,16 @@ local function disableDefaultPlayerControls(): ()
 				end
 			end)
 		end
-	end)
+	end))
 
 	if localPlayer.Character ~= nil then
 		suppressCharacterMovement(localPlayer.Character)
 	end
 	controllerTrove:Connect(localPlayer.CharacterAdded, function(character: Model)
-		task.defer(function()
+		controllerTrove:Add(task.defer(function()
 			suppressCharacterMovement(character)
-		end)
+		end))
 	end)
-end
-
-function ArenaController.getActiveTilePart(tileIdx: number): BasePart?
-	return activeTileParts[tileIdx]
-end
-
-function ArenaController.getArenaFolder(): Folder?
-	return arenaFolder
 end
 
 function ArenaController.Init(_registry: { [string]: any }): ()

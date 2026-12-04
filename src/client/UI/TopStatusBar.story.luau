@@ -13,14 +13,16 @@ return {
 		luckyStones = 35,
 	},
 	story = function(props: { controls: { [string]: any } })
-		local view = HudHelpers.createMockView()
-		view.wave = props.controls.wave or view.wave
-		view.aliveMobs = props.controls.aliveMobs or view.aliveMobs
-		view.gold = props.controls.gold or view.gold
-		view.luckyStones = props.controls.luckyStones or view.luckyStones
-		local stateSource = Vide.source(view)
+		local stateDerived = Vide.derive(function()
+			local view = HudHelpers.createMockView()
+			view.wave = HudHelpers.readControl(props.controls.wave, view.wave)
+			view.aliveMobs = HudHelpers.readControl(props.controls.aliveMobs, view.aliveMobs)
+			view.gold = HudHelpers.readControl(props.controls.gold, view.gold)
+			view.luckyStones = HudHelpers.readControl(props.controls.luckyStones, view.luckyStones)
+			return view
+		end)
 		return TopStatusBar({
-			matchState = stateSource,
+			matchState = stateDerived,
 		})
 	end,
 }

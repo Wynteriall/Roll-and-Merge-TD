@@ -5,6 +5,7 @@
 local Vide = require("@packages/Vide")
 local Theme = require("@shared/Devkit/Theme")
 local GameConfig = require("@shared/Modules/GameConfig")
+local MatchLogic = require("@shared/Modules/MatchLogic")
 local MatchTypes = require("@shared/Modules/MatchTypes")
 local MatchStateController = require("../Controllers/MatchStateController")
 local HudHelpers = require("./HudHelpers")
@@ -34,7 +35,7 @@ local function makeUpgradeButton(
 	local activeColor = if currency == "Gold" then Theme.Colors.Warning else Theme.Colors.Accent
 
 	local function isEnabled(): boolean
-		return HudHelpers.canAffordUpgrade(matchState(), track)
+		return MatchLogic.canPurchaseUpgrade(HudHelpers.asReadView(matchState()), track)
 	end
 
 	return create("TextButton")({
@@ -46,7 +47,7 @@ local function makeUpgradeButton(
 		end,
 		BorderSizePixel = 0,
 		AutoButtonColor = isEnabled,
-		Active = isEnabled,
+		Active = true,
 		Font = Theme.Typography.HeadingFont,
 		TextSize = Theme.Typography.CaptionSize,
 		TextColor3 = function()
@@ -54,8 +55,8 @@ local function makeUpgradeButton(
 		end,
 		TextWrapped = true,
 		Text = function()
-			local view = matchState()
-			local level = HudHelpers.getUpgradeLevel(view, track)
+			local readView = HudHelpers.asReadView(matchState())
+			local level = MatchLogic.getUpgradeLevel(readView, track) or 1
 			local cost = GameConfig.getUpgradeCost(track, level)
 			local statText = statFormatter(level)
 			if cost == nil then
@@ -70,7 +71,7 @@ local function makeUpgradeButton(
 		end,
 
 		create("UIFlexItem")({
-			FlexMode = Enum.UIFlexMode.Grow,
+			FlexMode = Enum.UIFlexMode.Fill,
 		}),
 
 		create("UICorner")({
@@ -92,6 +93,7 @@ local function UpgradesPanel(props: UpgradesPanelProps): Frame
 		LayoutOrder = 2,
 		Size = UDim2.new(1, 0, 0, 78),
 		Visible = props.visible,
+		Active = true,
 		BackgroundColor3 = Theme.Colors.Surface,
 		BorderSizePixel = 0,
 
