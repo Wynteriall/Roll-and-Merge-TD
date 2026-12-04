@@ -8,9 +8,12 @@ if __STUDIO_DEV__ ~= false and RunService:IsStudio() then
 end
 
 local PerfController = require("@self/Devkit/PerfController")
+local MatchStateController = require("@self/Controllers/MatchStateController")
 
 -- Register game-specific Controllers from ./Controllers/ here in startup order.
-local modules: { { name: string, mod: any } } = {}
+local modules: { { name: string, mod: any } } = {
+	{ name = "MatchStateController", mod = MatchStateController },
+}
 
 if __STUDIO_DEV__ ~= false and RunService:IsStudio() then
 	table.insert(modules, { name = "PerfController", mod = PerfController })

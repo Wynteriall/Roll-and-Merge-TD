@@ -1,0 +1,318 @@
+--!strict
+-- Server-authoritative Solo match runner backed by MatchLogic, CombatLogic, and Blink.
+
+local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+
+local Trove = require("@packages/Trove")
+local PerfMonitor = require("@shared/Devkit/PerfMonitor")
+local StudioBridge = require("@shared/Devkit/StudioBridge")
+local NetServer = require("@shared/Generated/Net/Server")
+local NetTypes = require("@shared/Generated/Net/Types")
+local CombatLogic = require("@shared/Modules/CombatLogic")
+local GameConfig = require("@shared/Modules/GameConfig")
+local MatchLogic = require("@shared/Modules/MatchLogic")
+local MatchTypes = require("@shared/Modules/MatchTypes")
+
+type MatchState = MatchTypes.MatchState
+type UnitId = MatchTypes.UnitId
+type UpgradeTrack = MatchTypes.UpgradeTrack
+
+type PlayerSession = {
+	player: Player,
+	state: MatchState,
+	snapshotAccum: number,
+	enemyAccum: number,
+	lastEnemyCount: number,
+	rng: () -> number,
+}
+
+local SNAPSHOT_SYNC_INTERVAL = 0.1
+local ENEMY_SYNC_INTERVAL = 1 / 15
+local MAX_STEP_DT = 0.25
+
+local MatchService = {}
+
+local serviceTrove = Trove.new()
+local sessions: { [Player]: PlayerSession } = {}
+local started = false
+
+local function buildSnapshotPayload(state: MatchState): NetTypes.MatchSnapshotPayload
+	local tileList: { NetTypes.TileSnapshot } = {}
+	for tileIdx = 1, GameConfig.GRID_SIZE do
+		local tile = state.tiles[tileIdx]
+		if tile ~= nil and tile.count > 0 then
+			local unitId: UnitId = tile.unitId
+			table.insert(tileList, {
+				TileIndex = tileIdx,
+				UnitId = unitId,
+				Count = tile.count,
+			})
+		end
+	end
+
+	return {
+		Status = state.status,
+		Wave = state.wave,
+		NextWaveCountdown = math.max(0, state.nextWaveCountdown),
+		Gold = math.max(0, math.floor(state.gold)),
+		LuckyStones = math.max(0, math.floor(state.luckyStones)),
+		StoneGeneratorProgress = math.clamp(state.stoneGeneratorProgress, 0, 0.9999),
+		StoneGenLevel = state.upgrades.StoneGenerator,
+		SummonOddsLevel = state.upgrades.SummonOdds,
+		BaseDamageLevel = state.upgrades.BaseDamage,
+		HighTierDamageLevel = state.upgrades.HighTierDamage,
+		AliveMobs = #state.enemies,
+		MobCap = GameConfig.MOB_CAP,
+		Tiles = tileList,
+	}
+end
+
+local function buildEnemyFramePayload(state: MatchState): NetTypes.EnemyFramePayload
+	local enemies = state.enemies
+	local list: { NetTypes.EnemySnapshot } = table.create(#enemies) :: { NetTypes.EnemySnapshot }
+	for i = 1, #enemies do
+		local enemy = enemies[i]
+		list[i] = {
+			Id = enemy.id,
+			Distance = enemy.totalDistanceTraveled,
+			Hp = math.max(0, enemy.hp),
+			MaxHp = enemy.maxHp,
+		}
+	end
+	return {
+		Enemies = list,
+	}
+end
+
+local function sendSnapshot(session: PlayerSession): ()
+	session.snapshotAccum = 0
+	NetServer.MatchSnapshot.Fire(session.player, buildSnapshotPayload(session.state))
+end
+
+local function sendEnemyFrame(session: PlayerSession): ()
+	session.enemyAccum = 0
+	session.lastEnemyCount = #session.state.enemies
+	NetServer.EnemyFrame.Fire(session.player, buildEnemyFramePayload(session.state))
+end
+
+local function createSession(player: Player): PlayerSession
+	local existing = sessions[player]
+	if existing ~= nil then
+		return existing
+	end
+	local randomGen = Random.new()
+	local session: PlayerSession = {
+		player = player,
+		state = MatchLogic.createInitialState(),
+		snapshotAccum = 0,
+		enemyAccum = 0,
+		lastEnemyCount = 0,
+		rng = function(): number
+			return randomGen:NextNumber()
+		end,
+	}
+	sessions[player] = session
+	sendSnapshot(session)
+	sendEnemyFrame(session)
+	return session
+end
+
+local function removeSession(player: Player): ()
+	sessions[player] = nil
+end
+
+local function onHeartbeat(rawDt: number): ()
+	local dt = math.min(rawDt, MAX_STEP_DT)
+	if dt <= 0 then
+		return
+	end
+
+	for _, session in pairs(sessions) do
+		local state = session.state
+		if state.status == "Active" then
+			local gainedStones = MatchLogic.tickStoneGenerator(state, dt)
+			local step = CombatLogic.stepCombat(state, dt)
+
+			if #step.shots > 0 then
+				local shotPayloads: { NetTypes.ShotSnapshot } =
+					table.create(#step.shots) :: { NetTypes.ShotSnapshot }
+				for i = 1, #step.shots do
+					local shot = step.shots[i]
+					shotPayloads[i] = {
+						TileIndex = shot.tileIndex,
+						EnemyId = shot.enemyId,
+					}
+				end
+				NetServer.ShotBatch.Fire(session.player, { Shots = shotPayloads })
+			end
+
+			session.snapshotAccum += dt
+			local stateChanged = gainedStones > 0
+				or step.waveStarted ~= nil
+				or #step.kills > 0
+				or step.lostNow
+				or #state.enemies ~= session.lastEnemyCount
+
+			if stateChanged or session.snapshotAccum >= SNAPSHOT_SYNC_INTERVAL then
+				sendSnapshot(session)
+			end
+
+			session.enemyAccum += dt
+			local hasEnemies = #state.enemies > 0
+			local countChanged = #state.enemies ~= session.lastEnemyCount
+			if (hasEnemies and session.enemyAccum >= ENEMY_SYNC_INTERVAL) or countChanged then
+				sendEnemyFrame(session)
+			end
+		end
+	end
+end
+
+function MatchService.Init(_registry: { [string]: any }): ()
+	debug.setmemorycategory("MatchService")
+end
+
+function MatchService.Start(): ()
+	if started then
+		return
+	end
+	started = true
+
+	serviceTrove:Connect(Players.PlayerAdded, function(player: Player)
+		createSession(player)
+	end)
+
+	serviceTrove:Connect(Players.PlayerRemoving, function(player: Player)
+		removeSession(player)
+	end)
+
+	for _, player in ipairs(Players:GetPlayers()) do
+		createSession(player)
+	end
+
+	serviceTrove:Add(NetServer.RequestInitialSync.On(function(player: Player)
+		local session = createSession(player)
+		sendSnapshot(session)
+		sendEnemyFrame(session)
+	end))
+
+	serviceTrove:Add(NetServer.Summon.On(function(player: Player)
+		local session = sessions[player]
+		if session == nil then
+			return
+		end
+		local result = MatchLogic.summon(session.state, session.rng)
+		if result.ok then
+			sendSnapshot(session)
+		end
+	end))
+
+	serviceTrove:Add(
+		NetServer.MoveOrSwapTile.On(function(player: Player, payload: NetTypes.MoveOrSwapPayload)
+			local session = sessions[player]
+			if session == nil then
+				return
+			end
+			local result =
+				MatchLogic.moveOrSwapTile(session.state, payload.FromTile, payload.ToTile)
+			if result.ok then
+				sendSnapshot(session)
+			end
+		end)
+	)
+
+	serviceTrove:Add(
+		NetServer.MergeTile.On(function(player: Player, payload: NetTypes.TileIndexPayload)
+			local session = sessions[player]
+			if session == nil then
+				return
+			end
+			local result = MatchLogic.mergeTile(session.state, payload.TileIndex, session.rng)
+			if result.ok then
+				sendSnapshot(session)
+			end
+		end)
+	)
+
+	serviceTrove:Add(
+		NetServer.PeelRerollTile.On(function(player: Player, payload: NetTypes.TileIndexPayload)
+			local session = sessions[player]
+			if session == nil then
+				return
+			end
+			local result = MatchLogic.peelRerollTile(session.state, payload.TileIndex, session.rng)
+			if result.ok then
+				sendSnapshot(session)
+			end
+		end)
+	)
+
+	serviceTrove:Add(
+		NetServer.SellTileUnit.On(function(player: Player, payload: NetTypes.TileIndexPayload)
+			local session = sessions[player]
+			if session == nil then
+				return
+			end
+			local result = MatchLogic.sellTileUnit(session.state, payload.TileIndex)
+			if result.ok then
+				sendSnapshot(session)
+			end
+		end)
+	)
+
+	serviceTrove:Add(NetServer.CraftMythic.On(function(player: Player)
+		local session = sessions[player]
+		if session == nil then
+			return
+		end
+		local result = MatchLogic.craftMythic(session.state)
+		if result.ok then
+			sendSnapshot(session)
+		end
+	end))
+
+	serviceTrove:Add(
+		NetServer.PurchaseUpgrade.On(
+			function(player: Player, payload: NetTypes.PurchaseUpgradePayload)
+				local session = sessions[player]
+				if session == nil then
+					return
+				end
+				local track: UpgradeTrack = payload.Track
+				local result = MatchLogic.purchaseUpgrade(session.state, track)
+				if result.ok then
+					sendSnapshot(session)
+				end
+			end
+		)
+	)
+
+	serviceTrove:Add(NetServer.RestartMatch.On(function(player: Player)
+		local session = sessions[player]
+		if session == nil then
+			return
+		end
+		session.state = MatchLogic.resetMatchState()
+		session.snapshotAccum = 0
+		session.enemyAccum = 0
+		session.lastEnemyCount = 0
+		sendSnapshot(session)
+		sendEnemyFrame(session)
+	end))
+
+	serviceTrove:Connect(
+		RunService.Heartbeat,
+		PerfMonitor.wrapDt("MatchService.Heartbeat", onHeartbeat)
+	)
+end
+
+function MatchService.getSessionState(player: Player): MatchState?
+	local session = sessions[player]
+	return if session ~= nil then session.state else nil
+end
+
+if __STUDIO_DEV__ ~= false and RunService:IsStudio() then
+	return StudioBridge.expose("MatchService", MatchService)
+end
+
+return MatchService

@@ -162,20 +162,323 @@ local Queue: any = {
 local SerdesEvent = "?"
 local SerdesThread: thread?
 Queue.Reliable[0] = table.create(256)
-export type PingPayload = { Seq: number }
-function SerdesFunctions.ReadEVENT_Ping(): ({ Seq: number })
-	-- Read BLOCK: 4 bytes
-	local BLOCK_START = Read(4)
+Queue.Reliable[1] = table.create(256)
+Queue.Reliable[2] = table.create(256)
+Queue.Reliable[3] = table.create(256)
+Queue.Reliable[4] = table.create(256)
+Queue.Reliable[5] = table.create(256)
+Queue.Reliable[6] = table.create(256)
+Queue.Reliable[7] = table.create(256)
+Queue.Reliable[8] = table.create(256)
+export type MatchStatusEnum = ("Active" | "Lost")
+export type UpgradeTrackEnum = ("StoneGenerator" | "SummonOdds" | "BaseDamage" | "HighTierDamage")
+export type UnitIdEnum = ("CommonA" | "CommonB" | "CommonC" | "RareA" | "RareB" | "RareC" | "EpicA" | "EpicB" | "EpicC" | "LegendaryA" | "LegendaryB" | "LegendaryC" | "MythicX")
+export type MoveOrSwapPayload = { FromTile: number, ToTile: number }
+export type TileIndexPayload = { TileIndex: number }
+export type PurchaseUpgradePayload = { Track: ("StoneGenerator" | "SummonOdds" | "BaseDamage" | "HighTierDamage") }
+export type TileSnapshot = { TileIndex: number, UnitId: ("CommonA" | "CommonB" | "CommonC" | "RareA" | "RareB" | "RareC" | "EpicA" | "EpicB" | "EpicC" | "LegendaryA" | "LegendaryB" | "LegendaryC" | "MythicX"), Count: number }
+export type MatchSnapshotPayload = { Status: ("Active" | "Lost"), Wave: number, NextWaveCountdown: number, Gold: number, LuckyStones: number, StoneGeneratorProgress: number, StoneGenLevel: number, SummonOddsLevel: number, BaseDamageLevel: number, HighTierDamageLevel: number, AliveMobs: number, MobCap: number, Tiles: { { TileIndex: number, UnitId: ("CommonA" | "CommonB" | "CommonC" | "RareA" | "RareB" | "RareC" | "EpicA" | "EpicB" | "EpicC" | "LegendaryA" | "LegendaryB" | "LegendaryC" | "MythicX"), Count: number } } }
+export type EnemySnapshot = { Id: number, Distance: number, Hp: number, MaxHp: number }
+export type EnemyFramePayload = { Enemies: { { Id: number, Distance: number, Hp: number, MaxHp: number } } }
+export type ShotSnapshot = { TileIndex: number, EnemyId: number }
+export type ShotBatchPayload = { Shots: { { TileIndex: number, EnemyId: number } } }
+function SerdesFunctions.ReadEVENT_RequestInitialSync(): (nil)
+	return nil
+end
+
+function SerdesFunctions.ReadEVENT_Summon(): (nil)
+	return nil
+end
+
+function SerdesFunctions.ReadEVENT_MoveOrSwapTile(): ({ FromTile: number, ToTile: number })
+	-- Read BLOCK: 2 bytes
+	local BLOCK_START = Read(2)
 	local Value = {} :: any
-	Value.Seq = buffer.readu32(RecieveBuffer, BLOCK_START + 0)
+	Value.FromTile = buffer.readu8(RecieveBuffer, BLOCK_START + 0)
+	Value.ToTile = buffer.readu8(RecieveBuffer, BLOCK_START + 1)
 	return Value
+end
+
+function SerdesFunctions.ReadEVENT_MergeTile(): ({ TileIndex: number })
+	-- Read BLOCK: 1 bytes
+	local BLOCK_START = Read(1)
+	local Value = {} :: any
+	Value.TileIndex = buffer.readu8(RecieveBuffer, BLOCK_START + 0)
+	return Value
+end
+
+function SerdesFunctions.ReadEVENT_PeelRerollTile(): ({ TileIndex: number })
+	-- Read BLOCK: 1 bytes
+	local BLOCK_START = Read(1)
+	local Value = {} :: any
+	Value.TileIndex = buffer.readu8(RecieveBuffer, BLOCK_START + 0)
+	return Value
+end
+
+function SerdesFunctions.ReadEVENT_SellTileUnit(): ({ TileIndex: number })
+	-- Read BLOCK: 1 bytes
+	local BLOCK_START = Read(1)
+	local Value = {} :: any
+	Value.TileIndex = buffer.readu8(RecieveBuffer, BLOCK_START + 0)
+	return Value
+end
+
+function SerdesFunctions.ReadEVENT_CraftMythic(): (nil)
+	return nil
+end
+
+function SerdesFunctions.ReadEVENT_PurchaseUpgrade(): ({ Track: ("StoneGenerator" | "SummonOdds" | "BaseDamage" | "HighTierDamage") })
+	-- Read BLOCK: 1 bytes
+	local BLOCK_START = Read(1)
+	local Value = {} :: any
+	Value.Track = true :: any
+	local Index = buffer.readu8(RecieveBuffer, BLOCK_START + 0)
+	if Index == 0 then
+		Value.Track = "StoneGenerator"
+	elseif Index == 1 then
+		Value.Track = "SummonOdds"
+	elseif Index == 2 then
+		Value.Track = "BaseDamage"
+	elseif Index == 3 then
+		Value.Track = "HighTierDamage"
+	else
+		error(`Unexpected enum: {Index}`)
+	end
+	return Value
+end
+
+function SerdesFunctions.ReadEVENT_RestartMatch(): (nil)
+	return nil
+end
+
+function SerdesFunctions.WriteEVENT_MatchSnapshot(Value: { Status: ("Active" | "Lost"), Wave: number, NextWaveCountdown: number, Gold: number, LuckyStones: number, StoneGeneratorProgress: number, StoneGenLevel: number, SummonOddsLevel: number, BaseDamageLevel: number, HighTierDamageLevel: number, AliveMobs: number, MobCap: number, Tiles: { { TileIndex: number, UnitId: ("CommonA" | "CommonB" | "CommonC" | "RareA" | "RareB" | "RareC" | "EpicA" | "EpicB" | "EpicC" | "LegendaryA" | "LegendaryB" | "LegendaryC" | "MythicX"), Count: number } } }): ()
+	-- Allocate BLOCK: 30 bytes
+	local BLOCK_START = Allocate(30)
+	buffer.writeu8(SendBuffer, BLOCK_START + 0, 9)
+	if Value.Status == "Active" then
+		buffer.writeu8(SendBuffer, BLOCK_START + 1, 0)
+	elseif Value.Status == "Lost" then
+		buffer.writeu8(SendBuffer, BLOCK_START + 1, 1)
+	else
+		error(`Unexpected enum: {Value.Status}, expected one of "Active" or "Lost".`)
+	end
+	if typeof(Value.Wave) ~= "number" then
+		error(`Expected Value.Wave to be of type number, got {type(Value.Wave)} instead.`)
+	end
+	buffer.writeu16(SendBuffer, BLOCK_START + 2, Value.Wave)
+	if typeof(Value.NextWaveCountdown) ~= "number" then
+		error(`Expected Value.NextWaveCountdown to be of type number, got {type(Value.NextWaveCountdown)} instead.`)
+	end
+	buffer.writef32(SendBuffer, BLOCK_START + 4, Value.NextWaveCountdown)
+	if typeof(Value.Gold) ~= "number" then
+		error(`Expected Value.Gold to be of type number, got {type(Value.Gold)} instead.`)
+	end
+	buffer.writeu32(SendBuffer, BLOCK_START + 8, Value.Gold)
+	if typeof(Value.LuckyStones) ~= "number" then
+		error(`Expected Value.LuckyStones to be of type number, got {type(Value.LuckyStones)} instead.`)
+	end
+	buffer.writeu32(SendBuffer, BLOCK_START + 12, Value.LuckyStones)
+	if typeof(Value.StoneGeneratorProgress) ~= "number" then
+		error(`Expected Value.StoneGeneratorProgress to be of type number, got {type(Value.StoneGeneratorProgress)} instead.`)
+	end
+	buffer.writef32(SendBuffer, BLOCK_START + 16, Value.StoneGeneratorProgress)
+	if typeof(Value.StoneGenLevel) ~= "number" then
+		error(`Expected Value.StoneGenLevel to be of type number, got {type(Value.StoneGenLevel)} instead.`)
+	end
+	buffer.writeu8(SendBuffer, BLOCK_START + 20, Value.StoneGenLevel)
+	if typeof(Value.SummonOddsLevel) ~= "number" then
+		error(`Expected Value.SummonOddsLevel to be of type number, got {type(Value.SummonOddsLevel)} instead.`)
+	end
+	buffer.writeu8(SendBuffer, BLOCK_START + 21, Value.SummonOddsLevel)
+	if typeof(Value.BaseDamageLevel) ~= "number" then
+		error(`Expected Value.BaseDamageLevel to be of type number, got {type(Value.BaseDamageLevel)} instead.`)
+	end
+	buffer.writeu8(SendBuffer, BLOCK_START + 22, Value.BaseDamageLevel)
+	if typeof(Value.HighTierDamageLevel) ~= "number" then
+		error(`Expected Value.HighTierDamageLevel to be of type number, got {type(Value.HighTierDamageLevel)} instead.`)
+	end
+	buffer.writeu8(SendBuffer, BLOCK_START + 23, Value.HighTierDamageLevel)
+	if typeof(Value.AliveMobs) ~= "number" then
+		error(`Expected Value.AliveMobs to be of type number, got {type(Value.AliveMobs)} instead.`)
+	end
+	buffer.writeu16(SendBuffer, BLOCK_START + 24, Value.AliveMobs)
+	if typeof(Value.MobCap) ~= "number" then
+		error(`Expected Value.MobCap to be of type number, got {type(Value.MobCap)} instead.`)
+	end
+	buffer.writeu16(SendBuffer, BLOCK_START + 26, Value.MobCap)
+	-- START ARRAY
+	buffer.writeu16(SendBuffer, BLOCK_START + 28, #Value.Tiles)
+		-- Allocate BLOCK: 3 bytes
+	local ARRAY_START_1 = Allocate(3 * #Value.Tiles)
+	for Index = 1, #Value.Tiles do
+		local Item_1 = Value.Tiles[Index]
+		if typeof(Item_1.TileIndex) ~= "number" then
+			error(`Expected Item_1.TileIndex to be of type number, got {type(Item_1.TileIndex)} instead.`)
+		end
+		-- Allocate 1
+		local OPERATION_OFFSET_0 = ARRAY_START_1
+		ARRAY_START_1 += 1
+		buffer.writeu8(SendBuffer, OPERATION_OFFSET_0, Item_1.TileIndex)
+		-- Allocate 1
+		local OPERATION_OFFSET_1 = ARRAY_START_1
+		ARRAY_START_1 += 1
+		if Item_1.UnitId == "CommonA" then
+			buffer.writeu8(SendBuffer, OPERATION_OFFSET_1, 0)
+		elseif Item_1.UnitId == "CommonB" then
+			buffer.writeu8(SendBuffer, OPERATION_OFFSET_1, 1)
+		elseif Item_1.UnitId == "CommonC" then
+			buffer.writeu8(SendBuffer, OPERATION_OFFSET_1, 2)
+		elseif Item_1.UnitId == "RareA" then
+			buffer.writeu8(SendBuffer, OPERATION_OFFSET_1, 3)
+		elseif Item_1.UnitId == "RareB" then
+			buffer.writeu8(SendBuffer, OPERATION_OFFSET_1, 4)
+		elseif Item_1.UnitId == "RareC" then
+			buffer.writeu8(SendBuffer, OPERATION_OFFSET_1, 5)
+		elseif Item_1.UnitId == "EpicA" then
+			buffer.writeu8(SendBuffer, OPERATION_OFFSET_1, 6)
+		elseif Item_1.UnitId == "EpicB" then
+			buffer.writeu8(SendBuffer, OPERATION_OFFSET_1, 7)
+		elseif Item_1.UnitId == "EpicC" then
+			buffer.writeu8(SendBuffer, OPERATION_OFFSET_1, 8)
+		elseif Item_1.UnitId == "LegendaryA" then
+			buffer.writeu8(SendBuffer, OPERATION_OFFSET_1, 9)
+		elseif Item_1.UnitId == "LegendaryB" then
+			buffer.writeu8(SendBuffer, OPERATION_OFFSET_1, 10)
+		elseif Item_1.UnitId == "LegendaryC" then
+			buffer.writeu8(SendBuffer, OPERATION_OFFSET_1, 11)
+		elseif Item_1.UnitId == "MythicX" then
+			buffer.writeu8(SendBuffer, OPERATION_OFFSET_1, 12)
+		else
+			error(`Unexpected enum: {Item_1.UnitId}, expected one of "CommonA" or "CommonB" or "CommonC" or "RareA" or "RareB" or "RareC" or "EpicA" or "EpicB" or "EpicC" or "LegendaryA" or "LegendaryB" or "LegendaryC" or "MythicX".`)
+		end
+		if typeof(Item_1.Count) ~= "number" then
+			error(`Expected Item_1.Count to be of type number, got {type(Item_1.Count)} instead.`)
+		end
+		-- Allocate 1
+		local OPERATION_OFFSET_2 = ARRAY_START_1
+		ARRAY_START_1 += 1
+		buffer.writeu8(SendBuffer, OPERATION_OFFSET_2, Item_1.Count)
+	end
+	-- END ARRAY
+end
+
+function SerdesFunctions.WriteEVENT_EnemyFrame(Value: { Enemies: { { Id: number, Distance: number, Hp: number, MaxHp: number } } }): ()
+	-- Allocate BLOCK: 3 bytes
+	local BLOCK_START = Allocate(3)
+	buffer.writeu8(SendBuffer, BLOCK_START + 0, 10)
+	-- START ARRAY
+	buffer.writeu16(SendBuffer, BLOCK_START + 1, #Value.Enemies)
+		-- Allocate BLOCK: 16 bytes
+	local ARRAY_START_1 = Allocate(16 * #Value.Enemies)
+	for Index = 1, #Value.Enemies do
+		local Item_1 = Value.Enemies[Index]
+		if typeof(Item_1.Id) ~= "number" then
+			error(`Expected Item_1.Id to be of type number, got {type(Item_1.Id)} instead.`)
+		end
+		-- Allocate 4
+		local OPERATION_OFFSET_0 = ARRAY_START_1
+		ARRAY_START_1 += 4
+		buffer.writeu32(SendBuffer, OPERATION_OFFSET_0, Item_1.Id)
+		if typeof(Item_1.Distance) ~= "number" then
+			error(`Expected Item_1.Distance to be of type number, got {type(Item_1.Distance)} instead.`)
+		end
+		-- Allocate 4
+		local OPERATION_OFFSET_1 = ARRAY_START_1
+		ARRAY_START_1 += 4
+		buffer.writef32(SendBuffer, OPERATION_OFFSET_1, Item_1.Distance)
+		if typeof(Item_1.Hp) ~= "number" then
+			error(`Expected Item_1.Hp to be of type number, got {type(Item_1.Hp)} instead.`)
+		end
+		-- Allocate 4
+		local OPERATION_OFFSET_2 = ARRAY_START_1
+		ARRAY_START_1 += 4
+		buffer.writef32(SendBuffer, OPERATION_OFFSET_2, Item_1.Hp)
+		if typeof(Item_1.MaxHp) ~= "number" then
+			error(`Expected Item_1.MaxHp to be of type number, got {type(Item_1.MaxHp)} instead.`)
+		end
+		-- Allocate 4
+		local OPERATION_OFFSET_3 = ARRAY_START_1
+		ARRAY_START_1 += 4
+		buffer.writef32(SendBuffer, OPERATION_OFFSET_3, Item_1.MaxHp)
+	end
+	-- END ARRAY
+end
+
+function SerdesFunctions.WriteEVENT_ShotBatch(Value: { Shots: { { TileIndex: number, EnemyId: number } } }): ()
+	-- Allocate BLOCK: 3 bytes
+	local BLOCK_START = Allocate(3)
+	buffer.writeu8(SendBuffer, BLOCK_START + 0, 0)
+	-- START ARRAY
+	buffer.writeu16(SendBuffer, BLOCK_START + 1, #Value.Shots)
+		-- Allocate BLOCK: 5 bytes
+	local ARRAY_START_1 = Allocate(5 * #Value.Shots)
+	for Index = 1, #Value.Shots do
+		local Item_1 = Value.Shots[Index]
+		if typeof(Item_1.TileIndex) ~= "number" then
+			error(`Expected Item_1.TileIndex to be of type number, got {type(Item_1.TileIndex)} instead.`)
+		end
+		-- Allocate 1
+		local OPERATION_OFFSET_0 = ARRAY_START_1
+		ARRAY_START_1 += 1
+		buffer.writeu8(SendBuffer, OPERATION_OFFSET_0, Item_1.TileIndex)
+		if typeof(Item_1.EnemyId) ~= "number" then
+			error(`Expected Item_1.EnemyId to be of type number, got {type(Item_1.EnemyId)} instead.`)
+		end
+		-- Allocate 4
+		local OPERATION_OFFSET_1 = ARRAY_START_1
+		ARRAY_START_1 += 4
+		buffer.writeu32(SendBuffer, OPERATION_OFFSET_1, Item_1.EnemyId)
+	end
+	-- END ARRAY
 end
 
 if not RunService:IsRunning() then
 	local NOOP = function() end
 	local Returns = table.freeze({
-	Ping = {
+	RequestInitialSync = {
 		On = NOOP
+	},
+	Summon = {
+		On = NOOP
+	},
+	MoveOrSwapTile = {
+		On = NOOP
+	},
+	MergeTile = {
+		On = NOOP
+	},
+	PeelRerollTile = {
+		On = NOOP
+	},
+	SellTileUnit = {
+		On = NOOP
+	},
+	CraftMythic = {
+		On = NOOP
+	},
+	PurchaseUpgrade = {
+		On = NOOP
+	},
+	RestartMatch = {
+		On = NOOP
+	},
+	MatchSnapshot = {
+		Fire = NOOP,
+		FireAll = NOOP,
+		FireList = NOOP,
+		FireExcept = NOOP
+	},
+	EnemyFrame = {
+		Fire = NOOP,
+		FireAll = NOOP,
+		FireList = NOOP,
+		FireExcept = NOOP
+	},
+	ShotBatch = {
+		Fire = NOOP,
+		FireAll = NOOP,
+		FireList = NOOP,
+		FireExcept = NOOP
 	},
 	})
 	return Returns :: BLINK_EVENTS_SYMBOL
@@ -240,15 +543,103 @@ Reliable.OnServerEvent:Connect(function(Player: Player, Buffer: buffer, Instance
 		local BLOCK_START = Read(1)
 		local Index = buffer.readu8(RecieveBuffer, BLOCK_START + 0)
 		if Index == 0 then
-			local Value: { Seq: number } = SerdesFunctions.ReadEVENT_Ping()
+			local Value: nil = SerdesFunctions.ReadEVENT_RequestInitialSync()
 			if Events.Reliable[0] ~= nil then
-				SerdesEvent = "Ping"
+				SerdesEvent = "RequestInitialSync"
 				Events.Reliable[0](Player, Value)
 			else
 				if #Queue.Reliable[0] > 256 then
-					warn("[Blink]: Event queue of \"Ping\" exceeded 256, did you forget to implement a listener?")
+					warn("[Blink]: Event queue of \"RequestInitialSync\" exceeded 256, did you forget to implement a listener?")
 				end
 				table.insert(Queue.Reliable[0], {Player, Value} :: {any})
+			end
+		elseif Index == 1 then
+			local Value: nil = SerdesFunctions.ReadEVENT_Summon()
+			if Events.Reliable[1] ~= nil then
+				SerdesEvent = "Summon"
+				Events.Reliable[1](Player, Value)
+			else
+				if #Queue.Reliable[1] > 256 then
+					warn("[Blink]: Event queue of \"Summon\" exceeded 256, did you forget to implement a listener?")
+				end
+				table.insert(Queue.Reliable[1], {Player, Value} :: {any})
+			end
+		elseif Index == 2 then
+			local Value: { FromTile: number, ToTile: number } = SerdesFunctions.ReadEVENT_MoveOrSwapTile()
+			if Events.Reliable[2] ~= nil then
+				SerdesEvent = "MoveOrSwapTile"
+				Events.Reliable[2](Player, Value)
+			else
+				if #Queue.Reliable[2] > 256 then
+					warn("[Blink]: Event queue of \"MoveOrSwapTile\" exceeded 256, did you forget to implement a listener?")
+				end
+				table.insert(Queue.Reliable[2], {Player, Value} :: {any})
+			end
+		elseif Index == 3 then
+			local Value: { TileIndex: number } = SerdesFunctions.ReadEVENT_MergeTile()
+			if Events.Reliable[3] ~= nil then
+				SerdesEvent = "MergeTile"
+				Events.Reliable[3](Player, Value)
+			else
+				if #Queue.Reliable[3] > 256 then
+					warn("[Blink]: Event queue of \"MergeTile\" exceeded 256, did you forget to implement a listener?")
+				end
+				table.insert(Queue.Reliable[3], {Player, Value} :: {any})
+			end
+		elseif Index == 4 then
+			local Value: { TileIndex: number } = SerdesFunctions.ReadEVENT_PeelRerollTile()
+			if Events.Reliable[4] ~= nil then
+				SerdesEvent = "PeelRerollTile"
+				Events.Reliable[4](Player, Value)
+			else
+				if #Queue.Reliable[4] > 256 then
+					warn("[Blink]: Event queue of \"PeelRerollTile\" exceeded 256, did you forget to implement a listener?")
+				end
+				table.insert(Queue.Reliable[4], {Player, Value} :: {any})
+			end
+		elseif Index == 5 then
+			local Value: { TileIndex: number } = SerdesFunctions.ReadEVENT_SellTileUnit()
+			if Events.Reliable[5] ~= nil then
+				SerdesEvent = "SellTileUnit"
+				Events.Reliable[5](Player, Value)
+			else
+				if #Queue.Reliable[5] > 256 then
+					warn("[Blink]: Event queue of \"SellTileUnit\" exceeded 256, did you forget to implement a listener?")
+				end
+				table.insert(Queue.Reliable[5], {Player, Value} :: {any})
+			end
+		elseif Index == 6 then
+			local Value: nil = SerdesFunctions.ReadEVENT_CraftMythic()
+			if Events.Reliable[6] ~= nil then
+				SerdesEvent = "CraftMythic"
+				Events.Reliable[6](Player, Value)
+			else
+				if #Queue.Reliable[6] > 256 then
+					warn("[Blink]: Event queue of \"CraftMythic\" exceeded 256, did you forget to implement a listener?")
+				end
+				table.insert(Queue.Reliable[6], {Player, Value} :: {any})
+			end
+		elseif Index == 7 then
+			local Value: { Track: ("StoneGenerator" | "SummonOdds" | "BaseDamage" | "HighTierDamage") } = SerdesFunctions.ReadEVENT_PurchaseUpgrade()
+			if Events.Reliable[7] ~= nil then
+				SerdesEvent = "PurchaseUpgrade"
+				Events.Reliable[7](Player, Value)
+			else
+				if #Queue.Reliable[7] > 256 then
+					warn("[Blink]: Event queue of \"PurchaseUpgrade\" exceeded 256, did you forget to implement a listener?")
+				end
+				table.insert(Queue.Reliable[7], {Player, Value} :: {any})
+			end
+		elseif Index == 8 then
+			local Value: nil = SerdesFunctions.ReadEVENT_RestartMatch()
+			if Events.Reliable[8] ~= nil then
+				SerdesEvent = "RestartMatch"
+				Events.Reliable[8](Player, Value)
+			else
+				if #Queue.Reliable[8] > 256 then
+					warn("[Blink]: Event queue of \"RestartMatch\" exceeded 256, did you forget to implement a listener?")
+				end
+				table.insert(Queue.Reliable[8], {Player, Value} :: {any})
 			end
 		end
 	end
@@ -275,8 +666,8 @@ end)
 local Returns = table.freeze({
 	StepReplication = StepReplication,
 
-	Ping = {
-		On = function(Listener: (Player: Player, Value: { Seq: number }) -> ()): () -> ()
+	RequestInitialSync = {
+		On = function(Listener: (Player: Player, Value: nil) -> ()): () -> ()
 			Events.Reliable[0] = Listener
 			for Index, Arguments in Queue.Reliable[0] do
 				Listener(table.unpack(Arguments))
@@ -288,6 +679,247 @@ local Returns = table.freeze({
 				end
 			end
 		end
+	},
+	Summon = {
+		On = function(Listener: (Player: Player, Value: nil) -> ()): () -> ()
+			Events.Reliable[1] = Listener
+			for Index, Arguments in Queue.Reliable[1] do
+				Listener(table.unpack(Arguments))
+			end
+			Queue.Reliable[1] = {}
+			return function (): ()
+				if Events.Reliable[1] == Listener then
+					Events.Reliable[1] = nil
+				end
+			end
+		end
+	},
+	MoveOrSwapTile = {
+		On = function(Listener: (Player: Player, Value: { FromTile: number, ToTile: number }) -> ()): () -> ()
+			Events.Reliable[2] = Listener
+			for Index, Arguments in Queue.Reliable[2] do
+				Listener(table.unpack(Arguments))
+			end
+			Queue.Reliable[2] = {}
+			return function (): ()
+				if Events.Reliable[2] == Listener then
+					Events.Reliable[2] = nil
+				end
+			end
+		end
+	},
+	MergeTile = {
+		On = function(Listener: (Player: Player, Value: { TileIndex: number }) -> ()): () -> ()
+			Events.Reliable[3] = Listener
+			for Index, Arguments in Queue.Reliable[3] do
+				Listener(table.unpack(Arguments))
+			end
+			Queue.Reliable[3] = {}
+			return function (): ()
+				if Events.Reliable[3] == Listener then
+					Events.Reliable[3] = nil
+				end
+			end
+		end
+	},
+	PeelRerollTile = {
+		On = function(Listener: (Player: Player, Value: { TileIndex: number }) -> ()): () -> ()
+			Events.Reliable[4] = Listener
+			for Index, Arguments in Queue.Reliable[4] do
+				Listener(table.unpack(Arguments))
+			end
+			Queue.Reliable[4] = {}
+			return function (): ()
+				if Events.Reliable[4] == Listener then
+					Events.Reliable[4] = nil
+				end
+			end
+		end
+	},
+	SellTileUnit = {
+		On = function(Listener: (Player: Player, Value: { TileIndex: number }) -> ()): () -> ()
+			Events.Reliable[5] = Listener
+			for Index, Arguments in Queue.Reliable[5] do
+				Listener(table.unpack(Arguments))
+			end
+			Queue.Reliable[5] = {}
+			return function (): ()
+				if Events.Reliable[5] == Listener then
+					Events.Reliable[5] = nil
+				end
+			end
+		end
+	},
+	CraftMythic = {
+		On = function(Listener: (Player: Player, Value: nil) -> ()): () -> ()
+			Events.Reliable[6] = Listener
+			for Index, Arguments in Queue.Reliable[6] do
+				Listener(table.unpack(Arguments))
+			end
+			Queue.Reliable[6] = {}
+			return function (): ()
+				if Events.Reliable[6] == Listener then
+					Events.Reliable[6] = nil
+				end
+			end
+		end
+	},
+	PurchaseUpgrade = {
+		On = function(Listener: (Player: Player, Value: { Track: ("StoneGenerator" | "SummonOdds" | "BaseDamage" | "HighTierDamage") }) -> ()): () -> ()
+			Events.Reliable[7] = Listener
+			for Index, Arguments in Queue.Reliable[7] do
+				Listener(table.unpack(Arguments))
+			end
+			Queue.Reliable[7] = {}
+			return function (): ()
+				if Events.Reliable[7] == Listener then
+					Events.Reliable[7] = nil
+				end
+			end
+		end
+	},
+	RestartMatch = {
+		On = function(Listener: (Player: Player, Value: nil) -> ()): () -> ()
+			Events.Reliable[8] = Listener
+			for Index, Arguments in Queue.Reliable[8] do
+				Listener(table.unpack(Arguments))
+			end
+			Queue.Reliable[8] = {}
+			return function (): ()
+				if Events.Reliable[8] == Listener then
+					Events.Reliable[8] = nil
+				end
+			end
+		end
+	},
+	MatchSnapshot = {
+		Fire = function(Player: Player, Value: { Status: ("Active" | "Lost"), Wave: number, NextWaveCountdown: number, Gold: number, LuckyStones: number, StoneGeneratorProgress: number, StoneGenLevel: number, SummonOddsLevel: number, BaseDamageLevel: number, HighTierDamageLevel: number, AliveMobs: number, MobCap: number, Tiles: { { TileIndex: number, UnitId: ("CommonA" | "CommonB" | "CommonC" | "RareA" | "RareB" | "RareC" | "EpicA" | "EpicB" | "EpicC" | "LegendaryA" | "LegendaryB" | "LegendaryC" | "MythicX"), Count: number } } }): ()
+			Load(PlayersMap[Player])
+			SerdesFunctions.WriteEVENT_MatchSnapshot(Value)
+			PlayersMap[Player] = Save()
+		end,
+		FireAll = function(Value: { Status: ("Active" | "Lost"), Wave: number, NextWaveCountdown: number, Gold: number, LuckyStones: number, StoneGeneratorProgress: number, StoneGenLevel: number, SummonOddsLevel: number, BaseDamageLevel: number, HighTierDamageLevel: number, AliveMobs: number, MobCap: number, Tiles: { { TileIndex: number, UnitId: ("CommonA" | "CommonB" | "CommonC" | "RareA" | "RareB" | "RareC" | "EpicA" | "EpicB" | "EpicC" | "LegendaryA" | "LegendaryB" | "LegendaryC" | "MythicX"), Count: number } } }): ()
+			Load()
+			SerdesFunctions.WriteEVENT_MatchSnapshot(Value)
+			local Buffer, Size, Instances = SendBuffer, SendCursor, SendInstances
+			for _, Player in Players:GetPlayers() do
+				Load(PlayersMap[Player])
+				local Position = Allocate(Size)
+				buffer.copy(SendBuffer, Position, Buffer, 0, Size)
+				table.move(Instances, 1, #Instances, #SendInstances + 1, SendInstances)
+				PlayersMap[Player] = Save()
+			end
+		end,
+		FireList = function(List: {Player}, Value: { Status: ("Active" | "Lost"), Wave: number, NextWaveCountdown: number, Gold: number, LuckyStones: number, StoneGeneratorProgress: number, StoneGenLevel: number, SummonOddsLevel: number, BaseDamageLevel: number, HighTierDamageLevel: number, AliveMobs: number, MobCap: number, Tiles: { { TileIndex: number, UnitId: ("CommonA" | "CommonB" | "CommonC" | "RareA" | "RareB" | "RareC" | "EpicA" | "EpicB" | "EpicC" | "LegendaryA" | "LegendaryB" | "LegendaryC" | "MythicX"), Count: number } } }): ()
+			Load()
+			SerdesFunctions.WriteEVENT_MatchSnapshot(Value)
+			local Buffer, Size, Instances = SendBuffer, SendCursor, SendInstances
+			for _, Player in List do
+				Load(PlayersMap[Player])
+				local Position = Allocate(Size)
+				buffer.copy(SendBuffer, Position, Buffer, 0, Size)
+				table.move(Instances, 1, #Instances, #SendInstances + 1, SendInstances)
+				PlayersMap[Player] = Save()
+			end
+		end,
+		FireExcept = function(Except: Player, Value: { Status: ("Active" | "Lost"), Wave: number, NextWaveCountdown: number, Gold: number, LuckyStones: number, StoneGeneratorProgress: number, StoneGenLevel: number, SummonOddsLevel: number, BaseDamageLevel: number, HighTierDamageLevel: number, AliveMobs: number, MobCap: number, Tiles: { { TileIndex: number, UnitId: ("CommonA" | "CommonB" | "CommonC" | "RareA" | "RareB" | "RareC" | "EpicA" | "EpicB" | "EpicC" | "LegendaryA" | "LegendaryB" | "LegendaryC" | "MythicX"), Count: number } } }): ()
+			Load()
+			SerdesFunctions.WriteEVENT_MatchSnapshot(Value)
+			local Buffer, Size, Instances = SendBuffer, SendCursor, SendInstances
+			for _, Player in Players:GetPlayers() do
+				if Player == Except then
+					continue
+				end
+				Load(PlayersMap[Player])
+				local Position = Allocate(Size)
+				buffer.copy(SendBuffer, Position, Buffer, 0, Size)
+				table.move(Instances, 1, #Instances, #SendInstances + 1, SendInstances)
+				PlayersMap[Player] = Save()
+			end
+		end,
+	},
+	EnemyFrame = {
+		Fire = function(Player: Player, Value: { Enemies: { { Id: number, Distance: number, Hp: number, MaxHp: number } } }): ()
+			Load(PlayersMap[Player])
+			SerdesFunctions.WriteEVENT_EnemyFrame(Value)
+			PlayersMap[Player] = Save()
+		end,
+		FireAll = function(Value: { Enemies: { { Id: number, Distance: number, Hp: number, MaxHp: number } } }): ()
+			Load()
+			SerdesFunctions.WriteEVENT_EnemyFrame(Value)
+			local Buffer, Size, Instances = SendBuffer, SendCursor, SendInstances
+			for _, Player in Players:GetPlayers() do
+				Load(PlayersMap[Player])
+				local Position = Allocate(Size)
+				buffer.copy(SendBuffer, Position, Buffer, 0, Size)
+				table.move(Instances, 1, #Instances, #SendInstances + 1, SendInstances)
+				PlayersMap[Player] = Save()
+			end
+		end,
+		FireList = function(List: {Player}, Value: { Enemies: { { Id: number, Distance: number, Hp: number, MaxHp: number } } }): ()
+			Load()
+			SerdesFunctions.WriteEVENT_EnemyFrame(Value)
+			local Buffer, Size, Instances = SendBuffer, SendCursor, SendInstances
+			for _, Player in List do
+				Load(PlayersMap[Player])
+				local Position = Allocate(Size)
+				buffer.copy(SendBuffer, Position, Buffer, 0, Size)
+				table.move(Instances, 1, #Instances, #SendInstances + 1, SendInstances)
+				PlayersMap[Player] = Save()
+			end
+		end,
+		FireExcept = function(Except: Player, Value: { Enemies: { { Id: number, Distance: number, Hp: number, MaxHp: number } } }): ()
+			Load()
+			SerdesFunctions.WriteEVENT_EnemyFrame(Value)
+			local Buffer, Size, Instances = SendBuffer, SendCursor, SendInstances
+			for _, Player in Players:GetPlayers() do
+				if Player == Except then
+					continue
+				end
+				Load(PlayersMap[Player])
+				local Position = Allocate(Size)
+				buffer.copy(SendBuffer, Position, Buffer, 0, Size)
+				table.move(Instances, 1, #Instances, #SendInstances + 1, SendInstances)
+				PlayersMap[Player] = Save()
+			end
+		end,
+	},
+	ShotBatch = {
+		Fire = function(Player: Player, Value: { Shots: { { TileIndex: number, EnemyId: number } } }): ()
+			Load()
+			SerdesFunctions.WriteEVENT_ShotBatch(Value)
+			local Buffer = buffer.create(SendCursor)
+			buffer.copy(Buffer, 0, SendBuffer, 0, SendCursor)
+			Unreliable:FireClient(Player, Buffer, SendInstances)
+		end,
+		FireAll = function(Value: { Shots: { { TileIndex: number, EnemyId: number } } }): ()
+			Load()
+			SerdesFunctions.WriteEVENT_ShotBatch(Value)
+			local Buffer = buffer.create(SendCursor)
+			buffer.copy(Buffer, 0, SendBuffer, 0, SendCursor)
+			Unreliable:FireAllClients(Buffer, SendInstances)
+		end,
+		FireList = function(List: {Player}, Value: { Shots: { { TileIndex: number, EnemyId: number } } }): ()
+			Load()
+			SerdesFunctions.WriteEVENT_ShotBatch(Value)
+			local Buffer = buffer.create(SendCursor)
+			buffer.copy(Buffer, 0, SendBuffer, 0, SendCursor)
+			for _, Player in List do
+				Unreliable:FireClient(Player, Buffer, SendInstances)
+			end
+		end,
+		FireExcept = function(Except: Player, Value: { Shots: { { TileIndex: number, EnemyId: number } } }): ()
+			Load()
+			SerdesFunctions.WriteEVENT_ShotBatch(Value)
+			local Buffer = buffer.create(SendCursor)
+			buffer.copy(Buffer, 0, SendBuffer, 0, SendCursor)
+			for _, Player in Players:GetPlayers() do
+				if Player == Except then
+					continue
+				end
+				Unreliable:FireClient(Player, Buffer, SendInstances)
+			end
+		end,
 	},
 })
 type BLINK_EVENTS_SYMBOL = typeof(Returns)

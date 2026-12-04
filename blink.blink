@@ -4,13 +4,165 @@ option TypesOutput = "src/shared/Generated/Net/Types.luau"
 option Casing = Pascal
 option WriteValidations = true
 
-struct PingPayload {
-    Seq: u32,
+enum MatchStatusEnum = {
+    Active,
+    Lost,
 }
 
-event Ping {
+enum UpgradeTrackEnum = {
+    StoneGenerator,
+    SummonOdds,
+    BaseDamage,
+    HighTierDamage,
+}
+
+enum UnitIdEnum = {
+    CommonA,
+    CommonB,
+    CommonC,
+    RareA,
+    RareB,
+    RareC,
+    EpicA,
+    EpicB,
+    EpicC,
+    LegendaryA,
+    LegendaryB,
+    LegendaryC,
+    MythicX,
+}
+
+struct MoveOrSwapPayload {
+    FromTile: u8,
+    ToTile: u8,
+}
+
+struct TileIndexPayload {
+    TileIndex: u8,
+}
+
+struct PurchaseUpgradePayload {
+    Track: UpgradeTrackEnum,
+}
+
+struct TileSnapshot {
+    TileIndex: u8,
+    UnitId: UnitIdEnum,
+    Count: u8,
+}
+
+struct MatchSnapshotPayload {
+    Status: MatchStatusEnum,
+    Wave: u16,
+    NextWaveCountdown: f32,
+    Gold: u32,
+    LuckyStones: u32,
+    StoneGeneratorProgress: f32,
+    StoneGenLevel: u8,
+    SummonOddsLevel: u8,
+    BaseDamageLevel: u8,
+    HighTierDamageLevel: u8,
+    AliveMobs: u16,
+    MobCap: u16,
+    Tiles: TileSnapshot[],
+}
+
+struct EnemySnapshot {
+    Id: u32,
+    Distance: f32,
+    Hp: f32,
+    MaxHp: f32,
+}
+
+struct EnemyFramePayload {
+    Enemies: EnemySnapshot[],
+}
+
+struct ShotSnapshot {
+    TileIndex: u8,
+    EnemyId: u32,
+}
+
+struct ShotBatchPayload {
+    Shots: ShotSnapshot[],
+}
+
+event RequestInitialSync {
     From: Client,
     Type: Reliable,
     Call: SingleSync,
-    Data: PingPayload,
+}
+
+event Summon {
+    From: Client,
+    Type: Reliable,
+    Call: SingleSync,
+}
+
+event MoveOrSwapTile {
+    From: Client,
+    Type: Reliable,
+    Call: SingleSync,
+    Data: MoveOrSwapPayload,
+}
+
+event MergeTile {
+    From: Client,
+    Type: Reliable,
+    Call: SingleSync,
+    Data: TileIndexPayload,
+}
+
+event PeelRerollTile {
+    From: Client,
+    Type: Reliable,
+    Call: SingleSync,
+    Data: TileIndexPayload,
+}
+
+event SellTileUnit {
+    From: Client,
+    Type: Reliable,
+    Call: SingleSync,
+    Data: TileIndexPayload,
+}
+
+event CraftMythic {
+    From: Client,
+    Type: Reliable,
+    Call: SingleSync,
+}
+
+event PurchaseUpgrade {
+    From: Client,
+    Type: Reliable,
+    Call: SingleSync,
+    Data: PurchaseUpgradePayload,
+}
+
+event RestartMatch {
+    From: Client,
+    Type: Reliable,
+    Call: SingleSync,
+}
+
+event MatchSnapshot {
+    From: Server,
+    Type: Reliable,
+    Call: SingleSync,
+    Data: MatchSnapshotPayload,
+}
+
+event EnemyFrame {
+    From: Server,
+    Type: Reliable,
+    Call: SingleSync,
+    Data: EnemyFramePayload,
+}
+
+event ShotBatch {
+    From: Server,
+    Type: Unreliable,
+    Call: SingleSync,
+    Data: ShotBatchPayload,
 }

@@ -9,10 +9,12 @@ end
 
 local DataService = require("@self/Devkit/DataService")
 local PerfService = require("@self/Devkit/PerfService")
+local MatchService = require("@self/Services/MatchService")
 
 -- Register game-specific Services from ./Services/ here in startup order.
 local modules: { { name: string, mod: any } } = {
 	{ name = "DataService", mod = DataService },
+	{ name = "MatchService", mod = MatchService },
 }
 
 if __STUDIO_DEV__ ~= false and RunService:IsStudio() then
