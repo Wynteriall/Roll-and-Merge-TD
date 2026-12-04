@@ -1,0 +1,218 @@
+--!strict
+--#selene: allow(mixed_table)
+-- Selected tile action bar: displays selected unit info + Merge, Peel-Reroll, and Sell buttons.
+
+local Vide = require("@packages/Vide")
+local Theme = require("@shared/Devkit/Theme")
+local GameConfig = require("@shared/Modules/GameConfig")
+local MatchTypes = require("@shared/Modules/MatchTypes")
+local MatchStateController = require("../Controllers/MatchStateController")
+local HudHelpers = require("./HudHelpers")
+
+type UnitId = MatchTypes.UnitId
+type ClientMatchView = MatchStateController.ClientMatchView
+
+export type SelectedTileBarProps = {
+	matchState: () -> ClientMatchView,
+	selectedTile: () -> number?,
+	onMerge: (number) -> (),
+	onPeelReroll: (number) -> (),
+	onSell: (number) -> (),
+}
+
+local create = Vide.create
+
+local function makeActionButton(
+	name: string,
+	layoutOrder: number,
+	labelText: () -> string,
+	enabledFn: () -> boolean,
+	accentColor: Color3,
+	onActivated: () -> ()
+): TextButton
+	return create("TextButton")({
+		Name = name,
+		LayoutOrder = layoutOrder,
+		Size = UDim2.fromOffset(124, Theme.Touch.MinTargetPx),
+		BackgroundColor3 = function()
+			return if enabledFn() then accentColor else Theme.Colors.Surface
+		end,
+		BorderSizePixel = 0,
+		AutoButtonColor = function()
+			return enabledFn()
+		end,
+		Active = enabledFn,
+		Font = Theme.Typography.HeadingFont,
+		TextSize = Theme.Typography.CaptionSize,
+		TextColor3 = function()
+			return if enabledFn() then Theme.Colors.Background else Theme.Colors.TextSecondary
+		end,
+		TextWrapped = true,
+		Text = labelText,
+		Activated = function()
+			if enabledFn() then
+				onActivated()
+			end
+		end,
+
+		create("UIFlexItem")({
+			FlexMode = Enum.UIFlexMode.Grow,
+		}),
+
+		create("UICorner")({
+			CornerRadius = Theme.Radii.Small,
+		}),
+
+		create("UIStroke")({
+			Color = Theme.Colors.Border,
+			Thickness = 1,
+		}),
+	})
+end
+
+local function SelectedTileBar(props: SelectedTileBarProps): Frame
+	local matchState = props.matchState
+	local selectedTile = props.selectedTile
+
+	local function getSelectedTileInfo(): (number?, MatchStateController.ClientTileView?)
+		local idx = selectedTile()
+		if idx == nil then
+			return nil, nil
+		end
+		local tile = matchState().tiles[idx]
+		return idx, tile
+	end
+
+	return create("Frame")({
+		Name = "SelectedTileBar",
+		LayoutOrder = 1,
+		Size = UDim2.new(1, 0, 0, 68),
+		Visible = function()
+			local idx, tile = getSelectedTileInfo()
+			return idx ~= nil and tile ~= nil and matchState().status == "Active"
+		end,
+		BackgroundColor3 = Theme.Colors.Surface,
+		BorderSizePixel = 0,
+
+		create("UICorner")({
+			CornerRadius = Theme.Radii.Medium,
+		}),
+
+		create("UIStroke")({
+			Color = Theme.Colors.Accent,
+			Thickness = 1,
+		}),
+
+		create("UIPadding")({
+			PaddingLeft = UDim.new(0, Theme.Spacing.Sm),
+			PaddingRight = UDim.new(0, Theme.Spacing.Sm),
+			PaddingTop = UDim.new(0, Theme.Spacing.Sm),
+			PaddingBottom = UDim.new(0, Theme.Spacing.Sm),
+		}),
+
+		create("UIListLayout")({
+			FillDirection = Enum.FillDirection.Horizontal,
+			HorizontalAlignment = Enum.HorizontalAlignment.Center,
+			VerticalAlignment = Enum.VerticalAlignment.Center,
+			Padding = UDim.new(0, Theme.Spacing.Sm),
+			SortOrder = Enum.SortOrder.LayoutOrder,
+		}),
+
+		create("TextLabel")({
+			Name = "UnitSummary",
+			LayoutOrder = 1,
+			Size = UDim2.fromOffset(160, Theme.Touch.MinTargetPx),
+			BackgroundTransparency = 1,
+			Font = Theme.Typography.HeadingFont,
+			TextSize = Theme.Typography.BodySize,
+			TextColor3 = Theme.Colors.TextPrimary,
+			TextXAlignment = Enum.TextXAlignment.Left,
+			TextWrapped = true,
+			Text = function()
+				local _, tile = getSelectedTileInfo()
+				if tile == nil then
+					return ""
+				end
+				local unitId: UnitId = tile.unitId
+				local def = GameConfig.getUnitDef(unitId)
+				return string.format("%s x%d\n%s", unitId, tile.count, def.rarity)
+			end,
+		}),
+
+		makeActionButton(
+			"MergeButton",
+			2,
+			function()
+				return "MERGE\n(x3 -> Next)"
+			end,
+			function()
+				local idx = selectedTile()
+				return idx ~= nil and HudHelpers.canMergeTile(matchState(), idx)
+			end,
+			Theme.Colors.Success,
+			function()
+				local idx = selectedTile()
+				if idx ~= nil then
+					props.onMerge(idx)
+				end
+			end
+		),
+
+		makeActionButton(
+			"PeelRerollButton",
+			3,
+			function()
+				local _, tile = getSelectedTileInfo()
+				if tile == nil then
+					return "REROLL"
+				end
+				local unitId: UnitId = tile.unitId
+				local def = GameConfig.getUnitDef(unitId)
+				local cost = GameConfig.PEEL_REROLL_COST_BY_RARITY[def.rarity]
+				if cost == nil then
+					return "REROLL\n(N/A)"
+				end
+				return string.format("PEEL REROLL\n-%d Stones", cost)
+			end,
+			function()
+				local idx = selectedTile()
+				return idx ~= nil and HudHelpers.canPeelRerollTile(matchState(), idx)
+			end,
+			Theme.Colors.Accent,
+			function()
+				local idx = selectedTile()
+				if idx ~= nil then
+					props.onPeelReroll(idx)
+				end
+			end
+		),
+
+		makeActionButton(
+			"SellButton",
+			4,
+			function()
+				local _, tile = getSelectedTileInfo()
+				if tile == nil then
+					return "SELL"
+				end
+				local unitId: UnitId = tile.unitId
+				local def = GameConfig.getUnitDef(unitId)
+				local refund = GameConfig.SELL_REFUND_BY_RARITY[def.rarity]
+				return string.format("SELL 1\n+%d Stones", refund)
+			end,
+			function()
+				local idx, tile = getSelectedTileInfo()
+				return idx ~= nil and tile ~= nil and matchState().status == "Active"
+			end,
+			Theme.Colors.Danger,
+			function()
+				local idx = selectedTile()
+				if idx ~= nil then
+					props.onSell(idx)
+				end
+			end
+		),
+	})
+end
+
+return SelectedTileBar

@@ -11,6 +11,7 @@ local PerfController = require("@self/Devkit/PerfController")
 local ArenaController = require("@self/Controllers/ArenaController")
 local BoardVisualController = require("@self/Controllers/BoardVisualController")
 local GridInputController = require("@self/Controllers/GridInputController")
+local HudController = require("@self/Controllers/HudController")
 local MatchStateController = require("@self/Controllers/MatchStateController")
 
 -- Register game-specific Controllers from ./Controllers/ here in startup order.
@@ -19,6 +20,7 @@ local modules: { { name: string, mod: any } } = {
 	{ name = "ArenaController", mod = ArenaController },
 	{ name = "BoardVisualController", mod = BoardVisualController },
 	{ name = "GridInputController", mod = GridInputController },
+	{ name = "HudController", mod = HudController },
 }
 
 if __STUDIO_DEV__ ~= false and RunService:IsStudio() then
