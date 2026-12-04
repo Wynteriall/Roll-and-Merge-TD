@@ -1,0 +1,20 @@
+# Co-op, Solo Mode & Leaver Protection
+
+## Matchmaking
+
+- **Co-op First:** Two-player co-op is the primary experience.
+- **Solo Toggle:** Separate Solo option that scales enemy HP down.
+
+## Leaver Protection (Auto-Scale & Frozen Board)
+
+After a short reconnect window when a teammate disconnects:
+
+1. The disconnected teammate's placed units remain active on their grid.
+2. Enemy and boss HP drop to solo scaling on the next wave.
+3. The remaining player receives a small Gold and Lucky Stone catch-up stipend.
+
+## Co-op Tools
+
+- **Strictly Separate Economies:** No gifting Gold, Stones, or units.
+- **Quick Tile Pings:** Fast visual communication ("Stun Here", "Need Shred", "Focus Boss").
+- **Track-Only Assistance:** Help teammates through overlapping unit ranges and Avatar Active Skills.
