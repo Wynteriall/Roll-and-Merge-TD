@@ -8,6 +8,7 @@ consoleReporter.init()
 
 require("./perf_core.spec")
 require("./world_audit.spec")
+require("./match_logic.spec")
 
 local ok = frktest.run()
 if not ok then
