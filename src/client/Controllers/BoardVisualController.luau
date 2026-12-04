@@ -4,14 +4,14 @@
 local RunService = game:GetService("RunService")
 local Workspace = game:GetService("Workspace")
 
-local Charm = require("@packages/Charm")
-local Trove = require("@packages/Trove")
-local PerfMonitor = require("@shared/Devkit/PerfMonitor")
-local StudioBridge = require("@shared/Devkit/StudioBridge")
-local Theme = require("@shared/Devkit/Theme")
-local GameConfig = require("@shared/Modules/GameConfig")
-local MatchTypes = require("@shared/Modules/MatchTypes")
-local TrackGeometry = require("@shared/Modules/TrackGeometry")
+local Charm = require("@game/ReplicatedStorage/Packages/Charm")
+local Trove = require("@game/ReplicatedStorage/Packages/Trove")
+local PerfMonitor = require("@game/ReplicatedStorage/Shared/Devkit/PerfMonitor")
+local StudioBridge = require("@game/ReplicatedStorage/Shared/Devkit/StudioBridge")
+local Theme = require("@game/ReplicatedStorage/Shared/Devkit/Theme")
+local GameConfig = require("@game/ReplicatedStorage/Shared/Modules/GameConfig")
+local MatchTypes = require("@game/ReplicatedStorage/Shared/Modules/MatchTypes")
+local TrackGeometry = require("@game/ReplicatedStorage/Shared/Modules/TrackGeometry")
 
 local MatchStateController = require("./MatchStateController")
 

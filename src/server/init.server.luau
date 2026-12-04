@@ -2,7 +2,7 @@
 
 local RunService = game:GetService("RunService")
 
-local StudioBridge = require("@shared/Devkit/StudioBridge")
+local StudioBridge = require("@game/ReplicatedStorage/Shared/Devkit/StudioBridge")
 if __STUDIO_DEV__ ~= false and RunService:IsStudio() then
 	StudioBridge.markLiveVm()
 end

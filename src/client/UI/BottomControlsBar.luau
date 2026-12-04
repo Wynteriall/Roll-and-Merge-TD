@@ -2,10 +2,10 @@
 --#selene: allow(mixed_table)
 -- Bottom primary controls: Summon, Craft Mythic, and Upgrades toggle.
 
-local Vide = require("@packages/Vide")
-local Theme = require("@shared/Devkit/Theme")
-local GameConfig = require("@shared/Modules/GameConfig")
-local MatchLogic = require("@shared/Modules/MatchLogic")
+local Vide = require("@game/ReplicatedStorage/Packages/Vide")
+local Theme = require("@game/ReplicatedStorage/Shared/Devkit/Theme")
+local GameConfig = require("@game/ReplicatedStorage/Shared/Modules/GameConfig")
+local MatchLogic = require("@game/ReplicatedStorage/Shared/Modules/MatchLogic")
 local MatchStateController = require("../Controllers/MatchStateController")
 local HudHelpers = require("./HudHelpers")
 

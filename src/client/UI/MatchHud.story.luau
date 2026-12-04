@@ -1,6 +1,6 @@
 --!strict
 
-local Vide = require("@packages/Vide")
+local Vide = require("@game/ReplicatedStorage/Packages/Vide")
 local HudHelpers = require("./HudHelpers")
 local MatchHud = require("./MatchHud")
 

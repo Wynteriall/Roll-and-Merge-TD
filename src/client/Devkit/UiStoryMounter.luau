@@ -5,9 +5,9 @@ local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 local StarterGui = game:GetService("StarterGui")
 
-local Trove = require("@packages/Trove")
-local StudioBridge = require("@shared/Devkit/StudioBridge")
-local Theme = require("@shared/Devkit/Theme")
+local Trove = require("@game/ReplicatedStorage/Packages/Trove")
+local StudioBridge = require("@game/ReplicatedStorage/Shared/Devkit/StudioBridge")
+local Theme = require("@game/ReplicatedStorage/Shared/Devkit/Theme")
 
 local PREVIEW_GUI_NAME = "__DevkitUiStoryPreview"
 

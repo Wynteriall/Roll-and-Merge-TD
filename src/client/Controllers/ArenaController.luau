@@ -7,13 +7,13 @@ local RunService = game:GetService("RunService")
 local StarterGui = game:GetService("StarterGui")
 local Workspace = game:GetService("Workspace")
 
-local Trove = require("@packages/Trove")
-local PerfMonitor = require("@shared/Devkit/PerfMonitor")
-local PerfUtil = require("@shared/Devkit/PerfUtil")
-local StudioBridge = require("@shared/Devkit/StudioBridge")
-local Theme = require("@shared/Devkit/Theme")
-local GameConfig = require("@shared/Modules/GameConfig")
-local TrackGeometry = require("@shared/Modules/TrackGeometry")
+local Trove = require("@game/ReplicatedStorage/Packages/Trove")
+local PerfMonitor = require("@game/ReplicatedStorage/Shared/Devkit/PerfMonitor")
+local PerfUtil = require("@game/ReplicatedStorage/Shared/Devkit/PerfUtil")
+local StudioBridge = require("@game/ReplicatedStorage/Shared/Devkit/StudioBridge")
+local Theme = require("@game/ReplicatedStorage/Shared/Devkit/Theme")
+local GameConfig = require("@game/ReplicatedStorage/Shared/Modules/GameConfig")
+local TrackGeometry = require("@game/ReplicatedStorage/Shared/Modules/TrackGeometry")
 
 local ARENA_FOLDER_NAME = "RollAndMergeArena"
 local ACTIVE_TILE_TAG = "ActiveGridTile"
@@ -59,13 +59,13 @@ local function buildArenaGeometry(): ()
 	folder.Parent = Workspace
 	controllerTrove:Add(folder)
 
-	-- Base arena floor slab
+	-- Base arena floor slab (elevated slightly above Y=0 to avoid Z-fighting any default Baseplate)
 	local floorWidth = (TrackGeometry.TRACK_HALF_X + TrackGeometry.TRACK_WIDTH) * 2 + 12
 	local floorDepth = (TrackGeometry.TRACK_HALF_Z + TrackGeometry.TRACK_WIDTH) * 2 + 12
 	local floorPart = makeStaticPart(
 		"ArenaFloor",
-		Vector3.new(floorWidth, 1, floorDepth),
-		CFrame.new(0, -0.5, 0),
+		Vector3.new(floorWidth, 0.2, floorDepth),
+		CFrame.new(0, 0.15, 0),
 		Theme.Colors.Background,
 		false
 	)
@@ -75,8 +75,8 @@ local function buildArenaGeometry(): ()
 	local dividerWidth = GameConfig.GRID_COLS * TrackGeometry.TILE_STEP
 	local divider = makeStaticPart(
 		"MidlineDivider",
-		Vector3.new(dividerWidth, 0.15, 0.4),
-		CFrame.new(0, 0.12, 0),
+		Vector3.new(dividerWidth, 0.16, 0.4),
+		CFrame.new(0, 0.33, 0),
 		Theme.Colors.Border,
 		false
 	)
@@ -95,15 +95,15 @@ local function buildArenaGeometry(): ()
 		local d1 = (i + 1) * segStep
 		local p0 = TrackGeometry.sampleTrackPosition(d0)
 		local p1 = TrackGeometry.sampleTrackPosition(d1)
-		local v0 = Vector3.new(p0.x, TrackGeometry.TRACK_Y, p0.z)
-		local v1 = Vector3.new(p1.x, TrackGeometry.TRACK_Y, p1.z)
+		local v0 = Vector3.new(p0.x, TrackGeometry.TRACK_Y + 0.1, p0.z)
+		local v1 = Vector3.new(p1.x, TrackGeometry.TRACK_Y + 0.1, p1.z)
 		local delta = v1 - v0
 		local segLen = delta.Magnitude + 0.65
 		local mid = (v0 + v1) * 0.5
 		local cf = CFrame.lookAt(mid, v1)
 		local segPart = makeStaticPart(
 			string.format("TrackSeg_%02d", i + 1),
-			Vector3.new(TrackGeometry.TRACK_WIDTH, 0.4, segLen),
+			Vector3.new(TrackGeometry.TRACK_WIDTH, 0.2, segLen),
 			cf,
 			trackColor,
 			false

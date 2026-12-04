@@ -2,9 +2,9 @@
 --#selene: allow(mixed_table)
 -- Root Vide 0.4.1 Match HUD composing TopStatusBar, bottom docks, and LossOverlay.
 
-local Vide = require("@packages/Vide")
-local Theme = require("@shared/Devkit/Theme")
-local MatchTypes = require("@shared/Modules/MatchTypes")
+local Vide = require("@game/ReplicatedStorage/Packages/Vide")
+local Theme = require("@game/ReplicatedStorage/Shared/Devkit/Theme")
+local MatchTypes = require("@game/ReplicatedStorage/Shared/Modules/MatchTypes")
 local MatchStateController = require("../Controllers/MatchStateController")
 local BottomControlsBar = require("./BottomControlsBar")
 local LossOverlay = require("./LossOverlay")

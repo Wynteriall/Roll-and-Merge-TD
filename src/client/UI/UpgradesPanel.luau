@@ -2,11 +2,11 @@
 --#selene: allow(mixed_table)
 -- Compact 4-track Upgrades panel: Stone Generator, Summon Odds, Base Damage, High-Tier Damage.
 
-local Vide = require("@packages/Vide")
-local Theme = require("@shared/Devkit/Theme")
-local GameConfig = require("@shared/Modules/GameConfig")
-local MatchLogic = require("@shared/Modules/MatchLogic")
-local MatchTypes = require("@shared/Modules/MatchTypes")
+local Vide = require("@game/ReplicatedStorage/Packages/Vide")
+local Theme = require("@game/ReplicatedStorage/Shared/Devkit/Theme")
+local GameConfig = require("@game/ReplicatedStorage/Shared/Modules/GameConfig")
+local MatchLogic = require("@game/ReplicatedStorage/Shared/Modules/MatchLogic")
+local MatchTypes = require("@game/ReplicatedStorage/Shared/Modules/MatchTypes")
 local MatchStateController = require("../Controllers/MatchStateController")
 local HudHelpers = require("./HudHelpers")
 

@@ -2,9 +2,9 @@
 -- Thin UI helpers: bridges ClientMatchView into shared MatchLogic queries,
 -- provides reactive story control unwrapping (UI Labs + UiStoryMounter), and mock story data.
 
-local GameConfig = require("@shared/Modules/GameConfig")
-local MatchLogic = require("@shared/Modules/MatchLogic")
-local MatchTypes = require("@shared/Modules/MatchTypes")
+local GameConfig = require("@game/ReplicatedStorage/Shared/Modules/GameConfig")
+local MatchLogic = require("@game/ReplicatedStorage/Shared/Modules/MatchLogic")
+local MatchTypes = require("@game/ReplicatedStorage/Shared/Modules/MatchTypes")
 local MatchStateController = require("../Controllers/MatchStateController")
 
 type ClientMatchView = MatchStateController.ClientMatchView

@@ -5,10 +5,10 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local Stats = game:GetService("Stats")
 
-local Trove = require("@packages/Trove")
-local PerfBudget = require("@shared/Devkit/PerfBudget")
-local PerfMonitor = require("@shared/Devkit/PerfMonitor")
-local StudioBridge = require("@shared/Devkit/StudioBridge")
+local Trove = require("@game/ReplicatedStorage/Packages/Trove")
+local PerfBudget = require("@game/ReplicatedStorage/Shared/Devkit/PerfBudget")
+local PerfMonitor = require("@game/ReplicatedStorage/Shared/Devkit/PerfMonitor")
+local StudioBridge = require("@game/ReplicatedStorage/Shared/Devkit/StudioBridge")
 
 export type ServerScopeSummary = {
 	name: string,

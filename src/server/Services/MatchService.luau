@@ -4,15 +4,15 @@
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 
-local Trove = require("@packages/Trove")
-local PerfMonitor = require("@shared/Devkit/PerfMonitor")
-local StudioBridge = require("@shared/Devkit/StudioBridge")
-local NetServer = require("@shared/Generated/Net/Server")
-local NetTypes = require("@shared/Generated/Net/Types")
-local CombatLogic = require("@shared/Modules/CombatLogic")
-local GameConfig = require("@shared/Modules/GameConfig")
-local MatchLogic = require("@shared/Modules/MatchLogic")
-local MatchTypes = require("@shared/Modules/MatchTypes")
+local Trove = require("@game/ReplicatedStorage/Packages/Trove")
+local PerfMonitor = require("@game/ReplicatedStorage/Shared/Devkit/PerfMonitor")
+local StudioBridge = require("@game/ReplicatedStorage/Shared/Devkit/StudioBridge")
+local NetServer = require("@game/ReplicatedStorage/Shared/Generated/Net/Server")
+local NetTypes = require("@game/ReplicatedStorage/Shared/Generated/Net/Types")
+local CombatLogic = require("@game/ReplicatedStorage/Shared/Modules/CombatLogic")
+local GameConfig = require("@game/ReplicatedStorage/Shared/Modules/GameConfig")
+local MatchLogic = require("@game/ReplicatedStorage/Shared/Modules/MatchLogic")
+local MatchTypes = require("@game/ReplicatedStorage/Shared/Modules/MatchTypes")
 
 type MatchState = MatchTypes.MatchState
 type UnitId = MatchTypes.UnitId

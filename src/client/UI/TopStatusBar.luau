@@ -2,8 +2,8 @@
 --#selene: allow(mixed_table)
 -- Top HUD bar: Wave & countdown, Alive Mobs / Cap, Gold, Lucky Stones + Stone Generator fill bar.
 
-local Vide = require("@packages/Vide")
-local Theme = require("@shared/Devkit/Theme")
+local Vide = require("@game/ReplicatedStorage/Packages/Vide")
+local Theme = require("@game/ReplicatedStorage/Shared/Devkit/Theme")
 local MatchStateController = require("../Controllers/MatchStateController")
 
 type ClientMatchView = MatchStateController.ClientMatchView

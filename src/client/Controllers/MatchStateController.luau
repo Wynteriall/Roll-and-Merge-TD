@@ -3,14 +3,14 @@
 
 local RunService = game:GetService("RunService")
 
-local Charm = require("@packages/Charm")
-local LemonSignal = require("@packages/LemonSignal")
-local Trove = require("@packages/Trove")
-local StudioBridge = require("@shared/Devkit/StudioBridge")
-local NetClient = require("@shared/Generated/Net/Client")
-local NetTypes = require("@shared/Generated/Net/Types")
-local GameConfig = require("@shared/Modules/GameConfig")
-local MatchTypes = require("@shared/Modules/MatchTypes")
+local Charm = require("@game/ReplicatedStorage/Packages/Charm")
+local LemonSignal = require("@game/ReplicatedStorage/Packages/LemonSignal")
+local Trove = require("@game/ReplicatedStorage/Packages/Trove")
+local StudioBridge = require("@game/ReplicatedStorage/Shared/Devkit/StudioBridge")
+local NetClient = require("@game/ReplicatedStorage/Shared/Generated/Net/Client")
+local NetTypes = require("@game/ReplicatedStorage/Shared/Generated/Net/Types")
+local GameConfig = require("@game/ReplicatedStorage/Shared/Modules/GameConfig")
+local MatchTypes = require("@game/ReplicatedStorage/Shared/Modules/MatchTypes")
 
 type MatchStatus = MatchTypes.MatchStatus
 type UnitId = MatchTypes.UnitId
@@ -236,7 +236,23 @@ function MatchStateController.Start(): ()
 end
 
 if __STUDIO_DEV__ ~= false and RunService:IsStudio() then
-	return StudioBridge.expose("MatchStateController", MatchStateController)
+	StudioBridge.expose("MatchStateController", {
+		getSnapshot = function(): ClientMatchView
+			return MatchStateController.matchStateAtom()
+		end,
+		getSelectedTile = function(): number?
+			return MatchStateController.selectedTileAtom()
+		end,
+		getEnemies = MatchStateController.getEnemies,
+		summon = MatchStateController.summon,
+		moveOrSwapTile = MatchStateController.moveOrSwapTile,
+		mergeTile = MatchStateController.mergeTile,
+		peelRerollTile = MatchStateController.peelRerollTile,
+		sellTileUnit = MatchStateController.sellTileUnit,
+		craftMythic = MatchStateController.craftMythic,
+		purchaseUpgrade = MatchStateController.purchaseUpgrade,
+		restartMatch = MatchStateController.restartMatch,
+	})
 end
 
 return MatchStateController

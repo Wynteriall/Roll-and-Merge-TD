@@ -2,8 +2,8 @@
 --#selene: allow(mixed_table)
 -- Loss & Restart overlay displayed when the Mob Cap is reached.
 
-local Vide = require("@packages/Vide")
-local Theme = require("@shared/Devkit/Theme")
+local Vide = require("@game/ReplicatedStorage/Packages/Vide")
+local Theme = require("@game/ReplicatedStorage/Shared/Devkit/Theme")
 local MatchStateController = require("../Controllers/MatchStateController")
 
 type ClientMatchView = MatchStateController.ClientMatchView

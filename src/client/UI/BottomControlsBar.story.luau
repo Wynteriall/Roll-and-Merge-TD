@@ -1,6 +1,6 @@
 --!strict
 
-local Vide = require("@packages/Vide")
+local Vide = require("@game/ReplicatedStorage/Packages/Vide")
 local BottomControlsBar = require("./BottomControlsBar")
 local HudHelpers = require("./HudHelpers")
 

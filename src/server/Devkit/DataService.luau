@@ -3,9 +3,9 @@
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 
-local ProfileStore = require("@serverpackages/ProfileStore")
-local Trove = require("@packages/Trove")
-local StudioBridge = require("@shared/Devkit/StudioBridge")
+local ProfileStore = require("@game/ServerScriptService/ServerPackages/ProfileStore")
+local Trove = require("@game/ReplicatedStorage/Packages/Trove")
+local StudioBridge = require("@game/ReplicatedStorage/Shared/Devkit/StudioBridge")
 
 export type DataStoreConfig = {
 	storeName: string,

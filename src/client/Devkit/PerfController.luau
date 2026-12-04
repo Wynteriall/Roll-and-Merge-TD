@@ -7,11 +7,11 @@ local RunService = game:GetService("RunService")
 local Stats = game:GetService("Stats")
 local UserInputService = game:GetService("UserInputService")
 
-local Trove = require("@packages/Trove")
-local PerfBudget = require("@shared/Devkit/PerfBudget")
-local PerfMonitor = require("@shared/Devkit/PerfMonitor")
-local StudioBridge = require("@shared/Devkit/StudioBridge")
-local Theme = require("@shared/Devkit/Theme")
+local Trove = require("@game/ReplicatedStorage/Packages/Trove")
+local PerfBudget = require("@game/ReplicatedStorage/Shared/Devkit/PerfBudget")
+local PerfMonitor = require("@game/ReplicatedStorage/Shared/Devkit/PerfMonitor")
+local StudioBridge = require("@game/ReplicatedStorage/Shared/Devkit/StudioBridge")
+local Theme = require("@game/ReplicatedStorage/Shared/Devkit/Theme")
 
 export type ScopeSummary = {
 	name: string,
