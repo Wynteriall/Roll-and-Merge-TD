@@ -22,6 +22,10 @@ This directory contains the adapted game design for *Roll and Merge TD* on Roblo
 - [Unit Roster, Damage Model & Breakpoints](./units-and-meta/unit-roster-and-damage.md) — Physical vs. Magic split, 24+8 launch roster, 6+2 Mythic recipes, and low-tier breakpoints.
 - [Artifacts](./units-and-meta/artifacts.md) — Permanent account-wide passive Artifact system and balancing notes.
 
+### Content (Troops, Enemies & Bosses)
+- [Content Index & Workflow](./content/README.md) — One file per entity, shared templates, theme-free Working IDs.
+- [Roster Coverage](./content/roster-coverage.md) — Specializations, Mythic tracker, boss counter coverage, and known gaps.
+
 ### Multiplayer
 - [Co-op, Solo Mode & Leaver Protection](./multiplayer/coop-and-solo.md) — Matchmaking, disconnect handling, and zero-friction co-op tools.
 
