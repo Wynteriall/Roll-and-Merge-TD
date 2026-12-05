@@ -38,7 +38,7 @@ This directory organizes the game design documentation into two top-level areas:
   - [Bounties & In-Match Missions](./design/match-flow/bounties-and-missions.md)
 - **Units & Meta**
   - [Unit Roster, Damage Model & Breakpoints](./design/units-and-meta/unit-roster-and-damage.md)
-  - [Artifacts (Out-of-Match Meta)](./design/units-and-meta/artifacts.md)
+  - [Charms (Out-of-Match Meta)](./design/units-and-meta/charms.md)
 - **Multiplayer**
   - [Co-op, Solo Mode & Leaver Protection](./design/multiplayer/coop-and-solo.md)
 - **Planning**
