@@ -3,7 +3,7 @@
 ## Early Announcement & Boss Drops
 
 - **Early Announcement:** Announce the upcoming Chapter's boss and trait *before* the previous boss's Post-Boss Draft reward screen appears so players can draft deliberate counter-units or economy.
-- **Boss Drops:** Bosses drop Gold and Lucky Stones automatically by default, plus a troop-only Post-Boss Draft. No tile stamps or consumable scrolls.
+- **Boss Drops:** Bosses drop Match Gold and Lucky Stones automatically by default, plus a Defender-only Post-Boss Draft. No tile stamps or consumable scrolls.
 
 ## Boss & Chapter Archetypes
 
@@ -16,4 +16,4 @@
 
 ## Design Guardrail
 
-- **Zero Mythic-only hard checks:** Every boss trait must have accessible soft counters in Common, Rare, or Epic units or Class actives so bad summon RNG cannot auto-brick a run.
+- **Zero Champion-only hard checks:** Every boss trait must have accessible soft counters in Common, Rare, or Epic Defenders or Class actives so bad summon RNG cannot auto-brick a run.

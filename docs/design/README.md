@@ -6,8 +6,8 @@ This directory contains the adapted game design for *Roll and Merge TD* on Roblo
 
 ### Core Systems
 - [Vision, Layout & Controls](./core/vision-and-controls.md) — Grid layout, camera, mobile-first controls, and core remix goal.
-- [Core Economy](./core/economy.md) — Engine (Gold) vs. Action (Lucky Stones) split and Wave 1 opener.
-- [Board Mechanics](./core/board-mechanics.md) — 3-stacking, one-at-a-time peel rerolling, 3D visuals, and Performance Mode.
+- [Core Economy](./core/economy.md) — Engine (Match Gold) vs. Action (Lucky Stones) split and Wave 1 opener.
+- [Board Mechanics](./core/board-mechanics.md) — 3-stacking, 20-unit board cap, peel rerolling, selling, 3D visuals, and Performance Mode.
 
 ### Avatar & Classes
 - [Active Player Avatar](./avatar-and-classes/player-avatar.md) — Grid placement, movement boundaries, dual gameplay role, and design guardrails.
@@ -19,8 +19,8 @@ This directory contains the adapted game design for *Roll and Merge TD* on Roblo
 - [Bounties & In-Match Missions](./match-flow/bounties-and-missions.md) — Player-spawned escalating bounties and static in-match missions.
 
 ### Units & Meta
-- [Unit Roster, Damage Model & Breakpoints](./units-and-meta/unit-roster-and-damage.md) — Physical vs. Magic split, 24+8 launch roster, 6+2 Mythic recipes, and low-tier breakpoints.
-- [Artifacts](./units-and-meta/artifacts.md) — Permanent account-wide passive Artifact system and balancing notes.
+- [Unit Roster, Damage Model & Breakpoints](./units-and-meta/unit-roster-and-damage.md) — Physical vs. Magic split, 24 Defenders + 8 Champions, 6+2 Champion recipes, and low-tier breakpoints.
+- [Charms](./units-and-meta/charms.md) — 3-sheet out-of-match Charm system (Lobby Gold Utility Draft-3; duplicate-upgraded Core & Champion Charms).
 
 ### Multiplayer
 - [Co-op, Solo Mode & Leaver Protection](./multiplayer/coop-and-solo.md) — Matchmaking, disconnect handling, and zero-friction co-op tools.
