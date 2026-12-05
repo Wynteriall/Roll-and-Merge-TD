@@ -10,6 +10,6 @@
 
 ## Resolved
 
-- **Stone Generator payout trigger:** Per second. See [Core Economy](./core/economy.md).
+- **Dice Generator payout trigger:** Per second. See [Core Economy](./core/economy.md).
 - **Loss conditions:** Mob Cap Overflow Countdown (10s) or Chapter Boss timer. See [Wave Structure](./match-flow/wave-structure.md#loss-conditions).
 - **Entity documentation format:** One file per unit, enemy, and boss from shared templates. See [Content](./content/README.md).

@@ -6,7 +6,7 @@ This directory contains the adapted game design for *Roll and Merge TD* on Roblo
 
 ### Core Systems
 - [Vision, Layout & Controls](./core/vision-and-controls.md) — Grid layout, camera, mobile-first controls, and core remix goal.
-- [Core Economy](./core/economy.md) — Engine (Match Gold) vs. Action (Lucky Stones) split and Wave 1 opener.
+- [Core Economy](./core/economy.md) — Engine (Match Gold) vs. Action (Dice) split and Wave 1 opener.
 - [Board Mechanics](./core/board-mechanics.md) — 3-stacking, 20-unit board cap, peel rerolling, selling, 3D visuals, and Performance Mode.
 
 ### Avatar & Classes

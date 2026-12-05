@@ -7,10 +7,10 @@
 
 ## One-at-a-Time Peel Rerolling & Selling
 
-- **Peel Rerolling:** All **Defenders** (Common through Legendary) are rerollable on the board for tiered Lucky Stone costs via a **Reroll** button at the bottom when tapping a tile:
+- **Peel Rerolling:** All **Defenders** (Common through Legendary) are rerollable on the board for tiered Dice costs via a **Reroll** button at the bottom when tapping a tile:
   - **x1 Tile:** Rerolls in place into another Defender of the same rarity.
   - **x2 or x3 Stack:** Peels off 1 Defender, rerolls it, and automatically merges it into an existing matching stack or places it on an empty tile. Peeling is disabled if all 18 tiles are full.
-- **Selling:** Players can sell unwanted units from the board for a rarity-tiered Lucky Stone refund (boosted by the **Merchant's Cut** Utility Charm).
+- **Selling:** Players can sell unwanted units from the board for a rarity-tiered Dice refund (boosted by the **Merchant's Cut** Utility Charm).
 
 ## 3D Visuals & Performance
 

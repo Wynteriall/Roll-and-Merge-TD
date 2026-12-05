@@ -3,7 +3,7 @@
 ## Early Announcement & Boss Drops
 
 - **Early Announcement:** Announce the upcoming Chapter's boss and trait *before* the previous boss's Post-Boss Draft reward screen appears so players can draft deliberate counter-units or economy.
-- **Boss Drops:** Bosses drop Match Gold and Lucky Stones automatically by default, plus a Defender-only Post-Boss Draft. No tile stamps or consumable scrolls.
+- **Boss Drops:** Bosses drop Match Gold and Dice automatically by default, plus a Defender-only Post-Boss Draft. No tile stamps or consumable scrolls.
 
 ## Boss & Chapter Archetypes
 

@@ -19,7 +19,7 @@ Every unit has one **Primary** and an optional **Secondary** specialization.
 - **Control:** stun, slow, knockback
 - **Shred:** Defense Reduction (boosts Physical)
 - **Support:** buffs allies, MP Regen (boosts Magic)
-- **Economy:** generates Match Gold or Lucky Stones
+- **Economy:** generates Match Gold or Dice
 
 ## Enemy Specializations
 

@@ -9,7 +9,7 @@ Umbrella term for all summonable fighters on a player's grid: **Defenders** (bas
 _Avoid_: Troop, guardian, tower, hero
 
 **Defender**:
-A base-rarity **Unit** (Common, Rare, Epic, or Legendary) summoned directly with **Lucky Stones** or drafted post-boss. Common–Epic Defenders stack up to `x3`; Legendary Defenders occupy `x1` stacks.
+A base-rarity **Unit** (Common, Rare, Epic, or Legendary) summoned directly with **Dice** or drafted post-boss. Common–Epic Defenders stack up to `x3`; Legendary Defenders occupy `x1` stacks.
 _Avoid_: Base troop, guardian
 
 **Champion**:
@@ -42,17 +42,17 @@ _Avoid_: Codename, placeholder name
 ## Economy & Meta
 
 **Match Gold**:
-The in-match macro currency spent only on upgrades (Stone Generator, Summon Odds, Base Damage), never on summoning **Defenders** directly. Distinct from persistent **Lobby Gold**.
+The in-match macro currency spent only on upgrades (Dice Generator, Summon Odds, Base Damage), never on summoning **Defenders** directly. Distinct from persistent **Lobby Gold**.
 
 **Lobby Gold**:
 Persistent out-of-match currency spent on **Defender**/**Champion** upgrades (with Scrolls) and Utility **Charm** Draft-3 rolls.
 
-**Lucky Stones**:
+**Dice**:
 The in-match action currency spent on summoning **Defenders**, peel rerolling, and High-Tier (Legendary/Champion) upgrades.
-_Avoid_: Stones (alone), gems
+_Avoid_: Lucky Stones, stones, gems
 
-**Stone Generator**:
-The upgradeable passive that pays **Lucky Stones** every second.
+**Dice Generator**:
+The upgradeable passive that pays **Dice** every second.
 
 **Charms**:
 Permanent, account-wide passive meta progression organized into 3 sheets (Utility, Core, and Champion Charms). Replaces *Lucky Defense*'s Artifacts.

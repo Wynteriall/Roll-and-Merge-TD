@@ -40,7 +40,7 @@ All three must pass before the status can be `Locked`.
 
 ## Outcomes
 
-- **Clear Reward:** Match Gold · Lucky Stones · Post-Boss Draft
+- **Clear Reward:** Match Gold · Dice · Post-Boss Draft
 - **Fail Result:** Mini-Boss → buffs the wave 10 boss · Chapter Boss → run ends
 - **Hell Mode Pairing:** second trait, or TBD
 

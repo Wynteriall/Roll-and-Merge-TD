@@ -28,21 +28,21 @@ Replaces Lucky Defense's single flat Artifact sheet (and Lv 10 Mythic Treasure A
 ### Launch Roster (10 Charms)
 
 #### Economy (Macro Engine)
-- **Starter Pouch:** Increases Wave 1 starting Lucky Stones.
-- **Stone Conduit:** Boosts passive Stone Generator output.
+- **Starter Pouch:** Increases Wave 1 starting Dice.
+- **Dice Conduit:** Boosts passive Dice Generator output.
 - **Golden Ledger:** Increases Match Gold earned from wave clears and kills (fuels in-match Gold sinks directly without requiring Gold hoarding).
-- **Bounty Seal:** Increases Match Gold and Lucky Stone payouts from cleared Player-Spawned Bounties.
-- **Discount Token:** Lowers Peel-Reroll Lucky Stone costs *(or grants a Stone refund chance on reroll—exact pick TBD)*.
+- **Bounty Seal:** Increases Match Gold and Dice payouts from cleared Player-Spawned Bounties.
+- **Discount Token:** Lowers Peel-Reroll Dice costs *(or grants a Dice refund chance on reroll—exact pick TBD)*.
 
 #### Board Utility & Safety
 - **Expanded Barracks:** Raises maximum unit cap on the board (base cap: 20 units; see [Board Mechanics](../core/board-mechanics.md)).
 - **Fortified Gates:** Raises maximum enemy mob cap before game over (shared in Co-op).
 - **Lucky Compass:** Slightly improves base Summon Odds for Rare, Epic, and Legendary Defenders.
-- **Merchant's Cut:** Increases Lucky Stone refund when selling units.
-- **Mission Ledger:** Adds bonus Match Gold or Lucky Stones on completing static In-Match Missions.
+- **Merchant's Cut:** Increases Dice refund when selling units.
+- **Mission Ledger:** Adds bonus Match Gold or Dice on completing static In-Match Missions.
 
 ### Guardrail: No Safe Box Chokehold
-- Because Roll and Merge TD's Match Gold is built to be **spent** on Stone Generator, Summon Odds, and Base Damage ([Core Economy](../core/economy.md)), Utility Charms reward active spending and macro tempo rather than uncapped Gold-hoarding interest.
+- Because Roll and Merge TD's Match Gold is built to be **spent** on Dice Generator, Summon Odds, and Base Damage ([Core Economy](../core/economy.md)), Utility Charms reward active spending and macro tempo rather than uncapped Gold-hoarding interest.
 
 ---
 

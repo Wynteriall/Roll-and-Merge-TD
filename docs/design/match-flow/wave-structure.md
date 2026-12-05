@@ -19,7 +19,7 @@
 ### Mid-Chapter Mini-Boss (Wave 5) Outcomes
 
 - **Baseline Reward (Pass or Fail):** Free reroll plus Enhanced Pull.
-- **Clear Bonus:** Instant Gold and Lucky Stone payout plus a small Gold boost.
+- **Clear Bonus:** Instant Match Gold and Dice payout plus a small Match Gold boost.
 - **Fail Penalty:** Buffs the Wave 10 Boss.
 
 ## Loss Conditions
