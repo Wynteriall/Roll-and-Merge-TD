@@ -22,6 +22,16 @@
 - **Clear Bonus:** Instant Gold and Lucky Stone payout plus a small Gold boost.
 - **Fail Penalty:** Buffs the Wave 10 Boss.
 
+## Loss Conditions
+
+A run ends on either of these:
+
+1. **Overflow Countdown expires.** Reaching the Mob Cap (60 enemies on the track) starts a **10-second Overflow Countdown** instead of ending the run immediately.
+   - Waves keep spawning during the countdown.
+   - Dropping below the Mob Cap cancels the countdown.
+   - The run ends if the countdown reaches 0.
+2. **Chapter Boss timer expires.** Failing a wave 10 Chapter Boss timer ends the run. (A wave 5 Mini-Boss timer is non-lethal.)
+
 ## Difficulty Scaling
 
 Discrete 50-wave tiers using mechanical escalation instead of endless wave inflation:

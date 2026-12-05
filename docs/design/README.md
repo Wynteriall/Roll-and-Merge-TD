@@ -22,6 +22,10 @@ This directory contains the adapted game design for *Roll and Merge TD* on Roblo
 - [Unit Roster, Damage Model & Breakpoints](./units-and-meta/unit-roster-and-damage.md) — Physical vs. Magic split, 24 Defenders + 8 Champions, 6+2 Champion recipes, and low-tier breakpoints.
 - [Charms](./units-and-meta/charms.md) — 3-sheet out-of-match Charm system (Lobby Gold Utility Draft-3; duplicate-upgraded Core & Champion Charms).
 
+### Content (Units, Enemies & Bosses)
+- [Content Index & Workflow](./content/README.md) — One file per entity, shared templates, theme-free Working IDs.
+- [Roster Coverage](./content/roster-coverage.md) — Specializations, Champion tracker, boss counter coverage, and known gaps.
+
 ### Multiplayer
 - [Co-op, Solo Mode & Leaver Protection](./multiplayer/coop-and-solo.md) — Matchmaking, disconnect handling, and zero-friction co-op tools.
 

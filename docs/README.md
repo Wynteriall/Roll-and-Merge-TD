@@ -39,6 +39,9 @@ This directory organizes the game design documentation into two top-level areas:
 - **Units & Meta**
   - [Unit Roster, Damage Model & Breakpoints](./design/units-and-meta/unit-roster-and-damage.md)
   - [Charms (Out-of-Match Meta)](./design/units-and-meta/charms.md)
+- **Content**
+  - [Content Index & Workflow](./design/content/README.md)
+  - [Roster Coverage](./design/content/roster-coverage.md)
 - **Multiplayer**
   - [Co-op, Solo Mode & Leaver Protection](./design/multiplayer/coop-and-solo.md)
 - **Planning**
