@@ -12,31 +12,31 @@
 - **Champion Role (Champions only):** `none` *(maps 1-to-1 into Carry Champion 5 — Elemental)*
 - **Primary Specialization:** Shred
 - **Secondary Specialization:** Splash DPS
-- **Damage Type:** Elemental *(Acid)*
+- **Damage Type:** Elemental *(Acid / Fire)*
 
 ## Mini-Lore
 
-- **Who They Are:** Catalyst chief chemical-warfare specialist fielding military-grade corrosive compounds engineered to dissolve every known alien carapace.
-- **Signature Gear:** Heavy matte-charcoal and crisp-white Catalyst armored exo-rig with twin oversized glowing **emerald** pressurized acid cylinders and a broad dual-nozzle corrosive mortar.
-- **Combat Tie-In:** Blankets enemy lanes in lingering **Acid** pools that amplify **all** team damage (Physical, EMP, and Elemental) while **Catalyzing** every active debuff on the battlefield into overdrive.
+- **Who They Are:** Catalyst chief chemical-incendiary specialist fielding pressurized acid-napalm compounds engineered to melt and scorch entire alien waves.
+- **Signature Gear:** Heavy matte-charcoal and crisp-white Catalyst armored exo-rig with dual glowing **emerald-and-amber** chemical-fuel tanks and a broad twin-nozzle acid-flame projector.
+- **Combat Tie-In:** Blankets enemy lanes in blazing **Acid-Fire** zones that apply both **Acid** (+Overall damage taken) and **Burn** (spreading Fire DoT) right from Lv 1.
 
 ## Basic Attack
 
 - **Damage\* · Attack Rate\* · Range\*:** `Med-High · Med · Mid-Long` *(exact numbers during balance pass)*
-- **Shape:** Splash *(wide corrosive canister blast leaving a brief Acid puddle)*
+- **Shape:** Splash *(wide chemical-incendiary canister blast leaving a brief Acid-Fire puddle)*
 - **Targeting:** First
-- **Why this targeting:** Coats the front of every incoming pack and boss in wide **Acid** puddles so trailing mobs march straight into amplified damage.
+- **Why this targeting:** Coats the front of every incoming pack and boss in blazing **Acid-Fire** puddles so trailing mobs march straight into amplified overall damage and Burn pops.
 
 ## Kit
 
-- **Passive / Proc:** **Corrosive Saturation** — Basic Splash impacts and brief puddles apply heavy stacking **Acid** *(target takes significantly increased **overall damage** from Physical, EMP, and Elemental allies + steady Corrosive DoT; upgrades `R2_Viper`'s single-target Acid into wide AoE)*.
+- **Passive / Proc:** **Corrosive Ignition** — Basic Splash impacts and brief puddles deal **Elemental (Acid + Fire)** damage, applying both stacking **Acid** *(target takes increased **overall damage** from Physical, EMP, and Elemental allies + Corrosive DoT)* and **Burn** *(rapid Fire DoT that pops/spreads on death)* at Lv 1.
 - **Aura / Buff Scope:** `none`
-- **Tech Skill:** **Catalyze** · energy cost `TBD` · energy gain `passive + on-hit (TBD)` · Floods a large lane zone in boiling **Acid** dealing heavy **Elemental (Acid)** AoE damage, applying max-potency **Acid**, and **refreshing + amplifying ALL active debuffs** (`Acid`, `Burn`, `Wounded`, `Chill`) on every enemy hit *(triggers an instant bonus tick of all active DoTs!)*.
+- **Tech Skill:** **Combustive Meltdown** · energy cost `TBD` · energy gain `passive + on-hit (TBD)` · Launches an overloaded acid-napalm barrage blanketing a wide lane zone in blazing **Acid-Fire** for several seconds, dealing heavy **Acid + Fire Elemental** AoE damage while applying heavy **Acid** and intense **Burn** to every enemy inside.
 - **Push-Your-Luck Gamble (Champions only):** `none`
-- **Lv 1 Baseline:** Wide AoE **Acid** puddles (+Overall damage + DoT) and **Catalyze** debuff amplifier work immediately at Lv 1.
-- **Lv 6 Spike:** **Acid** puddles last longer and lightly **Slow** enemies walking through them, keeping Swarm packs and bosses soaked inside the zone.
-- **Lv 12 Spike:** Enemies dying while affected by **Acid** burst into a fresh mini-Acid puddle, spreading **Acid** across trailing Swarm waves and dealing bonus **%HP** splash to nearby Elites/Bosses.
-- **Signature Charm Hook (Legendary & Champion only):** Continuously increases **Acid** overall-damage amplification and Corrosive DoT tick damage *(does not carry over when merged into Carry Champion)*.
+- **Lv 1 Baseline:** Wide AoE **Acid + Fire** Splash puddles (**Acid** + **Burn** debuffs) and **Combustive Meltdown** Tech Skill all work immediately at Lv 1.
+- **Lv 6 Spike:** Enemies afflicted with both **Acid** and **Burn** inside a puddle trigger periodic **Chemical Flare** bursts dealing bonus Elemental AoE splash damage around them.
+- **Lv 12 Spike:** Enemies dying while afflicted with both **Acid** and **Burn** erupt in a large **Napalm-Acid** explosion leaving a fresh burning Acid puddle behind for trailing Swarm waves.
+- **Signature Charm Hook (Legendary & Champion only):** Continuously increases **Acid** overall-damage amplification and **Acid + Fire** DoT / flare damage *(does not carry over when merged into Carry Champion)*.
 
 ## Stacking & Merging
 
@@ -46,17 +46,17 @@
 
 ## Counters
 
-- **Soft-Counters:** Colossus *(massive **+Overall damage** Acid multiplier + Catalyze amplifies every carry on both co-op boards)*, Swarm *(lingering AoE Acid puddles + Lv 12 death-puddle spread dissolve packs)*
+- **Soft-Counters:** Colossus *(massive **+Overall damage** Acid multiplier + sustained Acid/Fire DoTs)*, Swarm *(wide burning Acid puddles + spreading **Burn** + Lv 12 Napalm-Acid death eruptions)*
 - **Weak Against:** Hyper-fast Blitz sprinters racing out of puddles unless pinned by Control (`C6_Coolant`, `R6_Arc`, `E6_Impact`, `L6_Zero`).
 
 ## Presentation
 
-- **Model Notes:** Bulky sleek Catalyst matte-charcoal and crisp-white armored specialist, polarized visor with luminous emerald HUD slit, twin oversized glowing neon-emerald chemical containment tanks on back, heavy dual-nozzle corrosive mortar launcher.
-- **Attack VFX:** Lobbed glowing emerald canister splashing into a clean bubbling neon-green hexagonal acid pool; Catalyze ignites a bright emerald-white chemical flare over all debuffed bugs inside the pool.
-- **SFX Hooks:** Heavy pressurized chemical thump and fizzing splash; intense boiling chemical surge + crackling reaction sizzle on Catalyze.
+- **Model Notes:** Bulky sleek Catalyst matte-charcoal and crisp-white armored specialist, polarized visor with emerald-amber glow, twin oversized glowing **emerald** acid and **amber** incendiary tanks on back, heavy dual-nozzle chemical-flame launcher.
+- **Attack VFX:** Lobbed glowing emerald-amber canister splashing into a bubbling green acid pool ringed with bright orange flames; Combustive Meltdown ignites a broad roaring green-and-amber chemical firestorm across the lane.
+- **SFX Hooks:** Heavy pressurized canister thump into sizzling acid-flame roar; loud rolling napalm-chemical detonation on Combustive Meltdown.
 
 ## Balance Notes
 
-- Represents Catalyst's **Corrosive (Acid)** discipline at Legendary tier—the premier universal damage-amplifier & **Elemental Status Comp** centerpiece!
-- Directly supercharges `E5_Thermite` (Burn), `C2_Marksman` / `E1_Siege` (Wounded), `C6_Coolant` / `L6_Zero` (Chill), and every EMP/Physical carry on both co-op boards.
+- Represents Catalyst's dual **Corrosive (Acid) + Thermal (Fire)** powerhouse at Legendary tier—doubles **Burn** coverage alongside `E5_Thermite` while serving as the premier AoE **Acid** amplifier for Physical, EMP, and Elemental boards alike.
+- Intentionally uses pure Acid + Fire damage/debuffs (no global debuff refresh/amplify complexity).
 - Cap Acid stack amplification cleanly with `R2_Viper` during balancing so co-op Acid stacking stays exciting without breaking boss HP math.

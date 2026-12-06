@@ -29,18 +29,18 @@
 
 ## Kit
 
-- **Passive / Proc:** **Apex Execution** — Basic shots deal bonus **%Max HP** Physical damage *(capped per hit vs. Bosses for balance)* and gain boosted **Critical Strike** chance & damage against **Wounded** or **Acid** enemies *(plus bonus execute damage below 40% HP)*.
-- **Aura / Buff Scope:** `none`
+- **Passive / Proc:** **Apex Execution & Weakpoint Callout** — Basic shots deal bonus **%Max HP** Physical damage *(capped per hit vs. Bosses)* with boosted crits against **Wounded** or **Acid** targets *(plus execute bonus below 40% HP)*; additionally radiates a **+Crit Damage** aura to nearby allies at Lv 1 *(separate from **Crit Chance** buffs like `R5_DroneOp`)*.
+- **Aura / Buff Scope:** Adjacent *(Lv 1; expands to In-Range at Lv 6)*
 - **Tech Skill:** `none` *(pure normal-attack and passive specialist)*
 - **Push-Your-Luck Gamble (Champions only):** `none`
-- **Lv 1 Baseline:** Long-range back-row reach, Boss-priority %HP rounds, and **Wounded/Acid** crit scaling work immediately at Lv 1.
-- **Lv 6 Spike:** Every **3rd consecutive shot** on the same target guarantees a **Critical Strike** with amplified %HP damage (and immediately detonates **Freeze → Shatter** on Frozen targets).
+- **Lv 1 Baseline:** Long-range back-row reach, Boss-priority %HP rounds, **Wounded/Acid** crit scaling, and Adjacent **+Crit Damage** aura all work immediately at Lv 1.
+- **Lv 6 Spike:** Every **3rd consecutive shot** on the same target guarantees a **Critical Strike** (detonating **Freeze → Shatter** on Frozen targets), and **Weakpoint Callout** expands from **Adjacent** to **In-Range**.
 - **Lv 12 Spike:** Scoring a kill on any Elite, Mini-Boss, Boss, or Bounty immediately resets attack cooldown and triggers a short **Kill-Chain Sight** Attack Speed surge.
 - **Signature Charm Hook (Legendary & Champion only):** `none`
 
 ## Stacking & Merging
 
-- **x1 / x2 / x3:** Standard independent stacking—each Deadeye tracks its own 3-shot lock-on counter and fires %HP precision shots independently.
+- **x1 / x2 / x3:** Standard independent stacking—each Deadeye tracks its own 3-shot lock-on counter, fires %HP precision shots, and contributes its **+Crit Damage** aura independently.
 - **Champion Ingredient For:** `TBD`
 - **Built From (Champions only):** `none`
 

@@ -11,14 +11,14 @@
 - **Rarity\*:** Rare
 - **Champion Role (Champions only):** `none`
 - **Primary Specialization:** Splash DPS
-- **Secondary Specialization:** `none`
+- **Secondary Specialization:** Support
 - **Damage Type:** EMP
 
 ## Mini-Lore
 
-- **Who They Are:** Field Ops autonomous-flight specialist coordinating miniature **EMP** laser-defense drones across crowded enemy lanes.
+- **Who They Are:** Field Ops autonomous-flight specialist coordinating miniature **EMP** laser-defense and recon-targeting drones across crowded lanes.
 - **Signature Gear:** Sleek navy-and-white flight-control rig, glowing cyan wrist flight-pad, boxy backpack docking rack, and twin blocky hovering micro-drones flanking the shoulders.
-- **Combat Tie-In:** Twin hovering drones independently lock onto multiple targets at once, shredding shields across split waves with crisp **Multi-Target EMP** fire.
+- **Combat Tie-In:** Twin hovering drones lock onto multiple targets at once with **Multi-Target EMP** fire while painting enemy weak spots to boost nearby allies' **Crit Chance**.
 
 ## Basic Attack
 
@@ -29,18 +29,18 @@
 
 ## Kit
 
-- **Passive / Proc:** `none` *(multi-target consistency comes from twin-drone basics + Overdrive Volley)*
-- **Aura / Buff Scope:** `none`
+- **Passive / Proc:** **Recon Lock** — Hovering targeting drones relay weak-spot telemetry, granting a passive **+Crit Chance** aura to nearby allies at Lv 1 *(separate from **Crit Damage** buffs like `E2_Deadeye`)*.
+- **Aura / Buff Scope:** Adjacent *(Lv 1; expands to In-Range at Lv 6)*
 - **Tech Skill:** **Overdrive Volley** · energy cost `TBD` · energy gain `passive + on-hit (TBD)` · Both drones flare bright cyan and fire a rapid sweeping laser volley hitting up to **4 targets** in range for amplified **EMP** damage *(if fewer than 4 enemies are present, extra beams focus-fire onto remaining targets for reduced repeat damage)*.
 - **Push-Your-Luck Gamble (Champions only):** `none`
-- **Lv 1 Baseline:** Long-range 2-target Multi-Target basics and 4-target Overdrive Volley Tech Skill work at Lv 1.
-- **Lv 6 Spike:** Deploys a **3rd micro-drone**, upgrading basic attacks from 2 targets to **3 targets** simultaneously.
+- **Lv 1 Baseline:** Long-range 2-target Multi-Target basics, Adjacent **+Crit Chance** aura, and 4-target Overdrive Volley Tech Skill all work immediately at Lv 1.
+- **Lv 6 Spike:** Deploys a **3rd micro-drone** (upgrading basic attacks from 2 to **3 targets**) and expands **Recon Lock** aura scope from **Adjacent** to **In-Range**.
 - **Lv 12 Spike:** Overdrive Volley fires an additional micro-pulse burst at each locked target, adding small **EMP Splash** around every hit bug.
 - **Signature Charm Hook (Legendary & Champion only):** `none`
 
 ## Stacking & Merging
 
-- **x1 / x2 / x3:** Standard independent stacking—each Drone Operator fires its own Multi-Target drone salvos and casts Overdrive Volley independently.
+- **x1 / x2 / x3:** Standard independent stacking—each Drone Operator fires its own Multi-Target drone salvos, casts Overdrive Volley, and contributes its **+Crit Chance** aura independently.
 - **Champion Ingredient For:** `TBD`
 - **Built From (Champions only):** `none`
 

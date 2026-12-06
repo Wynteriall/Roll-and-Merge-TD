@@ -35,7 +35,7 @@
 - **Push-Your-Luck Gamble (Champions only):** `none`
 - **Lv 1 Baseline:** Passive Adjacent **+Damage** aura and Combat Stim surge + debuff purge work immediately at Lv 1.
 - **Lv 6 Spike:** Aura scope widens from **Adjacent** to **In-Range** tiles and adds a passive **+Range** bonus to buffed allies, helping back-row carries cover more of the track.
-- **Lv 12 Spike:** Combat Stim also shields buffed tiles against incoming stuns/silences for a brief window after cast and adds bonus **Critical Strike** chance during the surge.
+- **Lv 12 Spike:** Combat Stim also shields buffed tiles against incoming stuns/silences for a brief window after cast and extends the **Damage + Attack Speed** surge duration.
 - **Signature Charm Hook (Legendary & Champion only):** `none`
 
 ## Stacking & Merging

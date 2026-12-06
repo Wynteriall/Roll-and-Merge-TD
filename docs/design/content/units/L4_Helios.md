@@ -31,10 +31,10 @@
 
 - **Passive / Proc:** **Ion Grid** — Radiates a passive aura boosting **EMP & Tech Skill damage** for nearby allies *(turning `L4_Helios` into the anchor centerpiece for Energy/Tech-Skill boards even without Champions)*.
 - **Aura / Buff Scope:** In-Range *(own board)*
-- **Tech Skill:** **Ion Tempest** · energy cost `TBD` · energy gain `passive + on-hit (TBD)` · Calls down a sweeping **EMP** ion storm across a wide track segment, dealing heavy multi-hit **EMP** damage across all bugs inside *(bonus damage vs. Shields)* while pulsing an instant chunk of **Energy** to all allies within **Ion Grid** scope.
+- **Tech Skill:** **Ion Tempest** · energy cost `TBD` · energy gain `passive + on-hit (TBD)` · Calls down a sweeping **EMP** ion storm across a wide track segment, dealing heavy multi-hit **EMP** damage *(bonus damage vs. Shields)*, applying a brief **Stun** *(interrupts abilities)* to hit bugs, and pulsing an instant chunk of **Energy** to all allies within **Ion Grid** scope.
 - **Push-Your-Luck Gamble (Champions only):** `none`
-- **Lv 1 Baseline:** Long-range 4-target **Chain EMP** basics, In-Range **Ion Grid** damage aura, and **Ion Tempest** AoE + Energy pulse all work at Lv 1.
-- **Lv 6 Spike:** Basic **Chain EMP** jumps to **6 targets**, and every enemy whose Shield breaks inside **Ion Tempest** triggers an extra localized EMP arc.
+- **Lv 1 Baseline:** Long-range 4-target **Chain EMP** basics, In-Range **Ion Grid** damage aura, and **Ion Tempest** AoE + **Stun** + Energy pulse all work at Lv 1.
+- **Lv 6 Spike:** Basic **Chain EMP** jumps to **6 targets**, and every enemy whose Shield breaks inside **Ion Tempest** triggers an extra localized EMP arc that briefly **Stuns** adjacent enemies.
 - **Lv 12 Spike:** **Ion Grid** aura expands to **Own Board** *(full 6×3 grid)* and adds a passive **Energy Recharge** boost alongside its Tech Skill damage amp.
 - **Signature Charm Hook (Legendary & Champion only):** Continuously increases **Ion Tempest** storm damage and **Ion Grid** Tech Skill damage aura scaling *(does not carry over when merged into Carry Champion)*.
 
@@ -46,7 +46,7 @@
 
 ## Counters
 
-- **Soft-Counters:** Swarm *(wide 4→6-target Chain basics + sweeping Ion Tempest clears splitters & shielded adds)*, Disruptor *(long safe back-row reach + Energy pulse accelerates `E3_StimTech` cleanses)*
+- **Soft-Counters:** Swarm *(wide 4→6-target Chain basics + sweeping Ion Tempest clears splitters & shielded adds)*, Disruptor *(long safe back-row reach + Energy pulse accelerates `E3_StimTech` cleanses)*, Blitz *(Ion Tempest Lv 1 Stun interrupts fast sprinters)*
 - **Weak Against:** Lone massive unshielded Colossus HP bars if lacking dedicated Boss Killers (`E4_Orbital`, `L3_Cipher`, `L2_Barrage`).
 
 ## Presentation

@@ -67,7 +67,7 @@ List Working IDs in each cell. Primary specialization only; mark secondary with 
 | Boss Killer | `C2_Marksman (2)` | | `E2_Deadeye`, `E4_Orbital`, `E1_Siege (2)` | `L2_Barrage`, `L3_Cipher` |
 | Control | `C6_Coolant` | `R6_Arc` | `E6_Impact` | `L6_Zero` |
 | Shred | `C2_Marksman` | `R2_Viper` | `E1_Siege` | `L5_Caustic`, `L2_Barrage (2)` |
-| Support | `C5_Relay` | `R4_Capacitor` | `E3_StimTech` | `L4_Helios (2)` |
+| Support | `C5_Relay` | `R4_Capacitor`, `R5_DroneOp (2)` | `E3_StimTech` | `L4_Helios (2)` |
 | Economy | `C3_Collector` | `R3_Fixer` | | |
 
 ## Damage Type Split
@@ -87,8 +87,13 @@ List Working IDs in each cell. Primary specialization only; mark secondary with 
 - **Attack / Passive-only units (no Tech Skill, 6):** `C2_Marksman`, `C3_Collector`, `R1_Gunner`, `R2_Viper`, `E2_Deadeye`, `L1_Goliath`
 - **Boss-priority targeters (7):** `C2_Marksman`, `R2_Viper`, `E1_Siege`, `E2_Deadeye`, `E4_Orbital`, `L2_Barrage`, `L3_Cipher`
 - **Splash / Multi-Target / Chain / Line shapes:** `C4_Scatter` *(Splash)*, `C5_Relay` *(Splash)*, `R5_DroneOp` *(Multi-Target)*, `R6_Arc` *(Chain)*, `R1_Gunner` *(Line at Lv 12)*, `E1_Siege` *(Line)*, `E5_Thermite` *(Splash)*, `E6_Impact` *(Splash)*, `L1_Goliath` *(Cleave Splash)*, `L2_Barrage` *(Splash)*, `L3_Cipher` *(Multi-Target Skill)*, `L4_Helios` *(Chain)*, `L5_Caustic` *(Splash)*, `L6_Zero` *(Splash)*
-- **Passive / Buff Auras:** `C5_Relay` *(Attack Speed)*, `R4_Capacitor` *(Energy Recharge)*, `E3_StimTech` *(Damage + Lv 6 Range)*, `L4_Helios` *(EMP & Tech Skill Damage + Lv 12 Energy Recharge)*
-- **Debuffs Covered (6 / 6):** **Wounded** (`C2_Marksman`, `E1_Siege`, `E6_Impact` Lv 6, `L1_Goliath` Lv 6, `L2_Barrage`) · **Acid** (`R2_Viper`, `L5_Caustic`) · **Burn** (`E5_Thermite`) · **Chill/Freeze** (`C6_Coolant`, `L6_Zero`) · **Stun** (`R6_Arc`) · **Root/Knockback** (`E6_Impact`)
+- **Passive / Buff Auras (all Lv 1 accessible):**
+  - **Attack (Damage):** `R1_Gunner` *(Adjacent)*, `E3_StimTech` *(Adjacent → In-Range + Range Lv 6; +active Attack/Speed surge)*, `L1_Goliath` *(Adjacent → In-Range Lv 6)*, `L4_Helios` *(EMP & Tech Skill Dmg, In-Range → Own Board Lv 12)*
+  - **Attack Speed:** `C5_Relay` *(Adjacent → In-Range Lv 6; +active surge)*, `E3_StimTech` *(active surge)*, `L1_Goliath` *(Adjacent → In-Range Lv 6)*
+  - **Crit Chance (separate):** `R5_DroneOp` *(Adjacent → In-Range Lv 6)*
+  - **Crit Damage (separate):** `E2_Deadeye` *(Adjacent → In-Range Lv 6)*
+  - **Energy / Recharge:** `R4_Capacitor` *(Adjacent → In-Range Lv 6; +active Energy)*, `L4_Helios` *(active Energy; +Lv 12 Recharge aura)*
+- **Debuffs Covered (6 / 6, all Lv 1 accessible):** **Wounded (3)** (`C2_Marksman`, `E1_Siege`, `L2_Barrage`) · **Acid (2)** (`R2_Viper`, `L5_Caustic`) · **Burn (2)** (`E5_Thermite`, `L5_Caustic`) · **Chill/Freeze (2)** (`C6_Coolant`, `L6_Zero`) · **Stun (3)** (`R6_Arc`, `E6_Impact`, `L4_Helios`) · **Root/Knockback (1 + Tactician)** (`E6_Impact`)
 
 ---
 
@@ -121,7 +126,7 @@ Guardrail from [Boss Chapters](../match-flow/boss-chapters.md): dedicated soft c
 | Trait | Epic (≥1 required) | Legendary | Class Active |
 | :--- | :--- | :--- | :--- |
 | Colossus | `E1_Siege`, `E2_Deadeye`, `E4_Orbital` | `L1_Goliath`, `L2_Barrage`, `L3_Cipher`, `L5_Caustic` | Breaker |
-| Blitz | `E6_Impact` | `L6_Zero` | Tactician |
+| Blitz | `E6_Impact` | `L6_Zero`, `L4_Helios` *(Ion Stun)* | Tactician |
 | Swarm | `E5_Thermite` | `L1_Goliath`, `L4_Helios`, `L5_Caustic`, `L6_Zero` | Broker |
 | Disruptor | `E3_StimTech`, `E2_Deadeye`, `E4_Orbital` | `L2_Barrage`, `L3_Cipher`, `L4_Helios` | Any (Avatar cleanse) |
 

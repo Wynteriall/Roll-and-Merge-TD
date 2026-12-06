@@ -58,5 +58,5 @@
 ## Balance Notes
 
 - Represents Catalyst's **Thermal (Fire)** discipline at Epic tier and serves as the signature Epic **Swarm** soft counter.
-- Synergizes directly with `E6_Impact` (knocks enemies back into **Thermal Blanket**) and `R2_Viper` / `L5_Caustic` (**Acid** amplifies Burn pops and Catalyze refreshes Burn).
+- Synergizes directly with `E6_Impact` (knocks enemies back into **Thermal Blanket**) and `R2_Viper` / `L5_Caustic` (**Acid** amplifies Burn pops, and `L5_Caustic` adds a second Burning AoE source).
 - Cap Chain Ignition death-pop recursion depth or per-tick rate during implementation so huge Swarm packs stay smooth at 60 FPS on mobile.

@@ -31,11 +31,11 @@
 
 - **Passive / Proc:** **Concussive Pin** — Basic Splash hits have a passive chance to briefly **Root** *(0 move speed; pins enemies in place without sharing Stun diminishing returns)* enemies caught in the blast.
 - **Aura / Buff Scope:** `none`
-- **Tech Skill:** **Breach Shockwave** · energy cost `TBD` · energy gain `passive + on-hit (TBD)` · Fires a heavy compressed kinetic wave down the track segment, dealing **Physical** AoE damage (detonating **Freeze → Shatter** on Frozen targets), applying strong **Knockback** *(pushes bugs backward along the track into lingering `C6_Coolant`, `E5_Thermite`, or `L5_Caustic` zones)*, and **Rooting** every hit bug cleanly in place upon landing.
+- **Tech Skill:** **Breach Shockwave** · energy cost `TBD` · energy gain `passive + on-hit (TBD)` · Fires a heavy compressed kinetic wave down the track segment, dealing **Physical** AoE damage (detonating **Freeze → Shatter** on Frozen targets), applying a brief **Stun** *(interrupts abilities)* plus strong **Knockback** *(pushes bugs backward into lingering `C6_Coolant`, `E5_Thermite`, or `L5_Caustic` zones)*, and **Rooting** every hit bug in place upon landing.
 - **Push-Your-Luck Gamble (Champions only):** `none`
-- **Lv 1 Baseline:** Concussive Splash basics, passive **Root** proc, and **Knockback + Root** Breach Shockwave work immediately at Lv 1.
-- **Lv 6 Spike:** Enemies slammed by **Breach Shockwave** are also briefly inflicted with **Wounded**, boosting Physical teammate burst while they are pinned in place.
-- **Lv 12 Spike:** **Breach Shockwave** fires a wider double-pulse shockwave with stronger **Knockback** distance and extended **Root** duration against fast elites and Bosses.
+- **Lv 1 Baseline:** Concussive Splash basics, passive **Root** proc, and **Stun + Knockback + Root** Breach Shockwave all work immediately at Lv 1.
+- **Lv 6 Spike:** **Breach Shockwave** widens its impact arc and extends **Stun** and **Root** duration on hit enemies, locking fast packs down even harder.
+- **Lv 12 Spike:** **Breach Shockwave** fires a double-pulse shockwave with stronger **Knockback** distance and a secondary **Stun** stagger against fast elites and Bosses.
 - **Signature Charm Hook (Legendary & Champion only):** `none`
 
 ## Stacking & Merging

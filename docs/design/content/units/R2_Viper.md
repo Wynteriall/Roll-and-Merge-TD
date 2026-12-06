@@ -58,4 +58,4 @@
 ## Balance Notes
 
 - Replaces `R2_Hitman` to eliminate Rare/Epic Syndicate Physical Boss Killer overlap and provide accessible pre-Legendary **Acid** for EMP & Elemental boards.
-- Scales cleanly alongside `C2_Marksman` (**Wounded**) and `E5_Thermite` (**Burn**), and feeds directly into `L5_Caustic`'s **Catalyze** debuff amplifier.
+- Scales cleanly alongside `C2_Marksman` (**Wounded**), `E5_Thermite` (**Burn**), and `L5_Caustic` (AoE **Acid + Fire**).
