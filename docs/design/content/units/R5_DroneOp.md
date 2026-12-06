@@ -30,11 +30,11 @@
 ## Kit
 
 - **Passive / Proc:** **Recon Lock** — Hovering targeting drones relay weak-spot telemetry, granting a passive **+Crit Chance** aura to nearby allies at Lv 1 *(separate from **Crit Damage** buffs like `E2_Deadeye`)*.
-- **Aura / Buff Scope:** Adjacent *(Lv 1; expands to In-Range at Lv 6)*
+- **Aura / Buff Scope:** Adjacent *(Lv 1; expands to a fixed **2-tile aura radius** at Lv 6)*
 - **Tech Skill:** **Overdrive Volley** · energy cost `TBD` · energy gain `passive + on-hit (TBD)` · Both drones flare bright cyan and fire a rapid sweeping laser volley hitting up to **4 targets** in range for amplified **EMP** damage *(if fewer than 4 enemies are present, extra beams focus-fire onto remaining targets for reduced repeat damage)*.
 - **Push-Your-Luck Gamble (Champions only):** `none`
 - **Lv 1 Baseline:** Long-range 2-target Multi-Target basics, Adjacent **+Crit Chance** aura, and 4-target Overdrive Volley Tech Skill all work immediately at Lv 1.
-- **Lv 6 Spike:** Deploys a **3rd micro-drone** (upgrading basic attacks from 2 to **3 targets**) and expands **Recon Lock** aura scope from **Adjacent** to **In-Range**.
+- **Lv 6 Spike:** Deploys a **3rd micro-drone** (upgrading basic attacks from 2 to **3 targets**) and expands **Recon Lock** aura scope from **Adjacent** to a **fixed 2-tile aura radius** *(distinct from `Long` attack range, preserving `L4_Helios` Lv 12 Own-Board exclusivity)*.
 - **Lv 12 Spike:** Overdrive Volley fires an additional micro-pulse burst at each locked target, adding small **EMP Splash** around every hit bug.
 - **Signature Charm Hook (Legendary & Champion only):** `none`
 

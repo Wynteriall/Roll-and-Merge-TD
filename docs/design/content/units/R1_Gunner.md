@@ -29,18 +29,18 @@
 
 ## Kit
 
-- **Passive / Proc:** **Spool-Up & Suppression Line** — Each consecutive basic attack builds a stacking **Attack Speed** ramp up to a cap *(decays slowly only when idle)*; additionally radiates a **+Attack (Damage)** aura to **Adjacent** allies at Lv 1.
-- **Aura / Buff Scope:** Adjacent *(Lv 1)*
+- **Passive / Proc:** **Spool-Up** — Each consecutive basic attack builds a stacking **Attack Speed** ramp up to a cap *(decays slowly only when idle)*.
+- **Aura / Buff Scope:** `none`
 - **Tech Skill:** `none` *(pure normal-attack and passive specialist)*
 - **Push-Your-Luck Gamble (Champions only):** `none`
-- **Lv 1 Baseline:** Sustained Physical DPS, Spool-Up Attack Speed ramp, and Adjacent **+Attack (Damage)** aura all work immediately at Lv 1.
-- **Lv 6 Spike:** Reaching max Spool-Up stacks ignites **Hot Barrels**, adding bonus flat Physical damage per round while at full spool and strengthening its **+Attack (Damage)** aura while spooled.
+- **Lv 1 Baseline:** Sustained Physical DPS and Spool-Up Attack Speed ramp work immediately at Lv 1.
+- **Lv 6 Spike:** Reaching max Spool-Up stacks ignites **Hot Barrels**, adding bonus flat Physical damage per round while at full spool.
 - **Lv 12 Spike:** At max Spool-Up stacks, rounds punch straight through the target in a short **Line**, hitting additional bugs directly behind it.
 - **Signature Charm Hook (Legendary & Champion only):** `none`
 
 ## Stacking & Merging
 
-- **x1 / x2 / x3:** Standard independent stacking—each Gunner tracks its own Spool-Up stacks, fires independently, and contributes its Adjacent **+Attack (Damage)** aura independently.
+- **x1 / x2 / x3:** Standard independent stacking—each Gunner tracks its own Spool-Up stacks and fires independently, while serving as Rare's clean DPS / merge-fodder unit *(counterpart to `C1_Trooper`)*.
 - **Champion Ingredient For:** `TBD`
 - **Built From (Champions only):** `none`
 
@@ -57,5 +57,5 @@
 
 ## Balance Notes
 
-- Pure Physical auto-attack specialist—scales cleanly with `C2_Marksman` (**Wounded**) and `C5_Relay` (Attack Speed).
+- Pure Physical auto-attack and Rare merge-fodder DPS specialist—scales cleanly with `C2_Marksman` (**Wounded**), `C5_Relay` (Attack Speed), and `E3_StimTech` (Attack Damage).
 - Tune Spool-Up decay grace window during balancing so brief gaps between waves don't feel punishing.

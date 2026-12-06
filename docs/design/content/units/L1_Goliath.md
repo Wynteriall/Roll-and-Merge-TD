@@ -29,14 +29,14 @@
 
 ## Kit
 
-- **Passive / Proc:** **Juggernaut Fury & Frontline Command** — Dual autocannons deal boosted critical damage against **Wounded** enemies, and every **5th attack** fires an automatic wide **Heavy Cleave Salvo** dealing sweeping **Physical Splash** damage (detonating **Freeze → Shatter** on Frozen targets); additionally radiates a passive **+Attack (Damage) & +Attack Speed** command aura to nearby allies at Lv 1.
-- **Aura / Buff Scope:** Adjacent *(Lv 1; expands to In-Range at Lv 6)*
+- **Passive / Proc:** **Juggernaut Fury** — Dual autocannons deal boosted critical damage against **Wounded** enemies, and every **5th attack** fires an automatic wide **Heavy Cleave Salvo** dealing sweeping **Physical Splash** damage (breaking Freeze early for an **amplified Shatter burst** and leaving baseline **Chill** on Frozen targets).
+- **Aura / Buff Scope:** `none` *(pure selfish frontline carry)*
 - **Tech Skill:** `none` *(pure normal-attack and passive Legendary juggernaut—immune to Energy drain and silence dependence)*
 - **Push-Your-Luck Gamble (Champions only):** `none`
-- **Lv 1 Baseline:** High sustained dual-autocannon DPS, **Wounded** crit scaling, every-5th-attack Heavy Cleave Salvo, and Adjacent **+Attack + Attack Speed** command aura all work immediately at Lv 1.
-- **Lv 6 Spike:** **Heavy Cleave Salvo** triggers every **4th attack** instead of every 5th, and **Frontline Command** aura expands from **Adjacent** to **In-Range**.
+- **Lv 1 Baseline:** High sustained dual-autocannon DPS, **Wounded** crit scaling, and every-5th-attack Heavy Cleave Salvo all work immediately at Lv 1.
+- **Lv 6 Spike:** **Heavy Cleave Salvo** triggers every **4th attack** instead of every 5th and widens its cleave arc.
 - **Lv 12 Spike:** Scoring kills or landing consecutive hits on a Boss builds stacking **Overdrive Tempo** (bonus self Attack Speed up to a cap), turning `L1_Goliath` into a standalone Hard-Mode carry even without a Champion.
-- **Signature Charm Hook (Legendary & Champion only):** Continuously increases **Heavy Cleave Salvo** cone damage and **Frontline Command** aura scaling *(does not carry over when merged into Carry Champion)*.
+- **Signature Charm Hook (Legendary & Champion only):** **Twin-Cleave Shredder** — Lv 1 unlocks **Heavy Cleave Salvo** applying **Wounded** in its cone *(self-enabling Goliath's Wounded crit passive)* plus a chance to immediately fire a second **Cross-Slash Double Cleave**; Charm levels continuously scale Double Cleave trigger chance and Wounded cone width/duration *(does not carry over when merged into Carry Champion)*.
 
 ## Stacking & Merging
 
@@ -46,7 +46,7 @@
 
 ## Counters
 
-- **Soft-Counters:** Swarm *(frequent wide Heavy Cleave sweeps)*, Colossus *(massive sustained Physical DPS multiplied by **Wounded** / **Acid**)*
+- **Soft-Counters:** Swarm *(frequent wide Heavy Cleave sweeps)*, Colossus *(massive sustained Physical DPS multiplied by **Wounded** / **Acid**)*, Disruptor *(Tech Skill `none` — 100% immune to front-row Silence)*
 - **Weak Against:** Heavy Shield pools without **EMP** teammates (`R5_DroneOp`, `E4_Orbital`, `L3_Cipher`, `L4_Helios`).
 
 ## Presentation

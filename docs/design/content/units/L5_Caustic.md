@@ -36,7 +36,7 @@
 - **Lv 1 Baseline:** Wide AoE **Acid + Fire** Splash puddles (**Acid** + **Burn** debuffs) and **Combustive Meltdown** Tech Skill all work immediately at Lv 1.
 - **Lv 6 Spike:** Enemies afflicted with both **Acid** and **Burn** inside a puddle trigger periodic **Chemical Flare** bursts dealing bonus Elemental AoE splash damage around them.
 - **Lv 12 Spike:** Enemies dying while afflicted with both **Acid** and **Burn** erupt in a large **Napalm-Acid** explosion leaving a fresh burning Acid puddle behind for trailing Swarm waves.
-- **Signature Charm Hook (Legendary & Champion only):** Continuously increases **Acid** overall-damage amplification and **Acid + Fire** DoT / flare damage *(does not carry over when merged into Carry Champion)*.
+- **Signature Charm Hook (Legendary & Champion only):** **Pressurized Detonation** — Lv 1 unlocks an instant **Chemical Detonation** whenever Caustic hits an enemy at max **Acid** stacks, cashing out an AoE burst of **Burn** upfront *(without removing Burn)* and **splashing Acid + Burn** onto nearby untouched enemies; Charm levels continuously scale detonation trigger cadence/chance and splash spread radius *(does not carry over when merged into Carry Champion)*.
 
 ## Stacking & Merging
 
@@ -58,5 +58,6 @@
 ## Balance Notes
 
 - Represents Catalyst's dual **Corrosive (Acid) + Thermal (Fire)** powerhouse at Legendary tier—doubles **Burn** coverage alongside `E5_Thermite` while serving as the premier AoE **Acid** amplifier for Physical, EMP, and Elemental boards alike.
+- Acid/Burn DoTs and Chemical Flare bursts can Crit per the Elemental damage model, allowing `L5_Caustic` to scale cleanly with `R5_DroneOp`, `E2_Deadeye`, and `Keen Edge`.
 - Intentionally uses pure Acid + Fire damage/debuffs (no global debuff refresh/amplify complexity).
 - Cap Acid stack amplification cleanly with `R2_Viper` during balancing so co-op Acid stacking stays exciting without breaking boss HP math.

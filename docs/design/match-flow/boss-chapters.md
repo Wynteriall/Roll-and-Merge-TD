@@ -16,4 +16,4 @@
 
 ## Design Guardrail
 
-- **Zero Champion-only hard checks:** Dedicated Boss Chapter soft counters live on **Epic and Legendary Defenders** (plus Class Actives), with **at least one Epic Defender soft counter per boss trait** so players can reliably reach a counter by Wave 20 before Wave 30's Guaranteed Legendary Pivot. Commons and Rares stay focused on foundational utility.
+- **Zero Champion-only hard checks:** Dedicated Boss Chapter soft counters live on **Epic and Legendary Defenders** (plus Class Actives), with **at least one Epic Defender soft counter per boss trait** so players can reliably reach a counter by Wave 20 before Wave 30's Guaranteed Legendary Pivot. Commons and Rares stay focused on foundational utility. To smooth Solo RNG on single-Epic traits (**Swarm**, **Blitz**), the Wave 5 Mid-Chapter Mini-Boss **Enhanced Pull** guarantees at least one active-Chapter soft-counter choice.

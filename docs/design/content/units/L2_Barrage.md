@@ -29,14 +29,14 @@
 
 ## Kit
 
-- **Passive / Proc:** **Target Lock** — Basic rocket impacts inflict **Wounded** (+Physical damage taken) in their splash radius and deal **bonus Physical damage** against **Controlled** enemies *(Chilled, Frozen, Rooted, or Stunned—immediately detonating **Freeze → Shatter** on Frozen targets)*.
+- **Passive / Proc:** **Target Lock** — Basic rocket impacts inflict **Wounded** (+Physical damage taken) in their splash radius and deal **bonus Physical damage** against **Controlled** enemies *(Chilled, Frozen, Rooted, or Stunned—without breaking Freeze early on basic hits)*.
 - **Aura / Buff Scope:** `none`
-- **Tech Skill:** **Saturation Salvo** · energy cost `TBD` · energy gain `passive + on-hit (TBD)` · Fires an arcing 6-rocket **Physical** missile barrage onto the priority target's position, dealing heavy **%Max HP** Physical Splash damage *(further amplified against **Controlled** and **Wounded** targets)*.
+- **Tech Skill:** **Saturation Salvo** · energy cost `TBD` · energy gain `passive + on-hit (TBD)` · Fires an arcing 6-rocket **Physical** missile barrage onto the priority target's position, dealing heavy **%Max HP** Physical Splash damage *(further amplified against **Controlled** and **Wounded** targets)* and breaking Freeze early for an **amplified Shatter burst** *(leaving baseline **Chill** so `Controlled` bonuses remain active)*.
 - **Push-Your-Luck Gamble (Champions only):** `none`
 - **Lv 1 Baseline:** Long-range Splash rockets, **Wounded** + **Controlled** bonus damage, and 6-rocket Saturation Salvo work immediately at Lv 1.
 - **Lv 6 Spike:** **Saturation Salvo** fires **8 rockets** instead of 6 and widens blast radius so stalled chokepoint packs get erased alongside the boss.
 - **Lv 12 Spike:** Final rocket of **Saturation Salvo** is a **Bunker-Buster Warhead** dealing double %HP cap damage to Bosses, Mini-Bosses, and Bounties and extending active **Wounded** duration.
-- **Signature Charm Hook (Legendary & Champion only):** Continuously increases **Saturation Salvo** rocket damage and bonus damage against **Controlled** enemies *(does not carry over when merged into Carry Champion)*.
+- **Signature Charm Hook (Legendary & Champion only):** **Cluster Suppression** — Lv 1 unlocks **Saturation Salvo** dropping delayed **sub-munition mines** that briefly **Root** surviving enemies *(self-enabling Barrage's Controlled bonus)* and refunding **Energy** per Controlled enemy hit; Charm levels continuously scale sub-munition Root duration/count and Energy refund % *(does not carry over when merged into Carry Champion)*.
 
 ## Stacking & Merging
 

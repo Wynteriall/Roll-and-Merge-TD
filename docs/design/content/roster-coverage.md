@@ -88,12 +88,12 @@ List Working IDs in each cell. Primary specialization only; mark secondary with 
 - **Boss-priority targeters (7):** `C2_Marksman`, `R2_Viper`, `E1_Siege`, `E2_Deadeye`, `E4_Orbital`, `L2_Barrage`, `L3_Cipher`
 - **Splash / Multi-Target / Chain / Line shapes:** `C4_Scatter` *(Splash)*, `C5_Relay` *(Splash)*, `R5_DroneOp` *(Multi-Target)*, `R6_Arc` *(Chain)*, `R1_Gunner` *(Line at Lv 12)*, `E1_Siege` *(Line)*, `E5_Thermite` *(Splash)*, `E6_Impact` *(Splash)*, `L1_Goliath` *(Cleave Splash)*, `L2_Barrage` *(Splash)*, `L3_Cipher` *(Multi-Target Skill)*, `L4_Helios` *(Chain)*, `L5_Caustic` *(Splash)*, `L6_Zero` *(Splash)*
 - **Passive / Buff Auras (all Lv 1 accessible):**
-  - **Attack (Damage):** `R1_Gunner` *(Adjacent)*, `E3_StimTech` *(Adjacent → In-Range + Range Lv 6; +active Attack/Speed surge)*, `L1_Goliath` *(Adjacent → In-Range Lv 6)*, `L4_Helios` *(EMP & Tech Skill Dmg, In-Range → Own Board Lv 12)*
-  - **Attack Speed:** `C5_Relay` *(Adjacent → In-Range Lv 6; +active surge)*, `E3_StimTech` *(active surge)*, `L1_Goliath` *(Adjacent → In-Range Lv 6)*
-  - **Crit Chance (separate):** `R5_DroneOp` *(Adjacent → In-Range Lv 6)*
-  - **Crit Damage (separate):** `E2_Deadeye` *(Adjacent → In-Range Lv 6)*
+  - **Attack (Damage):** `E3_StimTech` *(Adjacent → In-Range + Range Lv 6; +active Attack/Speed surge)*, `L4_Helios` *(EMP & Tech Skill Dmg, In-Range → Own Board Lv 12)*
+  - **Attack Speed:** `C5_Relay` *(Adjacent → In-Range Lv 6; +active surge)*, `E3_StimTech` *(active surge)*
+  - **Crit Chance (separate):** `R5_DroneOp` *(Adjacent → 2-tile radius Lv 6)*
+  - **Crit Damage (separate):** `E2_Deadeye` *(Adjacent → 2-tile radius Lv 6)*
   - **Energy / Recharge:** `R4_Capacitor` *(Adjacent → In-Range Lv 6; +active Energy)*, `L4_Helios` *(active Energy; +Lv 12 Recharge aura)*
-- **Debuffs Covered (6 / 6, all Lv 1 accessible):** **Wounded (3)** (`C2_Marksman`, `E1_Siege`, `L2_Barrage`) · **Acid (2)** (`R2_Viper`, `L5_Caustic`) · **Burn (2)** (`E5_Thermite`, `L5_Caustic`) · **Chill/Freeze (2)** (`C6_Coolant`, `L6_Zero`) · **Stun (3)** (`R6_Arc`, `E6_Impact`, `L4_Helios`) · **Root/Knockback (1 + Tactician)** (`E6_Impact`)
+- **Debuffs Covered (6 / 6, all Lv 1 accessible):** **Wounded (3)** (`C2_Marksman`, `E1_Siege`, `L2_Barrage`) · **Acid (2)** (`R2_Viper`, `L5_Caustic`) · **Burn (2)** (`E5_Thermite`, `L5_Caustic`) · **Chill/Freeze (2)** (`C6_Coolant`, `L6_Zero`) · **Stun (2)** (`R6_Arc`, `E6_Impact`) · **Root/Knockback (1 + Tactician)** (`E6_Impact`)
 
 ---
 
@@ -121,14 +121,14 @@ Which Defenders appear in Champion recipes. Flags Defenders that are in too many
 
 ## Boss Counter Coverage
 
-Guardrail from [Boss Chapters](../match-flow/boss-chapters.md): dedicated soft counters live on **Epic and Legendary Defenders**, with **at least one Epic Defender soft counter per boss trait** (plus Class Active).
+Guardrail from [Boss Chapters](../match-flow/boss-chapters.md): dedicated soft counters live on **Epic and Legendary Defenders**, with **at least one Epic Defender soft counter per boss trait** (plus Class Active). Wave 5 Mid-Chapter Mini-Boss **Enhanced Pull** guarantees at least one active-Chapter soft-counter option for Solo reliability on single-Epic traits.
 
 | Trait | Epic (≥1 required) | Legendary | Class Active |
 | :--- | :--- | :--- | :--- |
 | Colossus | `E1_Siege`, `E2_Deadeye`, `E4_Orbital` | `L1_Goliath`, `L2_Barrage`, `L3_Cipher`, `L5_Caustic` | Breaker |
-| Blitz | `E6_Impact` | `L6_Zero`, `L4_Helios` *(Ion Stun)* | Tactician |
+| Blitz | `E6_Impact` | `L6_Zero` | Tactician |
 | Swarm | `E5_Thermite` | `L1_Goliath`, `L4_Helios`, `L5_Caustic`, `L6_Zero` | Broker |
-| Disruptor | `E3_StimTech`, `E2_Deadeye`, `E4_Orbital` | `L2_Barrage`, `L3_Cipher`, `L4_Helios` | Any (Avatar cleanse) |
+| Disruptor | `E3_StimTech`, `E2_Deadeye`, `E4_Orbital` | `L1_Goliath` *(Silence-immune)*, `L2_Barrage`, `L3_Cipher`, `L4_Helios` | Any (Avatar cleanse) |
 
 ## Enemies by Chapter
 

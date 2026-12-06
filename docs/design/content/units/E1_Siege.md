@@ -31,7 +31,7 @@
 
 - **Passive / Proc:** **Deep Fracture** — Basic Line hits inflict heavy **Wounded** *(target takes significantly increased **Physical** damage; stronger tier than Common `C2_Marksman`)* on every enemy pierced.
 - **Aura / Buff Scope:** `none`
-- **Tech Skill:** **Shatter Salvo** · energy cost `TBD` · energy gain `on-hit (TBD)` · Locks onto the priority target and blasts an overcharged **Physical** siege shell dealing heavy **%HP** Physical damage in a tight blast, applying max-potency **Wounded**, and immediately detonating **Freeze → Shatter** on any Frozen target hit.
+- **Tech Skill:** **Shatter Salvo** · energy cost `TBD` · energy gain `on-hit (TBD)` · Locks onto the priority target and blasts an overcharged **Physical** siege shell dealing heavy **%HP** Physical damage in a tight blast, applying max-potency **Wounded**, and breaking Freeze early for an **amplified Shatter burst** *(leaving baseline **Chill**)* on any Frozen target hit.
 - **Push-Your-Luck Gamble (Champions only):** `none`
 - **Lv 1 Baseline:** Long-range piercing Line basics, heavy **Wounded** application, and Shatter Salvo %HP Physical blast all work at Lv 1.
 - **Lv 6 Spike:** Shatter Salvo fires a **double-impact** shell—the second detonation triggers extra bonus Physical damage against enemies already afflicted with **Wounded**.

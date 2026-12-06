@@ -18,7 +18,7 @@
 
 ### Mid-Chapter Mini-Boss (Wave 5) Outcomes
 
-- **Baseline Reward (Pass or Fail):** Free reroll plus Enhanced Pull.
+- **Baseline Reward (Pass or Fail):** Free reroll plus Enhanced Pull *(weights/guarantees at least 1 active-Chapter soft-counter Defender choice so single-Epic traits like Swarm and Blitz stay reliable in Solo mode)*.
 - **Clear Bonus:** Instant Match Gold and Dice payout plus a small Match Gold boost.
 - **Fail Penalty:** Buffs the Wave 10 Boss.
 

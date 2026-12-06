@@ -30,11 +30,11 @@
 ## Kit
 
 - **Passive / Proc:** **Apex Execution & Weakpoint Callout** — Basic shots deal bonus **%Max HP** Physical damage *(capped per hit vs. Bosses)* with boosted crits against **Wounded** or **Acid** targets *(plus execute bonus below 40% HP)*; additionally radiates a **+Crit Damage** aura to nearby allies at Lv 1 *(separate from **Crit Chance** buffs like `R5_DroneOp`)*.
-- **Aura / Buff Scope:** Adjacent *(Lv 1; expands to In-Range at Lv 6)*
+- **Aura / Buff Scope:** Adjacent *(Lv 1; expands to a fixed **2-tile aura radius** at Lv 6)*
 - **Tech Skill:** `none` *(pure normal-attack and passive specialist)*
 - **Push-Your-Luck Gamble (Champions only):** `none`
 - **Lv 1 Baseline:** Long-range back-row reach, Boss-priority %HP rounds, **Wounded/Acid** crit scaling, and Adjacent **+Crit Damage** aura all work immediately at Lv 1.
-- **Lv 6 Spike:** Every **3rd consecutive shot** on the same target guarantees a **Critical Strike** (detonating **Freeze → Shatter** on Frozen targets), and **Weakpoint Callout** expands from **Adjacent** to **In-Range**.
+- **Lv 6 Spike:** Every **3rd consecutive shot** on the same target guarantees a **Critical Strike** (breaking Freeze early for an **amplified Shatter burst** and leaving baseline **Chill**), and **Weakpoint Callout** expands from **Adjacent** to a **fixed 2-tile aura radius** *(distinct from `Long` attack range)*.
 - **Lv 12 Spike:** Scoring a kill on any Elite, Mini-Boss, Boss, or Bounty immediately resets attack cooldown and triggers a short **Kill-Chain Sight** Attack Speed surge.
 - **Signature Charm Hook (Legendary & Champion only):** `none`
 

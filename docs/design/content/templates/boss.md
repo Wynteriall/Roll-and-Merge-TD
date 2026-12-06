@@ -42,8 +42,8 @@ All three must pass before the status can be `Locked`.
 
 ## Outcomes
 
-- **Clear Reward:** Mini-Boss → baseline free reroll + Enhanced Pull plus bonus Match Gold & Dice · Chapter Boss → Match Gold · Dice · Post-Boss Draft
-- **Fail Result:** Mini-Boss → baseline free reroll + Enhanced Pull, buffs the wave 10 boss · Chapter Boss → run ends
+- **Clear Reward:** Mini-Boss → baseline free reroll + chapter-counter-weighted Enhanced Pull plus bonus Match Gold & Dice · Chapter Boss → Match Gold · Dice · Post-Boss Draft
+- **Fail Result:** Mini-Boss → baseline free reroll + chapter-counter-weighted Enhanced Pull, buffs the wave 10 boss · Chapter Boss → run ends
 - **Hell Mode Pairing:** second trait, or TBD
 
 ## Presentation

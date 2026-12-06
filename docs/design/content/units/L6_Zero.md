@@ -29,14 +29,14 @@
 
 ## Kit
 
-- **Passive / Proc:** **Flash-Freeze & Shatter** — Basic Splash hits apply heavy **Chill**; enemies struck **3 times** *(or already Chilled by `C6_Coolant`)* snap into **Freeze** *(full movement stop)*. Whenever **Freeze** ends—or is cracked early by a heavy Physical hit (`E1_Siege`, `E2_Deadeye`, `E6_Impact`, `L1_Goliath`, `L2_Barrage`)—it triggers an amplified **Shatter** **Elemental (Cryo) AoE** explosion!
+- **Passive / Proc:** **Flash-Freeze & Shatter** — Basic Splash hits apply heavy **Chill**; enemies struck **3 times** *(or already Chilled by `C6_Coolant`)* snap into **Freeze** *(full movement stop)*. Whenever **Freeze** expires—or is broken early by heavy Physical skills/procs (`E1_Siege` Shatter Salvo, `E2_Deadeye` Lv 6 crit, `E6_Impact` Breach Shockwave, `L1_Goliath` Heavy Cleave, `L2_Barrage` Saturation Salvo)—it deals an **amplified Shatter** **Elemental (Cryo) AoE** explosion *(stronger on early break)* and **always leaves baseline Chill** so targets stay slowed and `Controlled`!
 - **Aura / Buff Scope:** `none`
 - **Tech Skill:** **Absolute Zero** · energy cost `TBD` · energy gain `passive + on-hit (TBD)` · Unleashes a wide radial cryo nova centered on the lead cluster, dealing heavy **Elemental (Cryo) AoE** damage, instantly **Freezing** normal/elite enemies *(heavy Chill + brief Freeze on Bosses)*, and immediately **detonating Shatter** on any target already Frozen!
 - **Push-Your-Luck Gamble (Champions only):** `none`
 - **Lv 1 Baseline:** Wide Cryo Splash basics, 3-hit **Freeze** + amplified **Shatter** explosions, and **Absolute Zero** cryo nova all work immediately at Lv 1.
 - **Lv 6 Spike:** **Shatter** explosions apply heavy **Chill** to all surrounding bugs, letting frozen packs chain-freeze and chain-shatter into each other.
 - **Lv 12 Spike:** Bosses, Mini-Bosses, and Bounties hit by **Shatter** take bonus **%Max HP** Cryo damage *(even if their Freeze duration is shortened by boss CC resistance)*, giving `L6_Zero` real boss-killing punch alongside control.
-- **Signature Charm Hook (Legendary & Champion only):** Continuously increases **Shatter** AoE detonation damage and **Chill / Freeze** duration scaling *(does not carry over when merged into Carry Champion)*.
+- **Signature Charm Hook (Legendary & Champion only):** **Permafrost Fracture** — Lv 1 unlocks **Shatter** upgrading leftover Chill into **Deep Frost** *(heavier slow + enemy freezes in **2 hits** instead of 3)* and launching **homing Cryo Shards** at nearby bugs that apply Chill and chain micro-Shatters; Charm levels continuously scale Cryo Shard count/proc chance and Deep Frost slow/duration *(does not carry over when merged into Carry Champion)*.
 
 ## Stacking & Merging
 

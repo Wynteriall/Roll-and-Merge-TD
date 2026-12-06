@@ -36,7 +36,7 @@
 - **Lv 1 Baseline:** Fast anti-shield dual carbines, **Shield-Break Overcharge** shockwaves, and 6-bolt **Phantom Protocol** work immediately at Lv 1.
 - **Lv 6 Spike:** **Phantom Protocol** fires **8 rail bolts** and deals bonus **%Max HP** EMP damage on bolts that strike targets with broken/no Shields.
 - **Lv 12 Spike:** Triggering **Shield-Break Overcharge** resets `L3_Cipher`'s attack burst and grants a short **Hyper-Cadence** Attack Speed + Energy Recharge boost, chaining rapid Phantom Protocols during boss phases.
-- **Signature Charm Hook (Legendary & Champion only):** Continuously increases **Shield-Break Overcharge** shockwave damage and **Phantom Protocol** bolt damage *(does not carry over when merged into Carry Champion)*.
+- **Signature Charm Hook (Legendary & Champion only):** **System Hijack** — Lv 1 unlocks **Shield-Break Overcharge** applying a **Hacked** tag *(ally hits feed Cipher bonus **Energy** and pause enemy abilities/shield regen)* and **Phantom Protocol** bouncing extra **ricochet rail-bolts** off unshielded or Hacked Bosses & Elites; Charm levels continuously scale ricochet bolt count/chance, Hacked duration, and ally-hit Energy siphon *(does not carry over when merged into Carry Champion)*.
 
 ## Stacking & Merging
 

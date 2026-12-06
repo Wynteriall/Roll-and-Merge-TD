@@ -8,7 +8,7 @@ Replaces Lucky Defense's single flat Artifact sheet (and Lv 10 Mythic Treasure A
 - **Core Charms:** Upgraded through **duplicate pulls** across 3 tiers (**Rare Charms**, **Epic Charms**, and **Legendary Charms**). Focuses on combat scaling, tactical triggers, Avatar/Class synergies, and individual Legendary Defenders.
 - **Champion Charms:** Upgraded through **duplicate pulls** (Mythic tier). Dedicated to individual **Champions** (Mythics), upgraded separately from Champion unit levels.
 - **Equip Model (All 3 Sheets):** **Purely always-active**—zero equip slots and no swappable charms.
-- **Progression Boundary:** Charms scale continuously per level with **no milestone ability unlocks**—mechanical milestone upgrades belong strictly to **Defenders** (base units) and **Champions** (Mythics).
+- **Progression Boundary:** **Utility**, **Rare**, and **Epic** Charms scale continuously per level with **no milestone ability unlocks** (multi-tier Lv 6 & Lv 12 milestone kits belong strictly to **Defenders** and **Champions**). **Legendary** and **Champion** Signature Charms unlock **1 signature mechanic upgrade at Lv 1** and scale that mechanic's non-flat parameters (proc chance, count, radius, Energy refund, cadence) continuously per level.
 - **Co-op Sharing:** Track-wide and team-facing Charms (such as **Fortified Gates** and global debuffs like **Sundering Blade**) are shared across Co-op teammates and balanced directly through numeric tuning.
 
 ---
@@ -68,8 +68,15 @@ Replaces Lucky Defense's single flat Artifact sheet (and Lv 10 Mythic Treasure A
 
 ### Legendary Charms — Legendary Defender Specific (6 Launch Legendaries)
 - **1-to-1 Legendary Coverage:** Dedicated signature charm for each of the **6 Launch Legendary Defenders** ([Unit Roster](./unit-roster-and-damage.md)), turning Legendary Defenders into strong standalone carries rather than mere Champion recipe fodder.
+- **Signature Mechanic Upgrade:** Each Legendary Charm unlocks **1 signature mechanic upgrade at Lv 1** (rather than a flat damage buff) and scales that mechanic's non-flat parameters—proc chance, count, radius, Energy refund, or cadence—continuously per level.
 - **No Carry-Over (Locked for Launch):** Buffs **only** its Legendary Defender and does **not** carry over when merged into a Carry Champion—preserving solo Legendary value and keeping Carry vs. Support Champion scaling balanced.
-- **Exact Effects:** Mapped once the 6 Launch Legendary Defenders are finalized (continuous scaling, no milestone unlocks).
+- **Drafted Launch Roster (details in unit files):**
+  - **Twin-Cleave Shredder** (`L1_Goliath`): **Heavy Cleave Salvo** applies **Wounded** in its cone and can immediately trigger a **Cross-Slash Double Cleave**.
+  - **Cluster Suppression** (`L2_Barrage`): **Saturation Salvo** drops delayed **sub-munition mines** that briefly **Root** survivors and refunds **Energy** per Controlled enemy hit.
+  - **System Hijack** (`L3_Cipher`): **Shield-Break Overcharge** applies **Hacked** (ally hits feed Cipher Energy + pause abilities/shield regen) and **Phantom Protocol** bounces extra **ricochet rail-bolts** off unshielded/Hacked Bosses & Elites.
+  - **Relay Resonance** (`L4_Helios`): Whenever an ally inside **Ion Grid** casts a **Tech Skill**, Helios fires a free **linked Ion Arc** at their target and refunds a slice of Energy.
+  - **Pressurized Detonation** (`L5_Caustic`): Hitting an enemy at max **Acid** triggers an instant **Chemical Detonation**, cashing out an AoE burst of **Burn** upfront *(without removing Burn)* and **splashing Acid + Burn** onto untouched nearby bugs.
+  - **Permafrost Fracture** (`L6_Zero`): **Shatter** upgrades leftover Chill into **Deep Frost** (heavier slow + **2-hit re-freeze**) and launches **homing Cryo Shards** that Chill and chain micro-Shatters.
 
 ---
 
@@ -77,7 +84,7 @@ Replaces Lucky Defense's single flat Artifact sheet (and Lv 10 Mythic Treasure A
 
 - **Separate from Champions:** Champion Charms (Mythic tier) live on their own sheet and upgrade independently from Champion unit levels.
 - **1-to-1 Always-Active Coverage:** 1 permanent, non-swappable signature charm per Launch **Champion** (6 Carry Champions, 2 Support Champions).
-- **Continuous Scaling (No Milestones):** Duplicate levels scale each Champion's signature effect directly with zero milestone ability unlocks (milestones live on Defenders and Champions).
+- **Signature Mechanic Upgrade:** Unlocks **1 signature mechanic upgrade at Lv 1** and scales that mechanic's non-flat parameters continuously per duplicate level (multi-tier Lv 6/12 milestone unlocks remain exclusively on Defenders and Champions).
 - **Exact Effects:** Mapped once the 8 Launch Champions are finalized.
 
 ---
@@ -106,4 +113,4 @@ Two core lobby currencies plus two dedicated pull materials—no separate Charm 
 
 - **Utility Charms tuning:** Finalize Lobby Gold cost curve, per-charm level caps, Utility Focus roll count *(placeholder: 10 rolls)*, and Profile-Level Luck scaling table.
 - **Pull & duplicate tuning:** Finalize drop rates across the 4 Charm tiers, independent Legendary & Champion pity thresholds, exact 1/2/3-slot Wishlist percentages, overflow Dust conversion rates, Daily Shop tier/currency rules, and per-tier duplicate upgrade curves.
-- **Mechanic picks on 6 charms:** Finalize exact effect wording on **Discount Token**, **Sundering Blade**, **Power Cell**, **Keen Edge**, **Merge Spark**, and **Vanguard Crest** *(plus align Avatar charms after Commander rework)*.
+- **Mechanic picks & charm tuning:** Finalize exact effect wording on **Discount Token**, **Sundering Blade**, **Power Cell**, **Keen Edge**, **Merge Spark**, and **Vanguard Crest** *(plus align Avatar charms after Commander rework)*; tune numeric scaling curves on the 6 drafted Legendary Signature Charms and map **Champion Charms** once the 8 Launch Champions are finalized.

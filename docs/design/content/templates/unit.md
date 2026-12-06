@@ -48,7 +48,7 @@ Tech Skills are a per-unit design choice for **Physical**, **EMP**, and **Elemen
 - **Lv 1 Baseline:** core kit and any Boss Chapter soft-counter must work at Lv 1
 - **Lv 6 Spike:** mechanical change, not just +stats
 - **Lv 12 Spike:** mechanical change, not just +stats
-- **Signature Charm Hook (Legendary & Champion only):** `none` or 1-line continuous scaling hook *(no milestone unlocks; Legendary Charms do not carry over to Carry Champions)*
+- **Signature Charm Hook (Legendary & Champion only):** `none` or Lv 1 signature mechanic upgrade + continuous mechanic scaling hook *(not flat damage; Legendary Charms do not carry over to Carry Champions)*
 
 ## Stacking & Merging
 
