@@ -19,12 +19,13 @@ This directory contains the adapted game design for *Roll and Merge TD* on Roblo
 - [Bounties & In-Match Missions](./match-flow/bounties-and-missions.md) — Player-spawned escalating bounties and static in-match missions.
 
 ### Units & Meta
-- [Unit Roster, Damage Model & Breakpoints](./units-and-meta/unit-roster-and-damage.md) — Physical vs. Magic split, 24 Defenders + 8 Champions, 6+2 Champion recipes, and low-tier breakpoints.
+- [World, Tone & Factions](./units-and-meta/world-and-factions.md) — Modern Roblox vs. alien bugs premise, lore-first unit flow, 4 regular Defender factions (Vanguard, Irregulars, Field Ops, Hazard Corps), and Champion-only Xeno-Lab.
+- [Unit Roster, Damage Model & Breakpoints](./units-and-meta/unit-roster-and-damage.md) — Physical vs. Tech split, 24 Defenders + 8 Champions, 6+2 Champion recipes, Champion push-your-luck gambles, and low-tier breakpoints.
 - [Charms](./units-and-meta/charms.md) — 3-sheet out-of-match Charm system (Lobby Gold Utility Draft-3; duplicate-upgraded Core & Champion Charms).
 
 ### Content (Units, Enemies & Bosses)
-- [Content Index & Workflow](./content/README.md) — One file per entity, shared templates, theme-free Working IDs.
-- [Roster Coverage](./content/roster-coverage.md) — Specializations, Champion tracker, boss counter coverage, and known gaps.
+- [Content Index & Workflow](./content/README.md) — One file per entity, shared templates, Working IDs, and 3-line Mini-Lore workflow.
+- [Roster Coverage](./content/roster-coverage.md) — Specializations, faction & Champion trackers, boss counter coverage, and known gaps.
 
 ### Multiplayer
 - [Co-op, Solo Mode & Leaver Protection](./multiplayer/coop-and-solo.md) — Matchmaking, disconnect handling, and zero-friction co-op tools.

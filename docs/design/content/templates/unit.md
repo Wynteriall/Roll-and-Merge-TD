@@ -13,17 +13,26 @@ Fields marked `*` map to an existing `GameConfig` field.
 ## Identity
 
 - **Working ID\*:** `<e.g. C1_Stunner>`
-- **Display Name:** TBD (art theme not chosen yet)
+- **Display Name:** `<character name or TBD>`
+- **Faction:** Vanguard · Irregulars · Field Ops · Hazard Corps · Xeno-Lab *(Champions only)*
 - **Category:** Defender (Common–Legendary) · Champion (Mythic-tier)
 - **Rarity\*:** Common · Rare · Epic · Legendary · Champion
 - **Primary Specialization:** see [Roster Coverage](../roster-coverage.md#specializations)
 - **Secondary Specialization:** `none` or one
-- **Damage Type:** Physical · Magic
+- **Damage Type:** Physical · Tech
+
+## Mini-Lore
+
+Write 3 short lines before stats so character story drives the kit.
+
+- **Who They Are:** 1 line on their role before or during the alien bug invasion
+- **Signature Gear:** 1 bold blocky Roblox prop/silhouette readable on a zoomed-out phone grid
+- **Combat Tie-In:** 1 line explaining how their gear creates their Specialization
 
 ## Basic Attack
 
 - **Damage\* · Attack Rate\* · Range\*:**
-- **Shape:** Single · Splash · Chain · Line · Aura
+- **Shape:** Single · Multi-Target · Splash · Chain · Line · Aura
 - **Targeting:** First · Strongest · Boss-priority · Lowest HP
 - **Why this targeting:** 1 line
 
@@ -33,6 +42,7 @@ Mana Skills are a per-unit design choice at any rarity, not a rarity rule.
 
 - **Passive / Proc:** `none` or 1–2 lines (trigger → effect)
 - **Mana Skill:** `none` or name · mana cost · effect
+- **Push-Your-Luck Gamble (Champions only):** `none` or trigger · odds · success vs. failure outcome
 - **Lv 6 Spike:** mechanical change, not just +stats
 - **Lv 12 Spike:** mechanical change, not just +stats
 

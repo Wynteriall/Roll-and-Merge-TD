@@ -31,12 +31,19 @@ The maximum number of total **Units** allowed on a player's board (starts at 20,
 The combat job a **Unit** or enemy is designed around, such as Control or Shred. Every **Unit** has one primary and at most one secondary.
 _Avoid_: Role, class (reserved for avatar Classes)
 
+**Faction**:
+The narrative and visual group a **Unit** belongs to: four regular Defender factions (**Vanguard**, **Irregulars**, **Field Ops**, **Hazard Corps**) plus the Champion-only **Xeno-Lab** division.
+
+**Tech**:
+One of the two combat damage types alongside **Physical**. **Tech** damage covers gadgets, energy, elemental rigs, drones, and bio-tech, and scales with MP Regen (while **Physical** scales with Defense Reduction).
+_Avoid_: Magic
+
 **Mana Skill**:
 An active ability a **Unit** casts when its mana fills. Optional for any **Unit**, regardless of rarity.
 _Avoid_: Ultimate, special
 
 **Working ID**:
-The stable, theme-free name of a **Unit**, enemy, or boss used in design docs until a Display Name is chosen.
+The stable, short identifier key of a **Unit**, enemy, or boss used in design docs and config (such as `C1_Stunner`, `E_Runner`, `B_Colossus`), paired with a player-facing Display Name.
 _Avoid_: Codename, placeholder name
 
 ## Economy & Meta

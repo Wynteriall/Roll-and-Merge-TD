@@ -4,9 +4,9 @@ One Markdown file per entity, all following a shared template.
 
 ## Workflow
 
-1. Check [Roster Coverage](./roster-coverage.md) for gaps.
+1. Check [World, Tone & Factions](../units-and-meta/world-and-factions.md) and [Roster Coverage](./roster-coverage.md) for faction fit and gaps.
 2. Copy the matching template into its folder as `<WorkingID>.md`.
-3. Fill in every section (write `none`, never delete a section).
+3. Fill in every section (start units with 3-line **Mini-Lore**; write `none`, never delete a section).
 4. Update [Roster Coverage](./roster-coverage.md).
 
 ## Templates
@@ -23,5 +23,5 @@ One Markdown file per entity, all following a shared template.
 
 ## Naming
 
-- **Working ID:** stable, theme-free key such as `C1_Stunner`, `E_Runner`, `B_Colossus`. Used until the art theme is chosen.
-- **Display Name:** player-facing name, `TBD` until the art theme is chosen.
+- **Working ID:** stable, short key such as `C1_Stunner`, `E_Runner`, `B_Colossus` used across design docs and config.
+- **Display Name:** player-facing character or bug name (write `TBD` while drafting).
