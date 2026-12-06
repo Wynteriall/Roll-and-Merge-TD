@@ -31,9 +31,9 @@
 
 - **Passive / Proc:** **Deep Fracture** — Basic Line hits inflict heavy **Wounded** *(target takes significantly increased **Physical** damage; stronger tier than Common `C2_Marksman`)* on every enemy pierced.
 - **Aura / Buff Scope:** `none`
-- **Tech Skill:** **Shatter Salvo** · energy cost `TBD` · energy gain `on-hit (TBD)` · Locks onto the priority target and blasts an overcharged **Physical** siege shell dealing heavy **%HP** Physical damage in a tight blast, applying max-potency **Wounded**, and breaking Freeze early for an **amplified Shatter burst** *(leaving baseline **Chill**)* on any Frozen target hit.
+- **Tech Skill:** **Shatter Salvo** · energy cost `TBD` · energy gain `on-hit (TBD)` · Locks onto the priority target and blasts an overcharged **Physical** siege shell dealing heavy **bonus Physical damage against Bosses, Mini-Bosses, and Bounties** in a tight blast, applying max-potency **Wounded**, and breaking Freeze early for an **amplified Shatter burst** *(leaving baseline **Chill**)* on any Frozen target hit.
 - **Push-Your-Luck Gamble (Champions only):** `none`
-- **Lv 1 Baseline:** Long-range piercing Line basics, heavy **Wounded** application, and Shatter Salvo %HP Physical blast all work at Lv 1.
+- **Lv 1 Baseline:** Long-range piercing Line basics, heavy **Wounded** application, and Shatter Salvo bonus-Boss Physical blast all work at Lv 1.
 - **Lv 6 Spike:** Shatter Salvo fires a **double-impact** shell—the second detonation triggers extra bonus Physical damage against enemies already afflicted with **Wounded**.
 - **Lv 12 Spike:** Line piercing length increases and **Wounded** applied by `E1_Siege` lasts longer and grants a higher stacking cap for Physical teammates across both co-op boards.
 - **Signature Charm Hook (Legendary & Champion only):** `none`
@@ -46,7 +46,7 @@
 
 ## Counters
 
-- **Soft-Counters:** Colossus *(heavy **Wounded** + **%HP** Shatter Salvo melts inflated HP bars)*
+- **Soft-Counters:** Colossus *(heavy **Wounded** + bonus-Boss **Shatter Salvo** shreds early/mid Colossus HP bars)*
 - **Weak Against:** Fast Blitz sprinters dodging narrow Line shots and heavily shielded enemies without **EMP** support.
 
 ## Presentation
@@ -57,5 +57,6 @@
 
 ## Balance Notes
 
-- Premier Epic Physical **Wounded** Shred engine—upgrades `C2_Marksman`'s single-target Wounded into piercing Line coverage + %HP boss punch.
+- Premier Epic Physical **Wounded** Shred engine—upgrades `C2_Marksman`'s single-target Wounded into piercing Line coverage + bonus-Boss burst.
 - Tune **Wounded** stack cap across `C2_Marksman` + `E1_Siege` so co-op Physical boards scale hard without trivializing Colossus bosses at 1 stack.
+- Uses bonus Boss-damage scaling rather than `%Max HP` (reserved for Legendary Defenders and Champions) so an `x3` Epic stack never out-scales `x1` Legendaries on late Colossus waves.

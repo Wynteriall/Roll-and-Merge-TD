@@ -9,7 +9,7 @@
 
 | Chapter Trait | Normal Wave Effect (Waves 6 to 9) | Boss Mechanic | Target Counters |
 | :--- | :--- | :--- | :--- |
-| **Colossus** (high HP) | Fewer mobs with inflated HP pools | Massive health bar resistant to flat basic damage | %HP damage units, **Wounded** / **Acid** amplifiers, Breaker active |
+| **Colossus** (high HP) | Fewer mobs with inflated HP pools | Massive health bar resistant to flat basic damage | Bonus Boss-damage Epics, Legendary/Champion `%Max HP` units, **Wounded** / **Acid** amplifiers, Breaker active |
 | **Blitz** (high speed) | Faster enemy move speed and tighter spawns | Sprints around the track, punishing slow kill zones | Heavy slows, chained stuns, Tactician knockback, center-lane stacking |
 | **Swarm** (summoner) | Enemies split or spawn smaller runners on death | Invulnerable or shielded until summoned adds are killed | Splash/AoE damage, high attack speed, Broker bounty timing |
 | **Disruptor** (board control) | Occasional elites briefly silence or slow front-row tiles | Periodically stuns or freezes random grid tiles | Spread-out DPS, active unit swapping, dragging Avatar onto stunned tiles to cleanse |

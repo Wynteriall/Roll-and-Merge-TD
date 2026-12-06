@@ -15,7 +15,7 @@ Every unit has one **Primary** and an optional **Secondary** specialization. Cor
 
 - **Single DPS:** high damage on one target
 - **Splash DPS:** damage spread across groups (AoE splash or Multi-Target bursts)
-- **Boss Killer:** %HP damage or boss-priority targeting
+- **Boss Killer:** bonus damage vs. Bosses/Mini-Bosses/Bounties and boss-priority targeting (`%Max HP` scaling is reserved exclusively for Legendary Defenders and Champions)
 - **Control:** stun, slow, freeze, knockback, or root
 - **Shred:** **Wounded** (+Physical damage) or **Acid** (+Overall damage + DoT); vary shapes across tiers (e.g. single-target sniper vs. piercing Line vs. Acid AoE)
 - **Support:** buffs allies (Damage, Attack Speed, Range), **Energy Recharge** (boosts Tech Skills, EMP & Elemental carries)

@@ -31,9 +31,9 @@
 
 - **Passive / Proc:** **Shieldbreaker Lock** — Basic orbital pings deal amplified **EMP** damage to shielded targets; breaking an enemy's **Shield** grants an immediate bonus chunk of **Energy**.
 - **Aura / Buff Scope:** `none`
-- **Tech Skill:** **Orbital Lance** · energy cost `TBD` · energy gain `passive + on-hit (TBD)` · Calls down a blazing sky-to-track **EMP** orbital beam on the priority target, dealing massive anti-shield **EMP** damage plus **%Max HP** damage in a tight blast around impact.
+- **Tech Skill:** **Orbital Lance** · energy cost `TBD` · energy gain `passive + on-hit (TBD)` · Calls down a blazing sky-to-track **EMP** orbital beam on the priority target, dealing massive anti-shield **EMP** damage plus **bonus EMP damage against Bosses, Mini-Bosses, and Bounties** in a tight blast around impact.
 - **Push-Your-Luck Gamble (Champions only):** `none`
-- **Lv 1 Baseline:** Global/Very-Long back-row targeting, anti-shield EMP pings, and Orbital Lance %HP beam all work at Lv 1.
+- **Lv 1 Baseline:** Global/Very-Long back-row targeting, anti-shield EMP pings, and Orbital Lance bonus-Boss beam all work at Lv 1.
 - **Lv 6 Spike:** Orbital Lance leaves a crackling 2-second **EMP Fallout** ring at the impact point that continues dealing EMP damage and briefly delays enemy Shield regeneration.
 - **Lv 12 Spike:** If Orbital Lance breaks a Shield or hits a Boss/Mini-Boss/Bounty, a secondary smaller **Satellite Aftershock** beam strikes the target 1 second later.
 - **Signature Charm Hook (Legendary & Champion only):** `none`
@@ -46,7 +46,7 @@
 
 ## Counters
 
-- **Soft-Counters:** Colossus *(heavy **%HP** Orbital Lance — EMP counterpart to `E2_Deadeye`)*, Disruptor *(Global/Very-Long reach functions safely from any back-corner tile)*
+- **Soft-Counters:** Colossus *(heavy bonus-Boss **Orbital Lance** — EMP counterpart to `E2_Deadeye`)*, Disruptor *(Global/Very-Long reach functions safely from any back-corner tile)*
 - **Weak Against:** Fast Swarm waves with dozens of unshielded micro-adds that waste slow orbital strikes.
 
 ## Presentation
