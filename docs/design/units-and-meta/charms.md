@@ -52,15 +52,15 @@ Replaces Lucky Defense's single flat Artifact sheet (and Lv 10 Mythic Treasure A
 - **Pull Model:** Houses 3 of the 4 pullable tiers (**Rare Charms**, **Epic Charms**, **Legendary Charms**) inside the unified Charm pull pool (**Charm Dust** or **Gems** + rotating Daily Shop). Higher tiers require fewer duplicates per level, backed by pity counters.
 
 ### Rare Charms — Combat Foundations (5 Charms)
-- **Sundering Blade:** Amplifies Defense Reduction effectiveness *(or bonus damage against shredded targets—exact pick TBD; shared in Co-op if global shred)*.
-- **Arcane Battery:** Refunds a percentage of MP on skill cast *(or boosts global MP Regen—exact pick TBD)*.
+- **Sundering Blade:** Amplifies **Wounded** effectiveness *(or bonus damage against Wounded/Acid targets—exact pick TBD; shared in Co-op)*.
+- **Power Cell:** Refunds a percentage of Energy on Tech Skill cast *(or boosts global Energy Recharge—exact pick TBD)*.
 - **Keen Edge:** Global Critical Strike chance *(or Critical Damage multiplier—exact pick TBD)*.
 - **Tempo Metronome:** Global Attack Speed / skill proc speed boost.
 - **Recruit's Pride:** Boosts Common, Rare, and Epic Defender damage for smoother early-game waves.
 
 ### Epic Charms — Tactical Triggers & Avatar Synergy (6 Charms)
 - **Giant Slayer:** Bonus damage against Chapter Bosses, Mid-Chapter Mini-Bosses, and Bounties.
-- **Crowd Breaker:** Bonus damage against Slowed or Stunned enemies.
+- **Crowd Breaker:** Bonus damage against Chilled/Slowed, Frozen, Rooted, or Stunned enemies.
 - **Merge Spark:** Merging a 3-stack triggers a short board-wide attack-speed *(or damage—exact pick TBD)* surge.
 - **Vanguard Crest:** Enhances Defenders picked from Post-Boss Drafts *(or improves draft rarity weighting—exact pick TBD)*.
 - **Captain's Banner:** Amplifies the Avatar's **Tile Captain** passive buff *(names/details subject to Commander rework)*.
@@ -106,4 +106,4 @@ Two core lobby currencies plus two dedicated pull materials—no separate Charm 
 
 - **Utility Charms tuning:** Finalize Lobby Gold cost curve, per-charm level caps, Utility Focus roll count *(placeholder: 10 rolls)*, and Profile-Level Luck scaling table.
 - **Pull & duplicate tuning:** Finalize drop rates across the 4 Charm tiers, independent Legendary & Champion pity thresholds, exact 1/2/3-slot Wishlist percentages, overflow Dust conversion rates, Daily Shop tier/currency rules, and per-tier duplicate upgrade curves.
-- **Mechanic picks on 6 charms:** Finalize exact effect wording on **Discount Token**, **Sundering Blade**, **Arcane Battery**, **Keen Edge**, **Merge Spark**, and **Vanguard Crest** *(plus align Avatar charms after Commander rework)*.
+- **Mechanic picks on 6 charms:** Finalize exact effect wording on **Discount Token**, **Sundering Blade**, **Power Cell**, **Keen Edge**, **Merge Spark**, and **Vanguard Crest** *(plus align Avatar charms after Commander rework)*.

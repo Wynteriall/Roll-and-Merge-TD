@@ -21,7 +21,7 @@ One of the 18 grid slots on a player's board, holding one **Stack**.
 _Avoid_: Slot, cell
 
 **Stack**:
-Up to three identical Common, Rare, or Epic **Defenders** on one **Tile** that attack as one (Legendary Defenders and **Champions** occupy `x1` stacks).
+Up to three identical Common, Rare, or Epic **Defenders** sharing one **Tile** while acting independently—attacks, procs, **Energy**, and auras scale per unit (Legendary Defenders and **Champions** occupy `x1` stacks).
 _Avoid_: Group, pile
 
 **Board Unit Cap**:
@@ -32,18 +32,32 @@ The combat job a **Unit** or enemy is designed around, such as Control or Shred.
 _Avoid_: Role, class (reserved for avatar Classes)
 
 **Faction**:
-The narrative and visual group a **Unit** belongs to: four regular Defender factions (**Vanguard**, **Irregulars**, **Field Ops**, **Hazard Corps**) plus the Champion-only **Xeno-Lab** division.
+The narrative and visual group a **Unit** belongs to: four regular Defender factions (**Vanguard**, **Syndicate**, **Field Ops**, **Catalyst**) plus the Champion-only **Xeno-Lab** division.
 
-**Tech**:
-One of the two combat damage types alongside **Physical**. **Tech** damage covers gadgets, energy, elemental rigs, drones, and bio-tech, and scales with MP Regen (while **Physical** scales with Defense Reduction).
-_Avoid_: Magic
+**Physical**:
+One of the three combat damage types alongside **EMP** and **Elemental**. Deals high raw damage against HP (hits Shields at `1×`) and scales with the **Wounded** debuff (which increases Physical damage taken).
 
-**Mana Skill**:
-An active ability a **Unit** casts when its mana fills. Optional for any **Unit**, regardless of rarity.
-_Avoid_: Ultimate, special
+**EMP**:
+One of the three combat damage types alongside **Physical** and **Elemental**. Deals bonus damage against **Shields** (lasers, drones, orbital beams, electronic weapons) and scales with **Energy Recharge**.
+_Avoid_: Magic, Tech (as a damage type)
+
+**Elemental**:
+One of the three combat damage types alongside **Physical** and **EMP**. Covers weaponized elemental damage and debuffs (**Cryo**, **Shock**, **Acid**, **Thermal**) and scales with **Energy Recharge** and status procs.
+
+**Energy**:
+The resource bar a **Unit** fills to cast its **Tech Skill**.
+_Avoid_: Mana, MP
+
+**Energy Recharge**:
+The rate at which a **Unit** builds **Energy** (scales **EMP**, **Elemental**, and any **Physical** unit with a **Tech Skill**).
+_Avoid_: MP Regen, mana regen, mana regeneration
+
+**Tech Skill**:
+An active ability a **Unit** casts when its **Energy** fills. Optional for any **Unit** regardless of rarity or Damage Type; deals the unit's own Damage Type unless noted.
+_Avoid_: Mana Skill, ultimate, special
 
 **Working ID**:
-The stable, short identifier key of a **Unit**, enemy, or boss used in design docs and config (such as `C1_Stunner`, `E_Runner`, `B_Colossus`), paired with a player-facing Display Name.
+The stable, short identifier key of a **Unit**, enemy, or boss used in design docs and config (`C1_`–`L1_` Defenders, `CH1_` Champions, `MOB_` enemies, `B_` bosses — e.g. `C1_Stunner`, `CH1_Overlord`, `MOB_Runner`, `B_Colossus`), paired with a player-facing Display Name.
 _Avoid_: Codename, placeholder name
 
 ## Economy & Meta

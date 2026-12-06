@@ -19,8 +19,8 @@ This directory contains the adapted game design for *Roll and Merge TD* on Roblo
 - [Bounties & In-Match Missions](./match-flow/bounties-and-missions.md) — Player-spawned escalating bounties and static in-match missions.
 
 ### Units & Meta
-- [World, Tone & Factions](./units-and-meta/world-and-factions.md) — Modern Roblox vs. alien bugs premise, lore-first unit flow, 4 regular Defender factions (Vanguard, Irregulars, Field Ops, Hazard Corps), and Champion-only Xeno-Lab.
-- [Unit Roster, Damage Model & Breakpoints](./units-and-meta/unit-roster-and-damage.md) — Physical vs. Tech split, 24 Defenders + 8 Champions, 6+2 Champion recipes, Champion push-your-luck gambles, and low-tier breakpoints.
+- [World, Tone & Factions](./units-and-meta/world-and-factions.md) — Modern Roblox vs. alien bugs premise, lore-first unit flow, 4 regular Defender factions (Vanguard, Syndicate, Field Ops, Catalyst), and Champion-only Xeno-Lab.
+- [Unit Roster, Damage Model & Breakpoints](./units-and-meta/unit-roster-and-damage.md) — Physical / EMP / Elemental split, 6 core debuffs, 24 Defenders + 8 Champions, 6+2 Champion recipes, Champion gambles, and breakpoints.
 - [Charms](./units-and-meta/charms.md) — 3-sheet out-of-match Charm system (Lobby Gold Utility Draft-3; duplicate-upgraded Core & Champion Charms).
 
 ### Content (Units, Enemies & Bosses)

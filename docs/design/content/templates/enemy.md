@@ -1,8 +1,8 @@
 # Enemy Template
 
-Copy this file to `../enemies/<WorkingID>.md` and fill in every section. Write `none` instead of deleting a section. After saving, update [Roster Coverage](../roster-coverage.md).
+Copy this file to `../enemies/<WorkingID>.md`, delete everything above `---`, and fill in every section. Write `none` instead of deleting a section. After saving, update [Roster Coverage](../roster-coverage.md).
 
-Fields marked `*` map to an existing `GameConfig` field.
+Fields marked `*` map to an existing `GameConfig` field. While `Status` is `Draft`, use qualitative bands (`Low/Med/High` or `TBD`) and lock exact numbers during the balance pass.
 
 ---
 
@@ -12,18 +12,19 @@ Fields marked `*` map to an existing `GameConfig` field.
 
 ## Identity
 
-- **Working ID:** `<e.g. E_Runner>`
+- **Working ID:** `<e.g. MOB_Runner>`
 - **Display Name:** TBD
 - **Category:** Normal · Elite · Chapter Add · Bounty
 - **Specialization:** see [Roster Coverage](../roster-coverage.md#enemy-specializations)
 
 ## Stats
 
-- **HP Formula\*:** base × growth^wave
+- **HP Formula\*:** base × growth^wave *(or `Low/Med/High` while Draft)*
 - **Speed\*:**
-- **Armor:** reduced by Defense Reduction
+- **Shield:** `none` or shield pool *(takes bonus **EMP** damage; Physical & Elemental hit at `1×`)*
 - **Mob Cap Weight:** slots it fills (default 1)
 - **Match Gold on Kill\*:**
+- **Bounty Fields (Bounty only):** `none` or timer (seconds) · payout (Match Gold / Dice)
 
 ## Behavior
 

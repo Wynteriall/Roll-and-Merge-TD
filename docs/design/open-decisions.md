@@ -9,8 +9,8 @@
 
 ## Resolved
 
-- **World theme, tone & factions:** Modern tactical + *Lucky Defense* blocky Roblox charm vs. alien bugs; 4 regular Defender factions (**Vanguard**, **Irregulars**, **Field Ops**, **Hazard Corps**) + Champion-only **Xeno-Lab** (1 Launch Champion). See [World, Tone & Factions](./units-and-meta/world-and-factions.md).
-- **Damage types:** **Physical** (Defense Reduction) vs. **Tech** (replaces *Magic*; MP Regen). See [Unit Roster](./units-and-meta/unit-roster-and-damage.md#damage-model).
+- **World theme, tone & factions:** Modern tactical + *Lucky Defense* blocky Roblox charm vs. alien bugs; 4 regular Defender factions (**Vanguard**, **Syndicate**, **Field Ops**, **Catalyst**) + Champion-only **Xeno-Lab** (1 Launch Champion). See [World, Tone & Factions](./units-and-meta/world-and-factions.md).
+- **Damage types & debuffs:** **Physical** (HP; scales with **Wounded**), **EMP** (bonus vs. Shields; Energy Recharge), and **Elemental** (debuffs/DoTs: **Acid**, **Burn**, **Chill → Freeze**, **Stun**, **Root**). Carry Champions split `2 Physical · 2 EMP · 2 Elemental`. See [Unit Roster](./units-and-meta/unit-roster-and-damage.md#damage-model-3-damage-types).
 - **Unit specializations & tier spread:** 7 unit specializations locked (+ `Multi-Target` attack shape), distributed across Common–Epic Defenders rather than locked to Champions. See [Roster Coverage](./content/roster-coverage.md#specializations).
 - **Champion push-your-luck gambles:** Confirmed for Launch Champions (per-Champion odds/failure penalties decided during Champion drafting). See [Unit Roster](./units-and-meta/unit-roster-and-damage.md#champion-recipes-62-split).
 - **Dice Generator payout trigger:** Per second. See [Core Economy](./core/economy.md).

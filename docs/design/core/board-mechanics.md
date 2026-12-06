@@ -2,7 +2,7 @@
 
 ## Tile Stacking & Board Unit Cap
 
-- **Grid & Stacking:** 18 tiles (`6x3`) with 3-stacking (**Merge 3**) for Common, Rare, and Epic Defenders; Legendary Defenders and Champions occupy `x1` stacks.
+- **Grid & Stacking:** 18 tiles (`6x3`) with 3-stacking (**Merge 3**) for Common, Rare, and Epic Defenders; Legendary Defenders and Champions occupy `x1` stacks. Even when stacked, each unit acts independently (independent attacks, procs, Energy, and auras unless a unit notes an exception).
 - **Board Unit Cap:** Initial cap of **20 total units** on the board (separate from the 18 grid tiles; expandable via the **Expanded Barracks** Utility Charm).
 
 ## One-at-a-Time Peel Rerolling & Selling

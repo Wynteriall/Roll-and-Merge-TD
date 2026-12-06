@@ -37,6 +37,7 @@ This directory organizes the game design documentation into two top-level areas:
   - [Telegraphed Boss Chapters](./design/match-flow/boss-chapters.md)
   - [Bounties & In-Match Missions](./design/match-flow/bounties-and-missions.md)
 - **Units & Meta**
+  - [World, Tone & Factions](./design/units-and-meta/world-and-factions.md)
   - [Unit Roster, Damage Model & Breakpoints](./design/units-and-meta/unit-roster-and-damage.md)
   - [Charms (Out-of-Match Meta)](./design/units-and-meta/charms.md)
 - **Content**

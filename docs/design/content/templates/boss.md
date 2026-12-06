@@ -1,6 +1,8 @@
 # Boss Template
 
-Copy this file to `../bosses/<WorkingID>.md` and fill in every section. Write `none` instead of deleting a section. After saving, update [Roster Coverage](../roster-coverage.md).
+Copy this file to `../bosses/<WorkingID>.md`, delete everything above `---`, and fill in every section. Write `none` instead of deleting a section. After saving, update [Roster Coverage](../roster-coverage.md).
+
+While `Status` is `Draft`, use qualitative bands (`Low/Med/High` or `TBD`) and lock exact numbers during the balance pass.
 
 ---
 
@@ -18,7 +20,7 @@ Copy this file to `../bosses/<WorkingID>.md` and fill in every section. Write `n
 ## Stats
 
 - **HP Formula:**
-- **Speed · Armor:**
+- **Speed · Shield:**
 - **Timer (seconds):**
 - **Mob Cap Weight:**
 
@@ -34,14 +36,14 @@ List phases in order.
 
 All three must pass before the status can be `Locked`.
 
-- [ ] At least one Common, Rare, or Epic Defender soft counter: list Working IDs
+- [ ] At least one Epic Defender soft counter (plus Legendary soft counter(s)): list Working IDs
 - [ ] At least one Class Active counter: list classes
 - [ ] No Champion-only hard check
 
 ## Outcomes
 
-- **Clear Reward:** Match Gold · Dice · Post-Boss Draft
-- **Fail Result:** Mini-Boss → buffs the wave 10 boss · Chapter Boss → run ends
+- **Clear Reward:** Mini-Boss → baseline free reroll + Enhanced Pull plus bonus Match Gold & Dice · Chapter Boss → Match Gold · Dice · Post-Boss Draft
+- **Fail Result:** Mini-Boss → baseline free reroll + Enhanced Pull, buffs the wave 10 boss · Chapter Boss → run ends
 - **Hell Mode Pairing:** second trait, or TBD
 
 ## Presentation

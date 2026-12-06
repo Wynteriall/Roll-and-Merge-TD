@@ -5,7 +5,7 @@
 | Class | Passive (Tile Captain) | Active (Track Disruptor) |
 | :--- | :--- | :--- |
 | **Tactician** | Expands tile range or crowd control proc speed. | Pushes mobs backward into overlapping kill zones. |
-| **Breaker** | Boosts boss and mini-boss damage on the tile. | Cracks armor or shields, or snipes priority targets. |
+| **Breaker** | Boosts boss and mini-boss damage on the tile. | Applies **Wounded** or cracks shields, or snipes priority targets. |
 | **Broker** | Boosts attack or proc speed on the tile. | Paints a bounty zone on the track for bonus Match Gold or Dice drops. |
 
 ## Progression Rules
