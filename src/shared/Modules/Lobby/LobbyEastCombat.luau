@@ -166,11 +166,23 @@ function LobbyEastCombat.buildPvpArena(mod: ModuleSpec, parent: Folder): ()
 
 	-- 5. Two front quick-duel queue pads facing the Command Dais (local Z = +6.4)
 	local duelPads = {
-		{ tag = "QueuePad_1", x = -5.5, color = challengerBlue },
-		{ tag = "QueuePad_2", x = 5.5, color = accentColor },
+		{
+			tag = "QueuePad_1",
+			padId = "pvp_duel_1",
+			x = -5.5,
+			color = challengerBlue,
+			hex = "#38BDF8",
+		},
+		{
+			tag = "QueuePad_2",
+			padId = "pvp_duel_2",
+			x = 5.5,
+			color = accentColor,
+			hex = mod.accentHex,
+		},
 	}
 	for _, dp in ipairs(duelPads) do
-		LobbyBuildKit.makeCylinder(
+		local ring = LobbyBuildKit.makeCylinder(
 			dp.tag .. "_Ring",
 			0.22,
 			4.0,
@@ -180,6 +192,7 @@ function LobbyEastCombat.buildPvpArena(mod: ModuleSpec, parent: Folder): ()
 			false,
 			parent
 		)
+		LobbyBuildKit.tagLaunchPadVisual(ring, dp.padId, dp.hex)
 		LobbyBuildKit.makeCylinder(
 			dp.tag .. "_Core",
 			0.26,
@@ -188,6 +201,12 @@ function LobbyEastCombat.buildPvpArena(mod: ModuleSpec, parent: Folder): ()
 			darkSlate,
 			Enum.Material.SmoothPlastic,
 			false,
+			parent
+		)
+		LobbyBuildKit.buildLaunchPadTrigger(
+			dp.padId,
+			Vector3.new(4.8, 5.5, 4.8),
+			baseCf * CFrame.new(dp.x, padH + 2.75, 6.4),
 			parent
 		)
 	end
@@ -409,6 +428,7 @@ function LobbyEastCombat.buildAfkPatrol(mod: ModuleSpec, parent: Folder): ()
 		50
 	)
 
+	LobbyBuildKit.buildStationPrompt("afk_patrol", baseCf * CFrame.new(0, padH + 3.2, 9.6), parent)
 	LobbyBuildKit.buildOverheadSign(mod, baseCf, parent)
 end
 

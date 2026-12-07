@@ -166,6 +166,7 @@ function LobbyTerracesAndPier.buildShop(mod: ModuleSpec, parent: Folder): ()
 		50
 	)
 
+	LobbyBuildKit.buildStationPrompt("shop", baseCf * CFrame.new(0, padH + 3.2, 4.8), parent)
 	LobbyBuildKit.buildOverheadSign(mod, baseCf, parent)
 end
 
@@ -307,6 +308,7 @@ function LobbyTerracesAndPier.buildBattlepass(mod: ModuleSpec, parent: Folder): 
 		50
 	)
 
+	LobbyBuildKit.buildStationPrompt("battlepass", baseCf * CFrame.new(0, padH + 3.2, 5.2), parent)
 	LobbyBuildKit.buildOverheadSign(mod, baseCf, parent)
 end
 
@@ -474,6 +476,7 @@ function LobbyTerracesAndPier.buildClanHall(mod: ModuleSpec, parent: Folder): ()
 		45
 	)
 
+	LobbyBuildKit.buildStationPrompt("clan_hall", baseCf * CFrame.new(0, padH + 3.2, 6.8), parent)
 	LobbyBuildKit.buildOverheadSign(mod, baseCf, parent)
 end
 
@@ -613,6 +616,11 @@ function LobbyTerracesAndPier.buildLeaderboards(mod: ModuleSpec, parent: Folder)
 		)
 	end
 
+	LobbyBuildKit.buildStationPrompt(
+		"leaderboards",
+		baseCf * CFrame.new(0, padH + 3.2, 6.0),
+		parent
+	)
 	LobbyBuildKit.buildOverheadSign(mod, baseCf, parent)
 end
 

@@ -545,6 +545,20 @@ LobbyLayoutConfig.BENCHMARK_STATIONS = table.freeze({
 		sweepDeg = 18,
 	}),
 	table.freeze({
+		id = "command_tablet",
+		title = "Center Command Tablet Dais",
+		position = v3(0, 12, 28),
+		lookTarget = v3(0, 8, 4),
+		sweepDeg = 15,
+	}),
+	table.freeze({
+		id = "north_launch",
+		title = "North Launch Apron & Breach",
+		position = v3(0, 16, -22),
+		lookTarget = v3(0, 14, -72),
+		sweepDeg = 20,
+	}),
+	table.freeze({
 		id = "nw_pier",
 		title = "NW Sunset Leaderboards Pier",
 		position = v3(-44, 14, -20),
@@ -564,6 +578,13 @@ LobbyLayoutConfig.BENCHMARK_STATIONS = table.freeze({
 		position = v3(44, 14, -18),
 		lookTarget = v3(78, 6, -24),
 		sweepDeg = 20,
+	}),
+	table.freeze({
+		id = "se_rewards",
+		title = "SE Shop & Battlepass Terrace",
+		position = v3(34, 14, 34),
+		lookTarget = v3(68, 7, 46),
+		sweepDeg = 15,
 	}),
 	table.freeze({
 		id = "clan_hall",

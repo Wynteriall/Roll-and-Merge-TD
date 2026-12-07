@@ -12,6 +12,8 @@ local ArenaController = require("@self/Controllers/ArenaController")
 local BoardVisualController = require("@self/Controllers/BoardVisualController")
 local GridInputController = require("@self/Controllers/GridInputController")
 local HudController = require("@self/Controllers/HudController")
+local LobbyHudController = require("@self/Controllers/LobbyHudController")
+local LobbyInteractionController = require("@self/Controllers/LobbyInteractionController")
 local LobbyVisualController = require("@self/Controllers/LobbyVisualController")
 local MatchStateController = require("@self/Controllers/MatchStateController")
 local SceneMode = require("@game/ReplicatedStorage/Shared/Modules/SceneMode")
@@ -22,6 +24,8 @@ local modules: { { name: string, mod: any } } = {}
 
 if SceneMode.isLobby() then
 	table.insert(modules, { name = "LobbyVisualController", mod = LobbyVisualController })
+	table.insert(modules, { name = "LobbyInteractionController", mod = LobbyInteractionController })
+	table.insert(modules, { name = "LobbyHudController", mod = LobbyHudController })
 else
 	table.insert(modules, { name = "MatchStateController", mod = MatchStateController })
 	table.insert(modules, { name = "ArenaController", mod = ArenaController })

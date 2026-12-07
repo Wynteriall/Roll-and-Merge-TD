@@ -4,6 +4,9 @@
 -- strict WorldAuditCore decor hygiene (CastShadow/CanQuery/CanTouch=false when non-collidable),
 -- and bounded SurfaceGui displays (MaxDistance <= 60, PixelsPerStud <= 30).
 
+local CollectionService = game:GetService("CollectionService")
+
+local LobbyInteractionCatalog = require("../LobbyInteractionCatalog")
 local LobbyLayoutConfig = require("../LobbyLayoutConfig")
 local LobbyStationCatalog = require("../LobbyStationCatalog")
 
@@ -402,6 +405,88 @@ function LobbyBuildKit.buildOverheadSign(
 	)
 
 	return board
+end
+
+function LobbyBuildKit.tagLaunchPadVisual(part: BasePart, padId: string, baseHex: string): ()
+	part:SetAttribute("LaunchPadId", padId)
+	part:SetAttribute("BaseColorHex", baseHex)
+	CollectionService:AddTag(part, LobbyInteractionCatalog.TAG_LAUNCH_PAD_VISUAL)
+end
+
+function LobbyBuildKit.buildLaunchPadTrigger(
+	padId: string,
+	size: Vector3,
+	cf: CFrame,
+	parent: Instance
+): Part
+	local spec = LobbyInteractionCatalog.getLaunchPad(padId)
+	assert(spec ~= nil, "Unknown launch pad id: " .. padId)
+
+	local trigger = Instance.new("Part")
+	trigger.Name = "LaunchTrigger_" .. padId
+	trigger.Size = size
+	trigger.CFrame = cf
+	trigger.Transparency = 1
+	trigger.Material = Enum.Material.SmoothPlastic
+	trigger.Anchored = true
+	trigger.CanCollide = false
+	trigger.CastShadow = false
+	trigger.CanQuery = true
+	trigger.CanTouch = true
+	trigger.TopSurface = Enum.SurfaceType.Smooth
+	trigger.BottomSurface = Enum.SurfaceType.Smooth
+	trigger:SetAttribute("IsInteractable", true)
+	trigger:SetAttribute("IsTrigger", true)
+	trigger:SetAttribute("LobbyTriggerKind", "LaunchPad")
+	trigger:SetAttribute("LaunchPadId", spec.padId)
+	trigger:SetAttribute("ModuleId", spec.moduleId)
+	trigger:SetAttribute("PadLabel", spec.label)
+	trigger:SetAttribute("PadCapacity", spec.capacity)
+	CollectionService:AddTag(trigger, LobbyInteractionCatalog.TAG_LAUNCH_PAD)
+	trigger.Parent = parent
+	return trigger
+end
+
+function LobbyBuildKit.buildStationPrompt(
+	stationId: string,
+	cf: CFrame,
+	parent: Instance
+): (Part, ProximityPrompt)
+	local spec = LobbyInteractionCatalog.getStationPrompt(stationId)
+	assert(spec ~= nil, "Unknown station prompt id: " .. stationId)
+
+	local anchor = Instance.new("Part")
+	anchor.Name = "StationInteract_" .. stationId
+	anchor.Size = Vector3.new(2, 2, 2)
+	anchor.CFrame = cf
+	anchor.Transparency = 1
+	anchor.Material = Enum.Material.SmoothPlastic
+	anchor.Anchored = true
+	anchor.CanCollide = false
+	anchor.CastShadow = false
+	anchor.CanQuery = true
+	anchor.CanTouch = false
+	anchor.TopSurface = Enum.SurfaceType.Smooth
+	anchor.BottomSurface = Enum.SurfaceType.Smooth
+	anchor:SetAttribute("IsInteractable", true)
+	anchor:SetAttribute("LobbyTriggerKind", "StationPrompt")
+	anchor:SetAttribute("StationId", spec.stationId)
+	anchor.Parent = parent
+
+	local prompt = Instance.new("ProximityPrompt")
+	prompt.Name = "StationPrompt"
+	prompt.ActionText = spec.actionText
+	prompt.ObjectText = spec.objectText
+	prompt.HoldDuration = 0
+	prompt.MaxActivationDistance = spec.maxActivationDistance
+	prompt.RequiresLineOfSight = false
+	prompt.KeyboardKeyCode = Enum.KeyCode.E
+	prompt.Style = Enum.ProximityPromptStyle.Default
+	prompt:SetAttribute("StationId", spec.stationId)
+	CollectionService:AddTag(prompt, LobbyInteractionCatalog.TAG_STATION_PROMPT)
+	prompt.Parent = anchor
+
+	return anchor, prompt
 end
 
 -- Reusable 7-9 part blocky Roblox character / Defender / Fighter statue (decor-clean, 0 collisions)

@@ -34,7 +34,7 @@ function LobbyNorthLaunch.buildMothershipBreach(mod: ModuleSpec, parent: Folder)
 		true,
 		parent
 	)
-	LobbyBuildKit.makeCylinder(
+	local launchRingGlow = LobbyBuildKit.makeCylinder(
 		"LaunchRingGlow",
 		0.42,
 		12.0,
@@ -44,6 +44,7 @@ function LobbyNorthLaunch.buildMothershipBreach(mod: ModuleSpec, parent: Folder)
 		false,
 		parent
 	)
+	LobbyBuildKit.tagLaunchPadVisual(launchRingGlow, "mothership_breach_main", mod.accentHex)
 	LobbyBuildKit.makeCylinder(
 		"LaunchPadCenter",
 		0.46,
@@ -54,7 +55,7 @@ function LobbyNorthLaunch.buildMothershipBreach(mod: ModuleSpec, parent: Folder)
 		true,
 		parent
 	)
-	LobbyBuildKit.makeCylinder(
+	local launchCoreRing = LobbyBuildKit.makeCylinder(
 		"LaunchCoreRing",
 		0.5,
 		4.2,
@@ -62,6 +63,17 @@ function LobbyNorthLaunch.buildMothershipBreach(mod: ModuleSpec, parent: Folder)
 		emberVent,
 		Enum.Material.Neon,
 		false,
+		parent
+	)
+	LobbyBuildKit.tagLaunchPadVisual(
+		launchCoreRing,
+		"mothership_breach_main",
+		LobbyLayoutConfig.PALETTE.mothership.secondaryVent
+	)
+	LobbyBuildKit.buildLaunchPadTrigger(
+		"mothership_breach_main",
+		Vector3.new(11.0, 5.5, 11.0),
+		baseCf * CFrame.new(0, padH + 2.75, 0),
 		parent
 	)
 
@@ -204,9 +216,11 @@ end
 
 local function buildDropPodBay(
 	podLabel: string,
+	padId: string,
 	podCf: CFrame,
 	bayWidth: number,
 	accentColor: Color3,
+	accentHex: string,
 	circleOffsets: { Vector3 },
 	parent: Folder
 ): ()
@@ -295,7 +309,7 @@ local function buildDropPodBay(
 
 	-- Distinct glowing circular boarding pads
 	for idx, offset in ipairs(circleOffsets) do
-		LobbyBuildKit.makeCylinder(
+		local ring = LobbyBuildKit.makeCylinder(
 			string.format("%s_PadRing_%d", tag, idx),
 			0.2,
 			3.3,
@@ -305,6 +319,7 @@ local function buildDropPodBay(
 			false,
 			parent
 		)
+		LobbyBuildKit.tagLaunchPadVisual(ring, padId, accentHex)
 		LobbyBuildKit.makeCylinder(
 			string.format("%s_PadCore_%d", tag, idx),
 			0.24,
@@ -316,6 +331,13 @@ local function buildDropPodBay(
 			parent
 		)
 	end
+
+	LobbyBuildKit.buildLaunchPadTrigger(
+		padId,
+		Vector3.new(bayWidth - 2.6, 5.5, 9.8),
+		podCf * CFrame.new(0, 2.75, 1.4),
+		parent
+	)
 end
 
 function LobbyNorthLaunch.buildCoop2P(mod: ModuleSpec, parent: Folder): ()
@@ -328,12 +350,15 @@ function LobbyNorthLaunch.buildCoop2P(mod: ModuleSpec, parent: Folder): ()
 		Vector3.new(2.4, 0, 1.8),
 	}
 	local podX = { -7.8, 7.8 }
+	local podIds = { "coop_2p_pod_1", "coop_2p_pod_2" }
 	for idx, label in ipairs(LobbyStationCatalog.COOP_2P_PODS) do
 		buildDropPodBay(
 			label,
+			podIds[idx],
 			baseCf * CFrame.new(podX[idx], padH, 0.2),
 			13.2,
 			accentColor,
+			mod.accentHex,
 			pod2Offsets,
 			parent
 		)
@@ -354,12 +379,15 @@ function LobbyNorthLaunch.buildCoop4P(mod: ModuleSpec, parent: Folder): ()
 		Vector3.new(2.6, 0, 3.8),
 	}
 	local squadX = { -8.4, 8.4 }
+	local squadIds = { "coop_4p_squad_a", "coop_4p_squad_b" }
 	for idx, label in ipairs(LobbyStationCatalog.COOP_4P_SQUADS) do
 		buildDropPodBay(
 			label,
+			squadIds[idx],
 			baseCf * CFrame.new(squadX[idx], padH, 0.2),
 			14.4,
 			accentColor,
+			mod.accentHex,
 			squad4Offsets,
 			parent
 		)
@@ -464,6 +492,11 @@ function LobbyNorthLaunch.buildServerBuffs(mod: ModuleSpec, parent: Folder): ()
 		0.15
 	)
 
+	LobbyBuildKit.buildStationPrompt(
+		"server_buffs",
+		baseCf * CFrame.new(0, padH + 3.2, 3.2),
+		parent
+	)
 	LobbyBuildKit.buildOverheadSign(mod, baseCf, parent)
 end
 

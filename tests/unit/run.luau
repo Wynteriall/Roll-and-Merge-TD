@@ -12,6 +12,7 @@ require("./match_logic.spec")
 require("./combat_logic.spec")
 require("./lobby_layout.spec")
 require("./lobby_station_catalog.spec")
+require("./lobby_interactions.spec")
 
 local ok = frktest.run()
 if not ok then

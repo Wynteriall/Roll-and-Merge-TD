@@ -1,6 +1,7 @@
 --!strict
 -- Server-authoritative Sky-Carrier Lobby world lifecycle & spawn orientation service.
 
+local CollectionService = game:GetService("CollectionService")
 local Lighting = game:GetService("Lighting")
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
@@ -8,8 +9,12 @@ local Workspace = game:GetService("Workspace")
 
 local Trove = require("@game/ReplicatedStorage/Packages/Trove")
 local StudioBridge = require("@game/ReplicatedStorage/Shared/Devkit/StudioBridge")
+local LobbyInteractionCatalog =
+	require("@game/ReplicatedStorage/Shared/Modules/LobbyInteractionCatalog")
 local LobbyLayoutConfig = require("@game/ReplicatedStorage/Shared/Modules/LobbyLayoutConfig")
 local LobbyWorldBuilder = require("@game/ReplicatedStorage/Shared/Modules/LobbyWorldBuilder")
+
+export type LaunchCallback = (player: Player, padId: string) -> ()
 
 local LobbyService = {}
 
@@ -17,6 +22,7 @@ local serviceTrove = Trove.new()
 local initialized = false
 local started = false
 local worldFolder: Folder? = nil
+local launchCallbacks: { LaunchCallback } = {}
 
 local function getSpawnCFrame(): CFrame
 	local spawnMod = LobbyLayoutConfig.getModuleById("hq_spawn")
@@ -49,6 +55,58 @@ local function buildWorld(): Folder
 	return worldFolder :: Folder
 end
 
+function LobbyService.registerLaunchCallback(callback: LaunchCallback): () -> ()
+	table.insert(launchCallbacks, callback)
+	return function()
+		local idx = table.find(launchCallbacks, callback)
+		if idx ~= nil then
+			table.remove(launchCallbacks, idx)
+		end
+	end
+end
+
+function LobbyService.notifyLaunchStub(player: Player, padId: string): boolean
+	if LobbyInteractionCatalog.getLaunchPad(padId) == nil then
+		return false
+	end
+	for _, cb in ipairs(launchCallbacks) do
+		cb(player, padId)
+	end
+	return true
+end
+
+function LobbyService.getInteractableSummary(): {
+	launchPadCount: number,
+	stationPromptCount: number,
+	padIds: { string },
+	stationIds: { string },
+}
+	local padIds: { string } = {}
+	for _, inst in ipairs(CollectionService:GetTagged(LobbyInteractionCatalog.TAG_LAUNCH_PAD)) do
+		local idAttr = inst:GetAttribute("LaunchPadId")
+		if type(idAttr) == "string" then
+			table.insert(padIds, idAttr)
+		end
+	end
+	table.sort(padIds)
+
+	local stationIds: { string } = {}
+	for _, inst in ipairs(CollectionService:GetTagged(LobbyInteractionCatalog.TAG_STATION_PROMPT)) do
+		local idAttr = inst:GetAttribute("StationId")
+		if type(idAttr) == "string" then
+			table.insert(stationIds, idAttr)
+		end
+	end
+	table.sort(stationIds)
+
+	return {
+		launchPadCount = #padIds,
+		stationPromptCount = #stationIds,
+		padIds = padIds,
+		stationIds = stationIds,
+	}
+end
+
 function LobbyService.Init(_registry: { [string]: any }): ()
 	if initialized then
 		return
@@ -67,6 +125,9 @@ function LobbyService.Init(_registry: { [string]: any }): ()
 					worldExists = worldFolder ~= nil and worldFolder.Parent ~= nil,
 					moduleCount = if modulesFolder ~= nil then #modulesFolder:GetChildren() else 0,
 				}
+			end,
+			getInteractableSummary = function()
+				return LobbyService.getInteractableSummary()
 			end,
 			rebuildWorld = function()
 				buildWorld()
@@ -96,6 +157,7 @@ end
 
 function LobbyService.Destroy(): ()
 	serviceTrove:Clean()
+	table.clear(launchCallbacks)
 	worldFolder = nil
 	started = false
 end

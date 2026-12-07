@@ -335,6 +335,12 @@ function LobbyCommandTablet.buildCommandTablet(mod: ModuleSpec, parent: Folder):
 		end
 	end
 
+	LobbyBuildKit.buildStationPrompt(
+		"command_tablet",
+		baseCf * CFrame.new(0, padH + 3.6, 6.4),
+		parent
+	)
+
 	-- Bounded overhead COMMAND TABLET 3D sign
 	LobbyBuildKit.buildOverheadSign(mod, baseCf, parent)
 end

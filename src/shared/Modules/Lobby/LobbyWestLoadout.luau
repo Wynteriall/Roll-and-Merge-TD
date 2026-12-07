@@ -126,6 +126,7 @@ function LobbyWestLoadout.buildUnits(mod: ModuleSpec, parent: Folder): ()
 		parent
 	)
 
+	LobbyBuildKit.buildStationPrompt("units", baseCf * CFrame.new(0, padH + 3.2, 5.2), parent)
 	LobbyBuildKit.buildOverheadSign(mod, baseCf, parent)
 end
 
@@ -266,6 +267,7 @@ function LobbyWestLoadout.buildClasses(mod: ModuleSpec, parent: Folder): ()
 		)
 	end
 
+	LobbyBuildKit.buildStationPrompt("classes", baseCf * CFrame.new(0, padH + 3.2, 4.6), parent)
 	LobbyBuildKit.buildOverheadSign(mod, baseCf, parent)
 end
 
@@ -384,6 +386,7 @@ function LobbyWestLoadout.buildCharms(mod: ModuleSpec, parent: Folder): ()
 		45
 	)
 
+	LobbyBuildKit.buildStationPrompt("charms", baseCf * CFrame.new(0, padH + 3.2, 5.4), parent)
 	LobbyBuildKit.buildOverheadSign(mod, baseCf, parent)
 end
 

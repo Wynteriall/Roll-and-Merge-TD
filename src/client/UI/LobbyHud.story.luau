@@ -1,0 +1,39 @@
+--!strict
+
+local Vide = require("@game/ReplicatedStorage/Packages/Vide")
+local LobbyInteractionCatalog =
+	require("@game/ReplicatedStorage/Shared/Modules/LobbyInteractionCatalog")
+local HudHelpers = require("./HudHelpers")
+local LobbyHud = require("./LobbyHud")
+
+return {
+	vide = Vide,
+	controls = {
+		activeStation = "command_tablet",
+		activePad = "mothership_breach_main",
+	},
+	story = function(props: { controls: { [string]: any } })
+		local stateDerived = Vide.derive(function(): LobbyInteractionCatalog.LobbyInteractionView
+			local view = LobbyInteractionCatalog.createInitialView()
+			local station = HudHelpers.readControl(props.controls.activeStation, "command_tablet")
+			if type(station) == "string" and station ~= "" and station ~= "none" then
+				view = LobbyInteractionCatalog.openStation(view, station)
+			end
+			local pad = HudHelpers.readControl(props.controls.activePad, "mothership_breach_main")
+			if type(pad) == "string" and pad ~= "" and pad ~= "none" then
+				view = LobbyInteractionCatalog.enterLaunchPad(view, pad)
+			end
+			return view
+		end)
+		local scaleSource = Vide.source(1)
+
+		return LobbyHud({
+			interactionState = stateDerived,
+			viewportScale = scaleSource,
+			onToggleStation = function() end,
+			onCloseStation = function() end,
+			onStationAction = function() end,
+			onTriggerLaunch = function() end,
+		})
+	end,
+}

@@ -28,9 +28,12 @@ local EXPECTED_MODULE_IDS = {
 local EXPECTED_STATIONS = {
 	"spawn_photo",
 	"hero",
+	"command_tablet",
+	"north_launch",
 	"nw_pier",
 	"west_loadout",
 	"east_patrol",
+	"se_rewards",
 	"clan_hall",
 }
 
@@ -217,7 +220,7 @@ test.suite("LobbyLayoutConfig", function()
 		end
 	)
 
-	test.case("defines all 6 Ticket 02 benchmark camera stations", function()
+	test.case("defines all 9 Sky-Carrier benchmark camera stations (including QA tour)", function()
 		local byId: { [string]: boolean } = {}
 		for _, station in ipairs(LobbyLayoutConfig.BENCHMARK_STATIONS) do
 			byId[station.id] = true
