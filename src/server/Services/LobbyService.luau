@@ -1,5 +1,5 @@
 --!strict
--- Server-authoritative Sky-Carrier Lobby world lifecycle & spawn orientation service (Ticket 02).
+-- Server-authoritative Sky-Carrier Lobby world lifecycle & spawn orientation service.
 
 local Lighting = game:GetService("Lighting")
 local Players = game:GetService("Players")
@@ -8,8 +8,8 @@ local Workspace = game:GetService("Workspace")
 
 local Trove = require("@game/ReplicatedStorage/Packages/Trove")
 local StudioBridge = require("@game/ReplicatedStorage/Shared/Devkit/StudioBridge")
-local LobbyGreyboxBuilder = require("@game/ReplicatedStorage/Shared/Modules/LobbyGreyboxBuilder")
 local LobbyLayoutConfig = require("@game/ReplicatedStorage/Shared/Modules/LobbyLayoutConfig")
+local LobbyWorldBuilder = require("@game/ReplicatedStorage/Shared/Modules/LobbyWorldBuilder")
 
 local LobbyService = {}
 
@@ -45,7 +45,7 @@ local function onPlayerAdded(player: Player): ()
 end
 
 local function buildWorld(): Folder
-	worldFolder = LobbyGreyboxBuilder.buildServerWorld(Workspace, Lighting, serviceTrove)
+	worldFolder = LobbyWorldBuilder.buildServerWorld(Workspace, Lighting, serviceTrove)
 	return worldFolder :: Folder
 end
 
@@ -60,13 +60,17 @@ function LobbyService.Init(_registry: { [string]: any }): ()
 		StudioBridge.expose("LobbyService", {
 			getSummary = function()
 				local modulesFolder = if worldFolder ~= nil
-					then worldFolder:FindFirstChild("GreyboxModules")
+					then worldFolder:FindFirstChild(LobbyWorldBuilder.MODULES_FOLDER_NAME)
 					else nil
 				return {
 					started = started,
 					worldExists = worldFolder ~= nil and worldFolder.Parent ~= nil,
 					moduleCount = if modulesFolder ~= nil then #modulesFolder:GetChildren() else 0,
 				}
+			end,
+			rebuildWorld = function()
+				buildWorld()
+				return true
 			end,
 			rebuildGreybox = function()
 				buildWorld()

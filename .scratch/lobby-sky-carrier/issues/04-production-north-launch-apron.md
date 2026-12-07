@@ -4,10 +4,10 @@
 
 **Blocked by:** 03 (Production Centerpiece — Command Tablet & Shared 3D Signage Kit)
 
-**Status:** ready-for-agent
+**Status:** done
 
-- [ ] **Mothership Breach** (`#FF453A`) replaces its greybox on the `Y = +4` North Pier with twin armored launch pylons, vertical Ember energy conduits, overhead arch crossbar, circular drop-pod launch ring, and visual beam alignment up to the Mothership's core.
-- [ ] **2P Co-op** (`#38BDF8`) provides 2 clearly distinct 2-player drop-pods (`Pod 1`, `Pod 2`) with rear blast deflectors, 2 glowing boarding circles per pod, and overhead `2P CO-OP` signage.
-- [ ] **4P Co-op** (`#FB923C`) provides 2 clearly distinct 4-player squad drop-pods (`Squad A`, `Squad B`) with armored framing, 4 glowing boarding circles per pod, and overhead `4P CO-OP` signage.
-- [ ] **Server Buffs** (`#34D399`) delivers a slim holographic milestone beacon with bounded status signage showing active **Mothership Breach** server-wide buffs.
-- [ ] Every module individually passes `PerfBudget` module audit (`0` CSG unions, `<= 180` parts, `<= 12` semi-transparent, bounded `SurfaceGui`, decor hygiene) and `verify.ps1`.
+- [x] **Mothership Breach** (`#FF453A`) replaces its greybox on the `Y = +4` North Pier with twin armored launch pylons, vertical Ember energy conduits, overhead arch crossbar, circular drop-pod launch ring, and visual beam alignment up to the Mothership's core.
+- [x] **2P Co-op** (`#38BDF8`) provides 2 clearly distinct 2-player drop-pods (`Pod 1`, `Pod 2`) with rear blast deflectors, 2 glowing boarding circles per pod, and overhead `2P CO-OP` signage.
+- [x] **4P Co-op** (`#FB923C`) provides 2 clearly distinct 4-player squad drop-pods (`Squad A`, `Squad B`) with armored framing, 4 glowing boarding circles per pod, and overhead `4P CO-OP` signage.
+- [x] **Server Buffs** (`#34D399`) delivers a slim holographic milestone beacon with bounded status signage showing active **Mothership Breach** server-wide buffs.
+- [x] Every module individually passes `PerfBudget` module audit (`0` CSG unions, `<= 180` parts, `<= 12` semi-transparent, bounded `SurfaceGui`, decor hygiene) and `verify.ps1`.

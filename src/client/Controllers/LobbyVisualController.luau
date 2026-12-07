@@ -9,9 +9,13 @@ local Workspace = game:GetService("Workspace")
 
 local Trove = require("@game/ReplicatedStorage/Packages/Trove")
 local PerfBudget = require("@game/ReplicatedStorage/Shared/Devkit/PerfBudget")
+local PerfMonitor = require("@game/ReplicatedStorage/Shared/Devkit/PerfMonitor")
 local StudioBridge = require("@game/ReplicatedStorage/Shared/Devkit/StudioBridge")
-local LobbyGreyboxBuilder = require("@game/ReplicatedStorage/Shared/Modules/LobbyGreyboxBuilder")
 local LobbyLayoutConfig = require("@game/ReplicatedStorage/Shared/Modules/LobbyLayoutConfig")
+local LobbyStationCatalog = require("@game/ReplicatedStorage/Shared/Modules/LobbyStationCatalog")
+local LobbyWorldBuilder = require("@game/ReplicatedStorage/Shared/Modules/LobbyWorldBuilder")
+
+type CloudDrifter = LobbyWorldBuilder.CloudDrifter
 
 local LobbyVisualController = {}
 
@@ -19,6 +23,8 @@ local controllerTrove = Trove.new()
 local initialized = false
 local started = false
 local visualsFolder: Folder? = nil
+local cloudDrifters: { CloudDrifter } = {}
+local driftElapsed = 0
 
 local function registerBenchmarkStations(): ()
 	for _, station in ipairs(LobbyLayoutConfig.BENCHMARK_STATIONS) do
@@ -88,9 +94,33 @@ function LobbyVisualController.Start(): ()
 	end
 	started = true
 
-	LobbyGreyboxBuilder.applyTwilightLighting(Lighting)
-	visualsFolder = LobbyGreyboxBuilder.buildClientVisuals(Workspace, controllerTrove)
+	LobbyWorldBuilder.applyTwilightLighting(Lighting)
+	local built = LobbyWorldBuilder.buildClientVisuals(Workspace, controllerTrove)
+	visualsFolder = built.root
+	cloudDrifters = built.cloudDrifters
+	driftElapsed = 0
 	registerBenchmarkStations()
+
+	local driftCfg = LobbyStationCatalog.CLOUD_DRIFT
+	local wrapSpan = driftCfg.wrapHalfSpan * 2
+	controllerTrove:Connect(
+		RunService.Heartbeat,
+		PerfMonitor.wrapDt("LobbyCloudDrift", function(dt: number)
+			driftElapsed += dt
+			for i = 1, #cloudDrifters do
+				local d = cloudDrifters[i]
+				local offsetX = (driftElapsed * driftCfg.speedX * d.speedMul) % wrapSpan
+				local x = d.baseX + offsetX
+				if x > driftCfg.wrapHalfSpan then
+					x -= wrapSpan
+				end
+				local y = d.baseY
+					+ math.sin(driftElapsed * driftCfg.bobSpeed + d.phase)
+						* driftCfg.bobAmplitude
+				d.part.CFrame = CFrame.new(x, y, d.baseZ)
+			end
+		end)
+	)
 
 	local localPlayer = Players.LocalPlayer
 	if localPlayer ~= nil then
@@ -104,6 +134,8 @@ end
 function LobbyVisualController.Destroy(): ()
 	controllerTrove:Clean()
 	visualsFolder = nil
+	cloudDrifters = {}
+	driftElapsed = 0
 	started = false
 end
 
