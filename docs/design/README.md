@@ -6,8 +6,8 @@ This directory contains the adapted game design for *Roll and Merge TD* on Roblo
 
 ### Core Systems
 - [Vision, Layout & Controls](./core/vision-and-controls.md) — Grid layout, camera, mobile-first controls, and core remix goal.
-- [Core Economy](./core/economy.md) — Engine (Gold) vs. Action (Lucky Stones) split and Wave 1 opener.
-- [Board Mechanics](./core/board-mechanics.md) — 3-stacking, one-at-a-time peel rerolling, 3D visuals, and Performance Mode.
+- [Core Economy](./core/economy.md) — Engine (Match Gold) vs. Action (Dice) split and Wave 1 opener.
+- [Board Mechanics](./core/board-mechanics.md) — 3-stacking, 20-unit board cap, peel rerolling, selling, 3D visuals, and Performance Mode.
 
 ### Avatar & Classes
 - [Active Player Avatar](./avatar-and-classes/player-avatar.md) — Grid placement, movement boundaries, dual gameplay role, and design guardrails.
@@ -19,11 +19,22 @@ This directory contains the adapted game design for *Roll and Merge TD* on Roblo
 - [Bounties & In-Match Missions](./match-flow/bounties-and-missions.md) — Player-spawned escalating bounties and static in-match missions.
 
 ### Units & Meta
-- [Unit Roster, Damage Model & Breakpoints](./units-and-meta/unit-roster-and-damage.md) — Physical vs. Magic split, 24+8 launch roster, 6+2 Mythic recipes, and low-tier breakpoints.
-- [Artifacts](./units-and-meta/artifacts.md) — Permanent account-wide passive Artifact system and balancing notes.
+- [World, Tone & Factions](./units-and-meta/world-and-factions.md) — Modern Roblox vs. alien bugs premise, lore-first unit flow, 4 regular Defender factions (Vanguard, Syndicate, Field Ops, Catalyst), and Champion-only Xeno-Lab.
+- [Unit Roster, Damage Model & Breakpoints](./units-and-meta/unit-roster-and-damage.md) — Physical / EMP / Elemental split, 6 core debuffs, 24 Defenders + 8 Champions, 6+2 Champion recipes, Champion gambles, and breakpoints.
+- [Charms](./units-and-meta/charms.md) — 3-sheet out-of-match Charm system (Lobby Gold Utility Draft-3; duplicate-upgraded Core & Champion Charms).
 
-### Multiplayer
+### Content (Units, Enemies & Bosses)
+- [Content Index & Workflow](./content/README.md) — One file per entity, shared templates, Working IDs, and 3-line Mini-Lore workflow.
+- [Roster Coverage](./content/roster-coverage.md) — Specializations, faction & Champion trackers, boss counter coverage, and known gaps.
+
+### Multiplayer & Modes
 - [Co-op, Solo Mode & Leaver Protection](./multiplayer/coop-and-solo.md) — Matchmaking, disconnect handling, and zero-friction co-op tools.
+- [Game Modes, Story Framing & Leaderboards *(Draft)*](./multiplayer/game-modes.md) — 2P & 4P Co-op grind, **Mothership Breach** solo counter-invasion + server-wide celebration buffs, and ranked PvP sparring.
+
+### Lobby & Live-Ops
+- [3D Lobby — Floating Sky-Carrier HQ & Live Spectating](./lobby-and-liveops/lobby-and-spectating.md) — Locked symmetrical 3-tier Sky-Carrier hub above the clouds, Palette A (Cyan HQ ↔ Ember Mothership), 15 modules, and live spectating notes.
+- [Clans & Rotating Weekly Events *(Draft)*](./lobby-and-liveops/clans-and-events.md) — *Survivor.io*-inspired Clans, Clan Shop, Clan vs. Clan Expeditions, and weekly ticket/chest events.
+- [QoL Benefits, AFK Unit Farm & Quests *(Draft)*](./lobby-and-liveops/retention-and-benefits.md) — 2x Speed & 2x Rewards (free weekends, all-week Premium, limited weekday free uses), Unit-scaled AFK gold farm, and Daily/Weekly Quests.
 
 ### Planning
-- [Open Decisions](./open-decisions.md) — Unresolved design questions slated for the next session.
+- [Open Decisions](./open-decisions.md) — Unresolved design questions slated for upcoming sessions.
