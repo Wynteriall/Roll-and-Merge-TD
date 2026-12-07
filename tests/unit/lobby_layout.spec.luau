@@ -1,0 +1,230 @@
+--!strict
+-- Offline Lune unit tests validating the pure-Luau Sky-Carrier Lobby layout manifest (Ticket 01).
+
+local frktest = require("../vendor/frktest/frktest")
+local LobbyLayoutConfig = require("../../src/shared/Modules/LobbyLayoutConfig")
+
+local test = frktest.test
+local check = frktest.assert.check
+
+local EXPECTED_MODULE_IDS = {
+	"hq_spawn",
+	"command_tablet",
+	"mothership_breach",
+	"coop_2p",
+	"coop_4p",
+	"server_buffs",
+	"leaderboards",
+	"pvp_arena",
+	"units",
+	"classes",
+	"charms",
+	"afk_patrol",
+	"shop",
+	"battlepass",
+	"clan_hall",
+}
+
+local EXPECTED_STATIONS = {
+	"spawn_photo",
+	"hero",
+	"nw_pier",
+	"west_loadout",
+	"east_patrol",
+	"clan_hall",
+}
+
+local EPS = 1e-4
+
+local function approxEqual(a: number, b: number): boolean
+	return math.abs(a - b) <= EPS
+end
+
+test.suite("LobbyLayoutConfig", function()
+	test.case(
+		"contains all 15 locked modules with valid tiers, signs, and distinct accents",
+		function()
+			check.equal(#LobbyLayoutConfig.MODULES, 15)
+
+			local seenIds: { [string]: boolean } = {}
+			local stationAccents: { [string]: string } = {}
+
+			for _, mod in ipairs(LobbyLayoutConfig.MODULES) do
+				check.is_false(seenIds[mod.id] == true, "Duplicate module id: " .. mod.id)
+				seenIds[mod.id] = true
+
+				check.is_true(#mod.signText > 0, "Missing signText for " .. mod.id)
+				local expectedTierY = LobbyLayoutConfig.TIERS[mod.tier]
+				check.not_nil(expectedTierY)
+				check.equal(mod.pos.y, expectedTierY)
+
+				check.is_true(
+					mod.size.x > 0 and mod.size.y > 0 and mod.size.z > 0,
+					"Invalid size for " .. mod.id
+				)
+				local rgb = LobbyLayoutConfig.hexToRgb(mod.accentHex)
+				check.is_true(rgb.r >= 0 and rgb.r <= 255)
+				check.is_true(rgb.g >= 0 and rgb.g <= 255)
+				check.is_true(rgb.b >= 0 and rgb.b <= 255)
+
+				-- All 14 functional stations have distinct accent colors (hq_spawn uses HQ primary #06B6D4)
+				if mod.id ~= "hq_spawn" then
+					local upperHex = string.upper(mod.accentHex)
+					check.equal(stationAccents[upperHex], nil)
+					stationAccents[upperHex] = mod.id
+				end
+			end
+
+			for _, expectedId in ipairs(EXPECTED_MODULE_IDS) do
+				check.is_true(seenIds[expectedId] == true)
+				check.not_nil(LobbyLayoutConfig.getModuleById(expectedId))
+			end
+		end
+	)
+
+	test.case("encodes locked Palette A and low-end safe Twilight Lighting constants", function()
+		check.equal(string.upper(LobbyLayoutConfig.PALETTE.hq.deckBase), "#CBD5E1")
+		check.equal(string.upper(LobbyLayoutConfig.PALETTE.hq.deckMid), "#94A3B8")
+		check.equal(string.upper(LobbyLayoutConfig.PALETTE.hq.hullTrim), "#3B485E")
+		check.equal(string.upper(LobbyLayoutConfig.PALETTE.hq.primaryAccent), "#06B6D4")
+		check.equal(string.upper(LobbyLayoutConfig.PALETTE.hq.thrusterGlow), "#38BDF8")
+
+		check.equal(string.upper(LobbyLayoutConfig.PALETTE.mothership.hullPrimary), "#141620")
+		check.equal(string.upper(LobbyLayoutConfig.PALETTE.mothership.armorRibs), "#242838")
+		check.equal(string.upper(LobbyLayoutConfig.PALETTE.mothership.emberAccent), "#FF453A")
+		check.equal(string.upper(LobbyLayoutConfig.PALETTE.mothership.secondaryVent), "#FF8A3D")
+
+		check.is_true(LobbyLayoutConfig.LIGHTING.prioritizeLightingQuality)
+		check.is_true(LobbyLayoutConfig.LIGHTING.atmosphereDensity >= 0.12)
+		check.is_true(LobbyLayoutConfig.LIGHTING.atmosphereDensity <= 0.24)
+	end)
+
+	test.case("enforces mirror symmetry across X = 0 and exact 192x184 deck footprint", function()
+		local minX = math.huge
+		local maxX = -math.huge
+		local minZ = math.huge
+		local maxZ = -math.huge
+
+		for _, slab in ipairs(LobbyLayoutConfig.DECK_SLABS) do
+			minX = math.min(minX, slab.pos.x - slab.size.x * 0.5)
+			maxX = math.max(maxX, slab.pos.x + slab.size.x * 0.5)
+			minZ = math.min(minZ, slab.pos.z - slab.size.z * 0.5)
+			maxZ = math.max(maxZ, slab.pos.z + slab.size.z * 0.5)
+
+			if not approxEqual(slab.pos.x, 0) then
+				local foundMirror = false
+				for _, other in ipairs(LobbyLayoutConfig.DECK_SLABS) do
+					if
+						approxEqual(other.pos.x, -slab.pos.x)
+						and approxEqual(other.pos.y, slab.pos.y)
+						and approxEqual(other.pos.z, slab.pos.z)
+						and approxEqual(other.size.x, slab.size.x)
+						and approxEqual(other.size.y, slab.size.y)
+						and approxEqual(other.size.z, slab.size.z)
+					then
+						foundMirror = true
+						break
+					end
+				end
+				check.is_true(foundMirror, "Deck slab lacks X=0 mirror twin: " .. slab.id)
+			end
+		end
+
+		check.equal(minX, LobbyLayoutConfig.FOOTPRINT.minX)
+		check.equal(maxX, LobbyLayoutConfig.FOOTPRINT.maxX)
+		check.equal(minZ, LobbyLayoutConfig.FOOTPRINT.minZ)
+		check.equal(maxZ, LobbyLayoutConfig.FOOTPRINT.maxZ)
+		check.equal(maxX - minX, LobbyLayoutConfig.FOOTPRINT.width)
+		check.equal(maxZ - minZ, LobbyLayoutConfig.FOOTPRINT.depth)
+
+		for _, stair in ipairs(LobbyLayoutConfig.STAIRS) do
+			if not approxEqual(stair.pos.x, 0) then
+				local foundMirror = false
+				for _, other in ipairs(LobbyLayoutConfig.STAIRS) do
+					if
+						approxEqual(other.pos.x, -stair.pos.x)
+						and approxEqual(other.pos.y, stair.pos.y)
+						and approxEqual(other.pos.z, stair.pos.z)
+						and approxEqual(other.width, stair.width)
+						and approxEqual(other.run, stair.run)
+						and approxEqual(other.dir.x, -stair.dir.x)
+						and approxEqual(other.dir.z, stair.dir.z)
+					then
+						foundMirror = true
+						break
+					end
+				end
+				check.is_true(foundMirror, "Stair lacks X=0 mirror twin: " .. stair.id)
+			end
+		end
+
+		check.equal(#LobbyLayoutConfig.HOVER_THRUSTERS, 4)
+		for _, thruster in ipairs(LobbyLayoutConfig.HOVER_THRUSTERS) do
+			local foundMirror = false
+			for _, other in ipairs(LobbyLayoutConfig.HOVER_THRUSTERS) do
+				if
+					approxEqual(other.pos.x, -thruster.pos.x)
+					and approxEqual(other.pos.y, thruster.pos.y)
+					and approxEqual(other.pos.z, thruster.pos.z)
+				then
+					foundMirror = true
+					break
+				end
+			end
+			check.is_true(foundMirror, "Hover thruster lacks X=0 mirror twin: " .. thruster.id)
+		end
+	end)
+
+	test.case("has zero overlapping 2D module footprints across all 15 modules", function()
+		local mods = LobbyLayoutConfig.MODULES
+		for i = 1, #mods do
+			for j = i + 1, #mods do
+				local a = mods[i]
+				local b = mods[j]
+				local overlaps = LobbyLayoutConfig.modulesOverlap2D(a, b)
+				check.is_false(
+					overlaps,
+					string.format("Module footprints overlap: %s and %s", a.id, b.id)
+				)
+			end
+		end
+	end)
+
+	test.case(
+		"keeps Battlepass >= 60 studs from HQ Spawn and Mothership <= 280 studs from Spawn",
+		function()
+			local spawnMod = LobbyLayoutConfig.getModuleById("hq_spawn")
+			local bpMod = LobbyLayoutConfig.getModuleById("battlepass")
+			check.not_nil(spawnMod)
+			check.not_nil(bpMod)
+			assert(spawnMod ~= nil and bpMod ~= nil)
+
+			local bpDist2D = LobbyLayoutConfig.distance2D(spawnMod.pos, bpMod.pos)
+			check.is_true(
+				bpDist2D >= 60,
+				string.format("Battlepass too close to HQ Spawn: %.2f studs", bpDist2D)
+			)
+
+			local mothershipDist3D =
+				LobbyLayoutConfig.distance3D(spawnMod.pos, LobbyLayoutConfig.SKYBOX.mothership.pos)
+			check.is_true(
+				mothershipDist3D <= 280,
+				string.format(
+					"Mothership exceeds low-end render safety: %.2f studs",
+					mothershipDist3D
+				)
+			)
+		end
+	)
+
+	test.case("defines all 6 Ticket 02 benchmark camera stations", function()
+		local byId: { [string]: boolean } = {}
+		for _, station in ipairs(LobbyLayoutConfig.BENCHMARK_STATIONS) do
+			byId[station.id] = true
+			check.is_true(#station.title > 0)
+		end
+		for _, expectedId in ipairs(EXPECTED_STATIONS) do
+			check.is_true(byId[expectedId] == true, "Missing benchmark station: " .. expectedId)
+		end
+	end)
+end)

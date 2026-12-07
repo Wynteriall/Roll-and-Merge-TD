@@ -10,6 +10,7 @@ require("./perf_core.spec")
 require("./world_audit.spec")
 require("./match_logic.spec")
 require("./combat_logic.spec")
+require("./lobby_layout.spec")
 
 local ok = frktest.run()
 if not ok then

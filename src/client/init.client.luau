@@ -12,16 +12,23 @@ local ArenaController = require("@self/Controllers/ArenaController")
 local BoardVisualController = require("@self/Controllers/BoardVisualController")
 local GridInputController = require("@self/Controllers/GridInputController")
 local HudController = require("@self/Controllers/HudController")
+local LobbyVisualController = require("@self/Controllers/LobbyVisualController")
 local MatchStateController = require("@self/Controllers/MatchStateController")
+local SceneMode = require("@game/ReplicatedStorage/Shared/Modules/SceneMode")
 
 -- Register game-specific Controllers from ./Controllers/ here in startup order.
-local modules: { { name: string, mod: any } } = {
-	{ name = "MatchStateController", mod = MatchStateController },
-	{ name = "ArenaController", mod = ArenaController },
-	{ name = "BoardVisualController", mod = BoardVisualController },
-	{ name = "GridInputController", mod = GridInputController },
-	{ name = "HudController", mod = HudController },
-}
+-- Archived match controllers stay unwired while SceneMode.ACTIVE == "Lobby".
+local modules: { { name: string, mod: any } } = {}
+
+if SceneMode.isLobby() then
+	table.insert(modules, { name = "LobbyVisualController", mod = LobbyVisualController })
+else
+	table.insert(modules, { name = "MatchStateController", mod = MatchStateController })
+	table.insert(modules, { name = "ArenaController", mod = ArenaController })
+	table.insert(modules, { name = "BoardVisualController", mod = BoardVisualController })
+	table.insert(modules, { name = "GridInputController", mod = GridInputController })
+	table.insert(modules, { name = "HudController", mod = HudController })
+end
 
 if __STUDIO_DEV__ ~= false and RunService:IsStudio() then
 	table.insert(modules, { name = "PerfController", mod = PerfController })
