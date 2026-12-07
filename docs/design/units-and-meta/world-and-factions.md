@@ -41,7 +41,7 @@ The **24 Launch Defenders** (`6 Common · 6 Rare · 6 Epic · 6 Legendary`) belo
 
 ## Champion-Only Faction
 
-### 5. Xeno-Lab *(Champions Only — 1 Launch Champion)*
+### 5. Xeno-Lab *(Champions Only — 1 Launch Carry Champion)*
 - **Story:** Classified containment and bio-tech division researching alien specimens—including **captured and tamed alien bugs** outfitted with tactical Roblox harnesses and weaponized gear.
-- **Launch Scope:** Reserved strictly for **Champions** (never summoned as regular Common–Legendary Defenders). Launch features **1 Xeno-Lab Champion**; the remaining **7 Launch Champions** represent elite upgrades across the 4 human factions.
+- **Launch Scope:** Reserved strictly for **Champions** (never summoned as regular Common–Legendary Defenders). Launch features **1 Xeno-Lab Carry Champion**; the remaining **7 Launch Champions** (5 Carries + 2 Supports) belong across the 4 human factions.
 - **Recipe Storytelling:** Champion recipes may pull Defenders from multiple factions so each recipe tells a mini-story (for example, combining containment, shock, and capture units to deploy the Xeno-Lab Champion).

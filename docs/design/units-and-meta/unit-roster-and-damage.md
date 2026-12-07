@@ -26,8 +26,9 @@ Enemies have **HP** and optional **Shields** (no hidden Armor stat). **Tech Skil
 
 ## Champion Recipes (6+2 Split)
 
-- **6 Carry Champions (2 Physical, 2 EMP, 2 Elemental):** The 6 Legendary Defenders map 1-to-1 into the 6 Carry Champions.
-- **2 Support Champions:** Dedicated Supports built purely from Epic, Rare, and Common Defender recipes.
+- **6 Carry Champions (2 Physical, 2 EMP, 2 Elemental):** The 6 Legendary Defenders map 1-to-1 into the 6 Carry Champions. Includes the **1 Xeno-Lab Launch Champion** (locked as a Carry, tentatively Carry 5 Elemental).
+- **2 Support Champions (No Economy):** Dedicated combat/tactical multipliers built purely from Epic, Rare, and Common Defender recipes. Neither Support Champion carries Economy generation (Match Gold and Dice income stay on `C3_Collector`, `R3_Fixer`, Broker, and Bounties).
+- **Distinct Playstyles (Not "Upgraded Legendaries"):** Because Legendary Signature Charms do not carry over when merged, each Carry Champion pivots into a distinct, rule-breaking Tower Defense playstyle rather than acting as a linear stat upgrade of its Legendary ingredient.
 - **Push-Your-Luck Gambles:** Selected Launch Champions include high-tension push-your-luck gamble mechanics (e.g., ascension, overclock, or risky enhancement rolls). Exact Champion assignments and failure penalties (delete, downgrade, or lockout) are set per Champion during Champion drafting.
 
 ## Tier Specialization Distribution & Low-Tier Breakpoints

@@ -1,7 +1,30 @@
 # Open Decisions for Next Session
 
-- **Champion gamble details:** Push-your-luck gambles are **confirmed** for Champions; finalize *which* Champions carry gambles and each gamble's failure penalty (delete, downgrade, or lockout) during Champion drafting.
-- **Concrete unit roster mapping:** Assigning exact Mini-Lore, faction slots, specializations, Boss Chapter soft-counters, and recipes across the 24 Defenders and 8 Champions. Track progress in [Roster Coverage](./content/roster-coverage.md).
+## Next Up: Champion Design (Breadth-First, 5 Passes)
+
+Design all 8 Champions together from broad synergies down to unit sheets (Pass 1 Synergies → Pass 2 Factions & Gambles → Pass 3 Recipes & Ingredient Load → Pass 4 Kits/Spikes/Charms → Pass 5 Unit Sheets). Use pure Tower Defense / *Roll and Merge TD* framing (avoid MOBA character references).
+
+### Pass 1 Status (5 / 8 Concepts Slotted · 3 Open)
+
+- **Slotted Pass 1 Concepts:**
+  - **`CH1` (Physical · from `L1_Goliath`):** **Melee Crit-Splash Blademaster** — melee basic attacks trigger **Splash AoE** whenever a Critical Hit lands; passive kill-stack increases **Crit Damage + Attack Speed**; Tech Skill scales directly with **Attack Speed** (rapid multi-slash flurry).
+  - **`CH5` (Elemental · Xeno-Lab · from `L5_Caustic`):** **Evolving Bio-Apex** — captured alien specimen that mutates mid-match and scales off total enemy debuff density + Crit-able Elemental DoTs.
+  - **`CH6` (Elemental · from `L6_Zero`):** **Elemental Reaction Conductor** — combines mixed statuses (`Cryo`, `Shock`, `Burn`, `Acid`) into explosive cross-elemental chain reactions.
+  - **`CH7` (Support 1 · Common–Epic · No Economy):** **Ally-Side Echo Synchronizer** — links 6×3 grid tiles to echo ally attacks/Tech Skills, share buff uptime, and resist Disruptor locks.
+  - **`CH8` (Support 2 · Common–Epic · No Economy):** **Enemy-Side Vortex & Damage-Link** — pulls/clumps enemies on the shared track and splashes Boss/Elite damage + debuffs across both Co-op boards.
+- **Open Discussion for Next Session (`CH2`–`CH4`):** Lock playstyles for the final 3 Carry slots to cover remaining roster gaps (**dedicated Wave 40–50 Boss Killers**, **back-row/global Disruptor safety**, **at least one Zero-Energy / Silence-immune Carry**, and **distinct TD toys**):
+  - **`CH2` (Physical · Back-Row Boss Killer · from `L2_Barrage`):** Candidates — **Bounty-Hunter Executioner** *(Zero-Energy, Silence-immune, permanently scales from Bounty/Mini-Boss/Boss kills)* vs. **Overclocked Siege Walker** *(push-your-luck heavy artillery mode)* vs. **Track Minefield Trapper** / **Loaded-Dice Gambler** / **Dual-Mode Stance**.
+  - **`CH3` (EMP · Boss Killer · from `L3_Cipher`):** Candidates — **Orbital Sky-Laser** *(Global continuous EMP beam locking Bosses across the shared track)* vs. **Merge-Powered Rail Mech** *(permanently upgrades EMP array on every 3-stack Merge / Defender Sell)*.
+  - **`CH4` (EMP · Mob Clearer · from `L4_Helios`):** Candidates — **Drone-Swarm Carrier** *(Summoner launching autonomous EMP drone squads over the track)* vs. **Domino EMP Chain-Bomber** *(unstable EMP charges that chain-detonate on Shield-break or kill)*.
+- **Follow-On Passes (After `CH2`–`CH4` Lock):**
+  - **Pass 2:** Assign the 7 human-faction slots (`2/2/2/1` across Vanguard, Syndicate, Field Ops, Catalyst alongside Xeno-Lab) and assign **Push-Your-Luck Gambles** + failure penalties (delete, downgrade, or lockout).
+  - **Pass 3:** Map all 18 Common–Epic Defenders across the 8 Champion recipes with balanced ingredient load (1–2 recipes each, zero orphans).
+  - **Pass 4–5:** Flesh out Lv 1/6/12 spikes, Boss soft counters, Champion Signature Charms, and write `CH1`–`CH8` unit sheets.
+
+## Other Open Decisions
+
+- **Champion gamble details:** Push-your-luck gambles are **confirmed** for Champions; finalize *which* Champions carry gambles and each gamble's failure penalty (delete, downgrade, or lockout) during Champion Pass 2.
+- **Concrete unit roster mapping:** 24 / 24 Launch Defenders drafted; finish 8 / 8 Champions (Pass 1–5 above), then enemies and bosses. Track progress in [Roster Coverage](./content/roster-coverage.md).
 - **Enemy specialization list:** Unit specializations are locked; sign off on the draft enemy specializations in [Roster Coverage](./content/roster-coverage.md#enemy-specializations).
 - **Hard Mode Side Dungeon and Avatar rules:** How the Avatar and unit swapping interact with secondary Hard Mode objectives.
 - **Lobby economy and monetization:** Finalizing how Class/Commander Mastery, Defender & Champion upgrades (Scrolls + Lobby Gold), 3-sheet Charms (Lobby Gold Utility Draft-3; Charm Dust + Gems for Rare/Epic/Legendary/Champion pulls), and Roblox cosmetics coexist without pay-to-win friction.
@@ -10,6 +33,7 @@
 
 ## Resolved
 
+- **Champion guardrails (Pass 1):** **Xeno-Lab** is locked as a **Carry Champion** (tentatively `CH5` Elemental); **Support Champions (`CH7`, `CH8`) carry no Economy**; Champions must be **distinct rule-breaking playstyles** (not linear upgrades of their Legendary ingredients). See [Unit Roster](./units-and-meta/unit-roster-and-damage.md#champion-recipes-62-split) and [Roster Coverage](./content/roster-coverage.md#champion-tracker).
 - **World theme, tone & factions:** Modern tactical + *Lucky Defense* blocky Roblox charm vs. alien bugs; 4 regular Defender factions (**Vanguard**, **Syndicate**, **Field Ops**, **Catalyst**) + Champion-only **Xeno-Lab** (1 Launch Champion). See [World, Tone & Factions](./units-and-meta/world-and-factions.md).
 - **Damage types & debuffs:** **Physical** (HP; scales with **Wounded**), **EMP** (bonus vs. Shields; Energy Recharge), and **Elemental** (debuffs/DoTs: **Acid**, **Burn**, **Chill → Freeze**, **Stun**, **Root**). Carry Champions split `2 Physical · 2 EMP · 2 Elemental`. See [Unit Roster](./units-and-meta/unit-roster-and-damage.md#damage-model-3-damage-types).
 - **Unit specializations & tier spread:** 7 unit specializations locked (+ `Multi-Target` attack shape), distributed across Common–Epic Defenders rather than locked to Champions. See [Roster Coverage](./content/roster-coverage.md#specializations).

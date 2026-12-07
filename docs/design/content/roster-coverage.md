@@ -99,16 +99,16 @@ List Working IDs in each cell. Primary specialization only; mark secondary with 
 
 ## Champion Tracker
 
-One card per Champion slot. Carry Champions come 1-to-1 from a Legendary Defender (`2 Physical · 2 EMP · 2 Elemental`). Support Champions use only Common, Rare, and Epic Defender ingredients. Launch split: **1 Xeno-Lab Champion** + **7 human-faction Champions**; selected Champions carry a **Push-Your-Luck Gamble**.
+One card per Champion slot. Carry Champions come 1-to-1 from a Legendary Defender (`2 Physical · 2 EMP · 2 Elemental`), including the **1 Xeno-Lab Carry Champion**. Support Champions use only Common, Rare, and Epic Defender ingredients with **no Economy**. Selected Champions carry a **Push-Your-Luck Gamble** (assigned in Pass 2).
 
-- **Carry 1 (Physical):** faction `—` · from `L1_Goliath` · recipe `—` · spec `—` · gamble `—` · Undesigned
-- **Carry 2 (Physical):** faction `—` · from `L2_Barrage` · recipe `—` · spec `—` · gamble `—` · Undesigned
-- **Carry 3 (EMP):** faction `—` · from `L3_Cipher` · recipe `—` · spec `—` · gamble `—` · Undesigned
-- **Carry 4 (EMP):** faction `—` · from `L4_Helios` · recipe `—` · spec `—` · gamble `—` · Undesigned
-- **Carry 5 (Elemental):** faction `—` · from `L5_Caustic` · recipe `—` · spec `—` · gamble `—` · Undesigned
-- **Carry 6 (Elemental):** faction `—` · from `L6_Zero` · recipe `—` · spec `—` · gamble `—` · Undesigned
-- **Support 1:** faction `—` · recipe `—` · spec `—` · gamble `—` · Undesigned
-- **Support 2:** faction `—` · recipe `—` · spec `—` · gamble `—` · Undesigned
+- **Carry 1 (`CH1` · Physical):** faction `TBD` · from `L1_Goliath` · recipe `—` · concept `Melee Crit-Splash Blademaster (kill-stack Crit Dmg/AS + AS-scaling flurry)` · gamble `TBD` · Pass 1 Concept
+- **Carry 2 (`CH2` · Physical):** faction `TBD` · from `L2_Barrage` · recipe `—` · concept `TBD (Back-Row Boss Killer)` · gamble `TBD` · Pass 1 Open
+- **Carry 3 (`CH3` · EMP):** faction `TBD` · from `L3_Cipher` · recipe `—` · concept `TBD (Boss Killer)` · gamble `TBD` · Pass 1 Open
+- **Carry 4 (`CH4` · EMP):** faction `TBD` · from `L4_Helios` · recipe `—` · concept `TBD (Mob Clearer)` · gamble `TBD` · Pass 1 Open
+- **Carry 5 (`CH5` · Elemental):** faction `Xeno-Lab` *(tentative)* · from `L5_Caustic` · recipe `—` · concept `Evolving Bio-Apex (debuff-scaling alien specimen)` · gamble `TBD` · Pass 1 Concept
+- **Carry 6 (`CH6` · Elemental):** faction `TBD` · from `L6_Zero` · recipe `—` · concept `Elemental Reaction Conductor (cross-element combos)` · gamble `TBD` · Pass 1 Concept
+- **Support 1 (`CH7` · No Economy):** faction `TBD` · recipe `—` · concept `Ally-Side Echo Synchronizer (6×3 tile-link & echo)` · gamble `TBD` · Pass 1 Concept
+- **Support 2 (`CH8` · No Economy):** faction `TBD` · recipe `—` · concept `Enemy-Side Vortex & Damage-Link (track clump & splash)` · gamble `TBD` · Pass 1 Concept
 
 ## Ingredient Load
 
@@ -146,5 +146,5 @@ Guardrail from [Boss Chapters](../match-flow/boss-chapters.md): dedicated soft c
 Update this list by hand after each design pass.
 
 - **Launch Defenders (24 / 24 Draft):** All 4 factions (6/6 each, ≥1 per rarity), all 3 Damage Types (10 Physical / 8 EMP / 6 Elemental), all 6 Debuffs, and all 4 Boss traits (Epic ≥1 & Legendary) are covered!
-- **Champions (0 / 8):** Design 6 Carry Champions (mapping 1-to-1 from `L1`–`L6`) + 2 Support Champions (Common–Epic recipes), including 1 **Xeno-Lab** Champion and Push-Your-Luck Gambles, and assign balanced Defender recipe loads.
+- **Champions (0 / 8 unit sheets · Pass 1 in progress — 5 / 8 concepts slotted):** Finish Pass 1 playstyle picks for **`CH2`, `CH3`, `CH4`** (dedicated Boss Killers, back-row/global Disruptor safety, zero-Energy Carry, and pure-TD toy archetypes), then run Pass 2 (factions & gambles), Pass 3 (balanced 18-Defender recipes), Pass 4 (kits, Lv 1/6/12 spikes, Signature Charms), and Pass 5 (`CH1`–`CH8` files). See [Open Decisions](../open-decisions.md).
 - **Enemies & Bosses (0 / 8 Bosses, enemies undesigned):** Sign off on Enemy Specializations, then draft Enemies, Mini-Bosses, and Chapter Bosses before the numeric balance pass.
