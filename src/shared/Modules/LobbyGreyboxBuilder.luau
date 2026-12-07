@@ -363,25 +363,24 @@ local function buildGreyboxModule(mod: ModuleSpec, parent: Folder): ()
 		beacon.Parent = modFolder
 	end
 
-	-- Bounded overhead placeholder sign board
-	local signWidth = math.clamp(mod.size.x * 0.68, 8, 18)
-	local signHeight = 3.2
-	local signY = math.max(mod.size.y + 2.2, 8.5)
-	if mod.id == "hq_spawn" then
-		signY = 12.5
-	end
-	local signBoard = makePart(
-		"SignBoard",
-		Vector3.new(signWidth, signHeight, 0.5),
-		baseCf * CFrame.new(0, signY, 0),
-		trimColor,
-		Enum.Material.SmoothPlastic,
-		false
-	)
-	signBoard.Parent = modFolder
+	-- Bounded overhead placeholder sign board (omit on HQ Spawn to keep Arrival Photo Deck uncluttered)
+	if mod.id ~= "hq_spawn" then
+		local signWidth = math.clamp(mod.size.x * 0.68, 8, 18)
+		local signHeight = 3.2
+		local signY = math.max(mod.size.y + 2.2, 8.5)
+		local signBoard = makePart(
+			"SignBoard",
+			Vector3.new(signWidth, signHeight, 0.5),
+			baseCf * CFrame.new(0, signY, 0),
+			trimColor,
+			Enum.Material.SmoothPlastic,
+			false
+		)
+		signBoard.Parent = modFolder
 
-	attachBoundedSignGui(signBoard, Enum.NormalId.Front, mod.signText, accentColor)
-	attachBoundedSignGui(signBoard, Enum.NormalId.Back, mod.signText, accentColor)
+		attachBoundedSignGui(signBoard, Enum.NormalId.Front, mod.signText, accentColor)
+		attachBoundedSignGui(signBoard, Enum.NormalId.Back, mod.signText, accentColor)
+	end
 end
 
 function LobbyGreyboxBuilder.buildServerWorld(
