@@ -7,6 +7,7 @@ local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 local Workspace = game:GetService("Workspace")
 
+local LemonSignal = require("@game/ReplicatedStorage/Packages/LemonSignal")
 local Trove = require("@game/ReplicatedStorage/Packages/Trove")
 local StudioBridge = require("@game/ReplicatedStorage/Shared/Devkit/StudioBridge")
 local LobbyInteractionCatalog =
@@ -22,7 +23,7 @@ local serviceTrove = Trove.new()
 local initialized = false
 local started = false
 local worldFolder: Folder? = nil
-local launchCallbacks: { LaunchCallback } = {}
+local launchSignal = LemonSignal.new()
 
 local function getSpawnCFrame(): CFrame
 	local spawnMod = LobbyLayoutConfig.getModuleById("hq_spawn")
@@ -56,12 +57,9 @@ local function buildWorld(): Folder
 end
 
 function LobbyService.registerLaunchCallback(callback: LaunchCallback): () -> ()
-	table.insert(launchCallbacks, callback)
+	local conn = launchSignal:Connect(callback)
 	return function()
-		local idx = table.find(launchCallbacks, callback)
-		if idx ~= nil then
-			table.remove(launchCallbacks, idx)
-		end
+		conn:Disconnect()
 	end
 end
 
@@ -69,9 +67,7 @@ function LobbyService.notifyLaunchStub(player: Player, padId: string): boolean
 	if LobbyInteractionCatalog.getLaunchPad(padId) == nil then
 		return false
 	end
-	for _, cb in ipairs(launchCallbacks) do
-		cb(player, padId)
-	end
+	launchSignal:Fire(player, padId)
 	return true
 end
 
@@ -157,7 +153,7 @@ end
 
 function LobbyService.Destroy(): ()
 	serviceTrove:Clean()
-	table.clear(launchCallbacks)
+	launchSignal:DisconnectAll()
 	worldFolder = nil
 	started = false
 end

@@ -87,13 +87,15 @@ function LobbyHudController.Start(): ()
 	mountedGui = screenGui
 
 	local scaleSource = Vide.source(computeCurrentScale())
+	local cameraTrove = controllerTrove:Extend()
 
 	local function bindCameraViewport(camera: Camera?): ()
+		cameraTrove:Clean()
 		if camera == nil then
 			return
 		end
 		scaleSource(computeCurrentScale())
-		controllerTrove:Connect(camera:GetPropertyChangedSignal("ViewportSize"), function()
+		cameraTrove:Connect(camera:GetPropertyChangedSignal("ViewportSize"), function()
 			scaleSource(computeCurrentScale())
 		end)
 	end

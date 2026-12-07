@@ -129,9 +129,17 @@ test.suite("LobbyInteractionCatalog", function()
 		check.equal(stillOnPad.activePadId, "mothership_breach_main")
 		check.equal(stillOnPad.padStatus, "Queued")
 
-		-- Leaving the active pad resets cleanly to Idle
+		-- Leaving the active pad resets cleanly to Idle and clears pad stub message
 		state = LobbyInteractionCatalog.leaveLaunchPad(state, "mothership_breach_main")
 		check.equal(state.activePadId, nil)
 		check.equal(state.padStatus, "Idle")
+		check.equal(state.lastStubMessage, nil)
+
+		-- Opening a station after stepping on a launch pad does not leak pad stub message
+		state = LobbyInteractionCatalog.enterLaunchPad(state, "mothership_breach_main")
+		check.not_nil(state.lastStubMessage)
+		state = LobbyInteractionCatalog.openStation(state, "shop")
+		check.equal(state.activeStationId, "shop")
+		check.equal(state.lastStubMessage, nil)
 	end)
 end)

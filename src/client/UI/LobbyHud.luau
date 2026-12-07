@@ -46,7 +46,7 @@ local function LobbyHud(props: LobbyHudProps): Frame
 			BackgroundTransparency = 1,
 
 			create("UISizeConstraint")({
-				MaxSize = Vector2.new(760, 420),
+				MaxSize = Vector2.new(760, 460),
 			}),
 
 			create("UIListLayout")({

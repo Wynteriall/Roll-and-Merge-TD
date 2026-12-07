@@ -4,9 +4,9 @@
 
 local Vide = require("@game/ReplicatedStorage/Packages/Vide")
 local Theme = require("@game/ReplicatedStorage/Shared/Devkit/Theme")
+local LobbyBuildKit = require("@game/ReplicatedStorage/Shared/Modules/Lobby/LobbyBuildKit")
 local LobbyInteractionCatalog =
 	require("@game/ReplicatedStorage/Shared/Modules/LobbyInteractionCatalog")
-local LobbyLayoutConfig = require("@game/ReplicatedStorage/Shared/Modules/LobbyLayoutConfig")
 
 type LobbyInteractionView = LobbyInteractionCatalog.LobbyInteractionView
 type LaunchPadSpec = LobbyInteractionCatalog.LaunchPadSpec
@@ -17,11 +17,7 @@ export type LobbyLaunchBannerProps = {
 }
 
 local create = Vide.create
-
-local function hexToColor3(hex: string): Color3
-	local rgb = LobbyLayoutConfig.hexToRgb(hex)
-	return Color3.fromRGB(rgb.r, rgb.g, rgb.b)
-end
+local MIN_TOUCH_PX = math.ceil(Theme.Touch.MinTargetPx / 0.75)
 
 local function LobbyLaunchBanner(props: LobbyLaunchBannerProps): Frame
 	local function getPad(): LaunchPadSpec?
@@ -37,7 +33,7 @@ local function LobbyLaunchBanner(props: LobbyLaunchBannerProps): Frame
 		if pad == nil then
 			return Theme.Colors.Accent
 		end
-		return hexToColor3(pad.accentHex)
+		return LobbyBuildKit.hexColor3(pad.accentHex)
 	end
 
 	local function isQueued(): boolean
@@ -47,7 +43,7 @@ local function LobbyLaunchBanner(props: LobbyLaunchBannerProps): Frame
 	return create("Frame")({
 		Name = "LobbyLaunchBanner",
 		LayoutOrder = 2,
-		Size = UDim2.new(1, 0, 0, 64),
+		Size = UDim2.new(1, 0, 0, MIN_TOUCH_PX + Theme.Spacing.Md),
 		Visible = function()
 			return getPad() ~= nil
 		end,
@@ -57,7 +53,7 @@ local function LobbyLaunchBanner(props: LobbyLaunchBannerProps): Frame
 		BorderSizePixel = 0,
 
 		create("UISizeConstraint")({
-			MaxSize = Vector2.new(540, 72),
+			MaxSize = Vector2.new(540, 84),
 		}),
 
 		create("UICorner")({
@@ -100,7 +96,7 @@ local function LobbyLaunchBanner(props: LobbyLaunchBannerProps): Frame
 				FillDirection = Enum.FillDirection.Vertical,
 				HorizontalAlignment = Enum.HorizontalAlignment.Left,
 				VerticalAlignment = Enum.VerticalAlignment.Center,
-				Padding = UDim.new(0, 2),
+				Padding = UDim.new(0, Theme.Spacing.Xs),
 				SortOrder = Enum.SortOrder.LayoutOrder,
 			}),
 
@@ -147,7 +143,7 @@ local function LobbyLaunchBanner(props: LobbyLaunchBannerProps): Frame
 		create("TextButton")({
 			Name = "LaunchStubButton",
 			LayoutOrder = 2,
-			Size = UDim2.fromOffset(132, Theme.Touch.MinTargetPx),
+			Size = UDim2.fromOffset(132, MIN_TOUCH_PX),
 			BackgroundColor3 = function()
 				return if isQueued() then Theme.Colors.Success else getAccentColor()
 			end,
@@ -168,7 +164,7 @@ local function LobbyLaunchBanner(props: LobbyLaunchBannerProps): Frame
 			end,
 
 			create("UISizeConstraint")({
-				MinSize = Vector2.new(Theme.Touch.MinTargetPx, Theme.Touch.MinTargetPx),
+				MinSize = Vector2.new(MIN_TOUCH_PX, MIN_TOUCH_PX),
 			}),
 
 			create("UICorner")({

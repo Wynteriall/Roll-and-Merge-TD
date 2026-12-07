@@ -4,9 +4,9 @@
 
 local Vide = require("@game/ReplicatedStorage/Packages/Vide")
 local Theme = require("@game/ReplicatedStorage/Shared/Devkit/Theme")
+local LobbyBuildKit = require("@game/ReplicatedStorage/Shared/Modules/Lobby/LobbyBuildKit")
 local LobbyInteractionCatalog =
 	require("@game/ReplicatedStorage/Shared/Modules/LobbyInteractionCatalog")
-local LobbyLayoutConfig = require("@game/ReplicatedStorage/Shared/Modules/LobbyLayoutConfig")
 
 type LobbyInteractionView = LobbyInteractionCatalog.LobbyInteractionView
 type StationPromptSpec = LobbyInteractionCatalog.StationPromptSpec
@@ -18,11 +18,7 @@ export type LobbyStationPanelProps = {
 }
 
 local create = Vide.create
-
-local function hexToColor3(hex: string): Color3
-	local rgb = LobbyLayoutConfig.hexToRgb(hex)
-	return Color3.fromRGB(rgb.r, rgb.g, rgb.b)
-end
+local MIN_TOUCH_PX = math.ceil(Theme.Touch.MinTargetPx / 0.75)
 
 local function makeActionButton(
 	actionIndex: number,
@@ -32,7 +28,7 @@ local function makeActionButton(
 	return create("TextButton")({
 		Name = string.format("StationAction_%d", actionIndex),
 		LayoutOrder = actionIndex,
-		Size = UDim2.fromOffset(140, Theme.Touch.MinTargetPx),
+		Size = UDim2.fromOffset(140, MIN_TOUCH_PX),
 		Visible = function()
 			local prompt = getPrompt()
 			return prompt ~= nil and prompt.stubActions[actionIndex] ~= nil
@@ -67,7 +63,7 @@ local function makeActionButton(
 		}),
 
 		create("UISizeConstraint")({
-			MinSize = Vector2.new(Theme.Touch.MinTargetPx, Theme.Touch.MinTargetPx),
+			MinSize = Vector2.new(MIN_TOUCH_PX, MIN_TOUCH_PX),
 		}),
 
 		create("UICorner")({
@@ -95,7 +91,7 @@ local function LobbyStationPanel(props: LobbyStationPanelProps): Frame
 		if prompt == nil then
 			return Theme.Colors.Accent
 		end
-		return hexToColor3(prompt.accentHex)
+		return LobbyBuildKit.hexColor3(prompt.accentHex)
 	end
 
 	return create("Frame")({
@@ -112,7 +108,7 @@ local function LobbyStationPanel(props: LobbyStationPanelProps): Frame
 		BorderSizePixel = 0,
 
 		create("UISizeConstraint")({
-			MaxSize = Vector2.new(620, 260),
+			MaxSize = Vector2.new(620, 290),
 		}),
 
 		create("UICorner")({
@@ -142,7 +138,7 @@ local function LobbyStationPanel(props: LobbyStationPanelProps): Frame
 		create("Frame")({
 			Name = "HeaderRow",
 			LayoutOrder = 1,
-			Size = UDim2.new(1, 0, 0, Theme.Touch.MinTargetPx),
+			Size = UDim2.new(1, 0, 0, MIN_TOUCH_PX),
 			BackgroundTransparency = 1,
 
 			create("UIListLayout")({
@@ -167,7 +163,7 @@ local function LobbyStationPanel(props: LobbyStationPanelProps): Frame
 					FillDirection = Enum.FillDirection.Vertical,
 					HorizontalAlignment = Enum.HorizontalAlignment.Left,
 					VerticalAlignment = Enum.VerticalAlignment.Center,
-					Padding = UDim.new(0, 2),
+					Padding = UDim.new(0, Theme.Spacing.Xs),
 					SortOrder = Enum.SortOrder.LayoutOrder,
 				}),
 
@@ -206,7 +202,7 @@ local function LobbyStationPanel(props: LobbyStationPanelProps): Frame
 			create("TextButton")({
 				Name = "CloseButton",
 				LayoutOrder = 2,
-				Size = UDim2.fromOffset(Theme.Touch.MinTargetPx, Theme.Touch.MinTargetPx),
+				Size = UDim2.fromOffset(MIN_TOUCH_PX, MIN_TOUCH_PX),
 				BackgroundColor3 = Theme.Colors.Background,
 				BorderSizePixel = 0,
 				Active = true,

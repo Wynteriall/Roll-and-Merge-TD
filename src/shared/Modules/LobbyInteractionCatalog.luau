@@ -322,7 +322,7 @@ function LobbyInteractionCatalog.openStation(
 		activeStationId = stationId,
 		activePadId = view.activePadId,
 		padStatus = view.padStatus,
-		lastStubMessage = view.lastStubMessage,
+		lastStubMessage = nil,
 	})
 end
 
@@ -344,7 +344,7 @@ function LobbyInteractionCatalog.closeStation(view: LobbyInteractionView): Lobby
 		activeStationId = nil,
 		activePadId = view.activePadId,
 		padStatus = view.padStatus,
-		lastStubMessage = view.lastStubMessage,
+		lastStubMessage = nil,
 	})
 end
 
@@ -375,7 +375,7 @@ function LobbyInteractionCatalog.leaveLaunchPad(
 		activeStationId = view.activeStationId,
 		activePadId = nil,
 		padStatus = "Idle" :: PadReadyStatus,
-		lastStubMessage = view.lastStubMessage,
+		lastStubMessage = if view.activeStationId == nil then nil else view.lastStubMessage,
 	})
 end
 

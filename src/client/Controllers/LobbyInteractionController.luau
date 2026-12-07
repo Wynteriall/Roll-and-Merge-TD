@@ -8,12 +8,13 @@ local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 
 local Charm = require("@game/ReplicatedStorage/Packages/Charm")
+local LemonSignal = require("@game/ReplicatedStorage/Packages/LemonSignal")
 local Trove = require("@game/ReplicatedStorage/Packages/Trove")
 local PerfMonitor = require("@game/ReplicatedStorage/Shared/Devkit/PerfMonitor")
 local StudioBridge = require("@game/ReplicatedStorage/Shared/Devkit/StudioBridge")
+local LobbyBuildKit = require("@game/ReplicatedStorage/Shared/Modules/Lobby/LobbyBuildKit")
 local LobbyInteractionCatalog =
 	require("@game/ReplicatedStorage/Shared/Modules/LobbyInteractionCatalog")
-local LobbyLayoutConfig = require("@game/ReplicatedStorage/Shared/Modules/LobbyLayoutConfig")
 
 export type LobbyInteractionView = LobbyInteractionCatalog.LobbyInteractionView
 export type LaunchPadEventKind = "enter" | "leave" | "launch"
@@ -26,13 +27,7 @@ type PadVisualEntry = {
 }
 
 local PAD_POLL_INTERVAL_SEC = 0.1
-
-local function hexToColor3(hex: string): Color3
-	local rgb = LobbyLayoutConfig.hexToRgb(hex)
-	return Color3.fromRGB(rgb.r, rgb.g, rgb.b)
-end
-
-local READY_HIGHLIGHT_COLOR = hexToColor3(LobbyInteractionCatalog.READY_HIGHLIGHT_HEX)
+local READY_HIGHLIGHT_COLOR = LobbyBuildKit.hexColor3(LobbyInteractionCatalog.READY_HIGHLIGHT_HEX)
 
 local LobbyInteractionController = {}
 
@@ -46,21 +41,17 @@ local started = false
 local padParts: { BasePart } = {}
 local padVisualsById: { [string]: { PadVisualEntry } } = {}
 local promptTroves: { [ProximityPrompt]: any } = {}
-local launchCallbacks: { LaunchPadCallback } = {}
-local stationCallbacks: { StationCallback } = {}
+local launchPadSignal: LemonSignal.Signal<string, LaunchPadEventKind> = LemonSignal.new() :: any
+local stationSignal: LemonSignal.Signal<string, string?> = LemonSignal.new() :: any
 local activePadIdCached: string? = nil
 local pollAccum = 0
 
 local function fireLaunchCallbacks(padId: string, event: LaunchPadEventKind): ()
-	for _, cb in ipairs(launchCallbacks) do
-		cb(padId, event)
-	end
+	launchPadSignal:Fire(padId, event)
 end
 
 local function fireStationCallbacks(stationId: string, actionLabel: string?): ()
-	for _, cb in ipairs(stationCallbacks) do
-		cb(stationId, actionLabel)
-	end
+	stationSignal:Fire(stationId, actionLabel)
 end
 
 local function setPadVisualReady(padId: string, isReady: boolean): ()
@@ -114,7 +105,7 @@ local function trackLaunchPadVisual(inst: Instance): ()
 	end
 	local baseHex = inst:GetAttribute("BaseColorHex")
 	local baseColor = if type(baseHex) == "string" and #baseHex > 0
-		then hexToColor3(baseHex)
+		then LobbyBuildKit.hexColor3(baseHex)
 		else inst.Color
 	table.insert(list, {
 		part = inst,
@@ -261,6 +252,13 @@ function LobbyInteractionController.triggerLaunchStub(padIdOverride: string?): (
 	if targetPadId == nil then
 		return
 	end
+	if padIdOverride ~= nil and activePadIdCached ~= targetPadId then
+		if activePadIdCached ~= nil then
+			setPadVisualReady(activePadIdCached, false)
+		end
+		activePadIdCached = targetPadId
+		setPadVisualReady(targetPadId, true)
+	end
 	if current.activePadId ~= targetPadId then
 		current = LobbyInteractionCatalog.enterLaunchPad(current, targetPadId)
 	end
@@ -270,22 +268,16 @@ function LobbyInteractionController.triggerLaunchStub(padIdOverride: string?): (
 end
 
 function LobbyInteractionController.registerLaunchPadCallback(cb: LaunchPadCallback): () -> ()
-	table.insert(launchCallbacks, cb)
+	local conn = launchPadSignal:Connect(cb)
 	return function()
-		local idx = table.find(launchCallbacks, cb)
-		if idx ~= nil then
-			table.remove(launchCallbacks, idx)
-		end
+		conn:Disconnect()
 	end
 end
 
 function LobbyInteractionController.registerStationCallback(cb: StationCallback): () -> ()
-	table.insert(stationCallbacks, cb)
+	local conn = stationSignal:Connect(cb)
 	return function()
-		local idx = table.find(stationCallbacks, cb)
-		if idx ~= nil then
-			table.remove(stationCallbacks, idx)
-		end
+		conn:Disconnect()
 	end
 end
 
@@ -398,8 +390,8 @@ function LobbyInteractionController.Destroy(): ()
 	table.clear(padParts)
 	table.clear(padVisualsById)
 	table.clear(promptTroves)
-	table.clear(launchCallbacks)
-	table.clear(stationCallbacks)
+	launchPadSignal:DisconnectAll()
+	stationSignal:DisconnectAll()
 	activePadIdCached = nil
 	pollAccum = 0
 	stateAtom(LobbyInteractionCatalog.createInitialView())

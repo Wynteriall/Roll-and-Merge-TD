@@ -4,9 +4,9 @@
 
 local Vide = require("@game/ReplicatedStorage/Packages/Vide")
 local Theme = require("@game/ReplicatedStorage/Shared/Devkit/Theme")
+local LobbyBuildKit = require("@game/ReplicatedStorage/Shared/Modules/Lobby/LobbyBuildKit")
 local LobbyInteractionCatalog =
 	require("@game/ReplicatedStorage/Shared/Modules/LobbyInteractionCatalog")
-local LobbyLayoutConfig = require("@game/ReplicatedStorage/Shared/Modules/LobbyLayoutConfig")
 
 export type LobbyShortcutBarProps = {
 	activeStationId: () -> string?,
@@ -14,18 +14,14 @@ export type LobbyShortcutBarProps = {
 }
 
 local create = Vide.create
-
-local function hexToColor3(hex: string): Color3
-	local rgb = LobbyLayoutConfig.hexToRgb(hex)
-	return Color3.fromRGB(rgb.r, rgb.g, rgb.b)
-end
+local MIN_TOUCH_PX = math.ceil(Theme.Touch.MinTargetPx / 0.75)
 
 local function makeShortcutButton(
 	layoutOrder: number,
 	shortcut: LobbyInteractionCatalog.HudShortcutSpec,
 	props: LobbyShortcutBarProps
 ): TextButton
-	local accentColor = hexToColor3(shortcut.accentHex)
+	local accentColor = LobbyBuildKit.hexColor3(shortcut.accentHex)
 	local stationId = shortcut.stationId
 
 	local function isSelected(): boolean
@@ -35,7 +31,7 @@ local function makeShortcutButton(
 	return create("TextButton")({
 		Name = "Shortcut_" .. shortcut.id,
 		LayoutOrder = layoutOrder,
-		Size = UDim2.fromOffset(88, Theme.Touch.MinTargetPx),
+		Size = UDim2.fromOffset(88, MIN_TOUCH_PX),
 		BackgroundColor3 = function()
 			return if isSelected() then Theme.Colors.SurfaceHover else Theme.Colors.Background
 		end,
@@ -58,7 +54,7 @@ local function makeShortcutButton(
 		}),
 
 		create("UISizeConstraint")({
-			MinSize = Vector2.new(Theme.Touch.MinTargetPx, Theme.Touch.MinTargetPx),
+			MinSize = Vector2.new(MIN_TOUCH_PX, MIN_TOUCH_PX),
 		}),
 
 		create("UICorner")({
