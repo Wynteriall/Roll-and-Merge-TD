@@ -1,6 +1,15 @@
-# Open Decisions for Next Session
+# Open Decisions for Upcoming Sessions
 
-## Next Up: Champion Design (Breadth-First, 5 Passes)
+## Active Focus Tracks (Separate Draft Notes — Pick One Per Session)
+
+Champions are **paused** for now to keep momentum high on the broader game vision. Each brainstorm topic below has its own note ready for a focused follow-up session:
+
+- **[3D Lobby, Mothership Skybox & Live Spectating](./lobby-and-liveops/lobby-and-spectating.md):** Hybrid 3D + UI lobby layout/vibes, looming Mothership skybox, and how players see & spectate live matches from the hub.
+- **[Game Modes, Story Framing & Leaderboards](./multiplayer/game-modes.md):** 2P & 4P Co-op (main alien-defense grind), Solo Tower Ascension (Mothership invasion, extra rewards, highest-player leaderboard, and server-wide milestone celebration buffs), and PvP sparring (MMR + leaderboard rewards).
+- **[Clans & Rotating Weekly Events](./lobby-and-liveops/clans-and-events.md):** *Survivor.io*-inspired Clans, Clan Shop, Clan vs. Clan Expeditions, and rotating weekly ticket/chest events (see [Survivor.io reference](../reference/meta-and-analysis/survivor-io-liveops.md)).
+- **[QoL Benefits, AFK Unit Farm & Quests](./lobby-and-liveops/retention-and-benefits.md):** 2x Speed + 2x Rewards (free weekends, all-week Premium, limited weekday free uses), gameplay-driven Unit-scaled AFK Lobby Gold farm, and Daily/Weekly Quests.
+
+## Paused / Resume Later: Champion Design (Breadth-First, 5 Passes)
 
 Design all 8 Champions together from broad synergies down to unit sheets (Pass 1 Synergies → Pass 2 Factions & Gambles → Pass 3 Recipes & Ingredient Load → Pass 4 Kits/Spikes/Charms → Pass 5 Unit Sheets). Use pure Tower Defense / *Roll and Merge TD* framing (avoid MOBA character references).
 
@@ -12,7 +21,7 @@ Design all 8 Champions together from broad synergies down to unit sheets (Pass 1
   - **`CH6` (Elemental · from `L6_Zero`):** **Elemental Reaction Conductor** — combines mixed statuses (`Cryo`, `Shock`, `Burn`, `Acid`) into explosive cross-elemental chain reactions.
   - **`CH7` (Support 1 · Common–Epic · No Economy):** **Ally-Side Echo Synchronizer** — links 6×3 grid tiles to echo ally attacks/Tech Skills, share buff uptime, and resist Disruptor locks.
   - **`CH8` (Support 2 · Common–Epic · No Economy):** **Enemy-Side Vortex & Damage-Link** — pulls/clumps enemies on the shared track and splashes Boss/Elite damage + debuffs across both Co-op boards.
-- **Open Discussion for Next Session (`CH2`–`CH4`):** Lock playstyles for the final 3 Carry slots to cover remaining roster gaps (**dedicated Wave 40–50 Boss Killers**, **back-row/global Disruptor safety**, **at least one Zero-Energy / Silence-immune Carry**, and **distinct TD toys**):
+- **Open Discussion When Resuming (`CH2`–`CH4`):** Lock playstyles for the final 3 Carry slots to cover remaining roster gaps (**dedicated Wave 40–50 Boss Killers**, **back-row/global Disruptor safety**, **at least one Zero-Energy / Silence-immune Carry**, and **distinct TD toys**):
   - **`CH2` (Physical · Back-Row Boss Killer · from `L2_Barrage`):** Candidates — **Bounty-Hunter Executioner** *(Zero-Energy, Silence-immune, permanently scales from Bounty/Mini-Boss/Boss kills)* vs. **Overclocked Siege Walker** *(push-your-luck heavy artillery mode)* vs. **Track Minefield Trapper** / **Loaded-Dice Gambler** / **Dual-Mode Stance**.
   - **`CH3` (EMP · Boss Killer · from `L3_Cipher`):** Candidates — **Orbital Sky-Laser** *(Global continuous EMP beam locking Bosses across the shared track)* vs. **Merge-Powered Rail Mech** *(permanently upgrades EMP array on every 3-stack Merge / Defender Sell)*.
   - **`CH4` (EMP · Mob Clearer · from `L4_Helios`):** Candidates — **Drone-Swarm Carrier** *(Summoner launching autonomous EMP drone squads over the track)* vs. **Domino EMP Chain-Bomber** *(unstable EMP charges that chain-detonate on Shield-break or kill)*.
@@ -27,7 +36,7 @@ Design all 8 Champions together from broad synergies down to unit sheets (Pass 1
 - **Concrete unit roster mapping:** 24 / 24 Launch Defenders drafted; finish 8 / 8 Champions (Pass 1–5 above), then enemies and bosses. Track progress in [Roster Coverage](./content/roster-coverage.md).
 - **Enemy specialization list:** Unit specializations are locked; sign off on the draft enemy specializations in [Roster Coverage](./content/roster-coverage.md#enemy-specializations).
 - **Hard Mode Side Dungeon and Avatar rules:** How the Avatar and unit swapping interact with secondary Hard Mode objectives.
-- **Lobby economy and monetization:** Finalizing how Class/Commander Mastery, Defender & Champion upgrades (Scrolls + Lobby Gold), 3-sheet Charms (Lobby Gold Utility Draft-3; Charm Dust + Gems for Rare/Epic/Legendary/Champion pulls), and Roblox cosmetics coexist without pay-to-win friction.
+- **Lobby economy and monetization:** Finalizing how Class/Commander Mastery, Defender & Champion upgrades (Scrolls + Lobby Gold), 3-sheet Charms (Lobby Gold Utility Draft-3; Charm Dust + Gems for Rare/Epic/Legendary/Champion pulls), **2x Speed / 2x Rewards** + **AFK Unit Farm** (see [QoL Benefits, AFK Unit Farm & Quests](./lobby-and-liveops/retention-and-benefits.md)), **Clan Shop / Weekly Events** (see [Clans & Rotating Weekly Events](./lobby-and-liveops/clans-and-events.md)), and Roblox cosmetics coexist without pay-to-win friction.
 - **Charm tuning & drop tables:** Finalizing Utility tuning (Lobby Gold curve, per-charm caps, Utility Focus count, Profile-Level Luck), 4-tier Charm drop/pity rates, 1/2/3-slot Champion Wishlist weights, overflow Dust rates, 6 `"A or B"` charm mechanics, and exact Legendary/Champion Charm effects once units are mapped.
 - **Numeric balance pass watch-items (from roster simulation):** (1) tune Wave 1–5 HP gently so utility-heavy Common openers (`C3_Collector`, `C5_Relay`, `C6_Coolant`) don't brick early waves; (2) verify `L2_Barrage` **Cluster Suppression** Root timing/placement so enemies aren't pinned outside front-row `Short`/`Mid` kill zones.
 

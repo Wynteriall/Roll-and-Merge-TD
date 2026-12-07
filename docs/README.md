@@ -2,12 +2,12 @@
 
 This directory organizes the game design documentation into two top-level areas:
 
-- **[Reference (`reference/`)](./reference/README.md)** — Systems analysis of *Lucky Defense*, breaking down why its core mechanics work, where skill expression lives, and which traps to avoid.
+- **[Reference (`reference/`)](./reference/README.md)** — Systems analysis of *Lucky Defense* and *Survivor.io*, breaking down core mechanics, clan/event retention loops, and traps to avoid.
 - **[Design (`design/`)](./design/README.md)** — The Roblox remix design plan for *Roll and Merge TD*, organized by feature and gameplay system.
 
 ## Quick Navigation
 
-### Reference (Lucky Defense Systems Analysis)
+### Reference (*Lucky Defense* & *Survivor.io* Systems Analysis)
 - **Core Loop**
   - [Tension Engine & Skill Expression](./reference/core-loop/tension-engine.md)
   - [Match Pacing & Co-op Interdependence](./reference/core-loop/pacing-and-coop.md)
@@ -22,6 +22,7 @@ This directory organizes the game design documentation into two top-level areas:
   - [Post-Boss Draft Choices](./reference/match-systems/post-boss-drafts.md)
 - **Meta & Analysis**
   - [Out-of-Match Economy & Social Loop](./reference/meta-and-analysis/out-of-match-economy.md)
+  - [Survivor.io: Clans, Weekly Events & Retention Loops](./reference/meta-and-analysis/survivor-io-liveops.md)
   - [Remix Opportunities & Traps to Avoid](./reference/meta-and-analysis/remix-opportunities.md)
 
 ### Design (Roblox Remix)
@@ -43,7 +44,12 @@ This directory organizes the game design documentation into two top-level areas:
 - **Content**
   - [Content Index & Workflow](./design/content/README.md)
   - [Roster Coverage](./design/content/roster-coverage.md)
-- **Multiplayer**
+- **Multiplayer & Modes**
   - [Co-op, Solo Mode & Leaver Protection](./design/multiplayer/coop-and-solo.md)
+  - [Game Modes, Story Framing & Leaderboards *(Draft)*](./design/multiplayer/game-modes.md)
+- **Lobby & Live-Ops *(Draft Notes)***
+  - [3D Lobby, Mothership Skybox & Live Spectating *(Draft)*](./design/lobby-and-liveops/lobby-and-spectating.md)
+  - [Clans & Rotating Weekly Events *(Draft)*](./design/lobby-and-liveops/clans-and-events.md)
+  - [QoL Benefits, AFK Unit Farm & Quests *(Draft)*](./design/lobby-and-liveops/retention-and-benefits.md)
 - **Planning**
   - [Open Decisions](./design/open-decisions.md)

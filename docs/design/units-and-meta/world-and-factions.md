@@ -5,6 +5,7 @@
 - **Core Story:** Modern humanity defending against **alien insect / bug invaders** through an **"all hands on deck"** coalition—regular military, executive bounty contractors, field support crews, and elite elemental-response specialists holding the line while top-secret bio-containment projects unlock war-turning Champions.
 - **Art Tone:** Tactical modern meets *Lucky Defense* charm—bright, readable, blocky **Roblox** silhouettes built for a zoomed-out 6x3 mobile grid (distinct from gritty *Helldivers*-style realism).
 - **Lore-First Unit Design:** Every **Unit** begins with a 3-line **Mini-Lore** card before stats—*Who they are*, *Signature gear* (a bold silhouette readable on mobile), and *Combat tie-in* (deriving their **Specialization** directly from their story and gear).
+- **Mode Story Framing *(Draft)*:** An alien **Mothership** looms in the [3D Lobby Skybox](../lobby-and-liveops/lobby-and-spectating.md); **Co-op** is defending against invading alien monsters, **Solo Tower Ascension** is humanity's TD counter-invasion into the Mothership, and **PvP** is coalition sparring between commanders (see [Game Modes](../multiplayer/game-modes.md)).
 
 ---
 

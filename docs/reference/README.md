@@ -1,6 +1,6 @@
-# Reference: Lucky Defense Systems Analysis
+# Reference: Systems Analysis (*Lucky Defense* & *Survivor.io*)
 
-**Purpose:** Break down why *Lucky Defense* works so well mechanically, where its skill expression comes from, and where gaps exist for a Roblox remix focused on full-match progression, low-tier unit longevity, and deeper macromanagement.
+**Purpose:** Break down why *Lucky Defense* works so well mechanically (core loop, unit longevity, risk-reward), why *Survivor.io*'s clan and weekly event systems drive retention, and where remix opportunities exist for *Roll and Merge TD* on Roblox.
 
 ## Contents
 
@@ -20,5 +20,6 @@
 - [Post-Boss Draft Choices](./match-systems/post-boss-drafts.md) — Tactical wave 10–50 pivots and the guaranteed Legendary comeback mechanic.
 
 ### Meta & Analysis
-- [Out-of-Match Economy & Social Loop](./meta-and-analysis/out-of-match-economy.md) — Recruitment minigame, co-op communication, and session length.
+- [Out-of-Match Economy & Social Loop](./meta-and-analysis/out-of-match-economy.md) — Recruitment minigame, co-op communication, 2x Speed pacing, and meta retention hooks.
+- [Survivor.io: Clans, Weekly Events & Retention Loops](./meta-and-analysis/survivor-io-liveops.md) — Clans, Clan Shop, Clan Expeditions, rotating ticket/chest weekly events, and Roblox anti-P2W guardrails.
 - [Remix Opportunities & Traps to Avoid](./meta-and-analysis/remix-opportunities.md) — Design cracks, mission remix ideas, and progression pitfalls.
