@@ -29,10 +29,10 @@ This directory contains the adapted game design for *Roll and Merge TD* on Roblo
 
 ### Multiplayer & Modes
 - [Co-op, Solo Mode & Leaver Protection](./multiplayer/coop-and-solo.md) — Matchmaking, disconnect handling, and zero-friction co-op tools.
-- [Game Modes, Story Framing & Leaderboards *(Draft)*](./multiplayer/game-modes.md) — 2P & 4P Co-op grind, Solo Tower Mothership invasion + server-wide celebration buffs, and ranked PvP sparring.
+- [Game Modes, Story Framing & Leaderboards *(Draft)*](./multiplayer/game-modes.md) — 2P & 4P Co-op grind, **Mothership Breach** solo counter-invasion + server-wide celebration buffs, and ranked PvP sparring.
 
-### Lobby & Live-Ops *(Draft Notes)*
-- [3D Lobby, Mothership Skybox & Live Spectating *(Draft)*](./lobby-and-liveops/lobby-and-spectating.md) — Hybrid 3D + UI hub, looming Mothership skybox, and watching/spectating live matches from the lobby.
+### Lobby & Live-Ops
+- [3D Lobby — Floating Sky-Carrier HQ & Live Spectating](./lobby-and-liveops/lobby-and-spectating.md) — Locked symmetrical 3-tier Sky-Carrier hub above the clouds, Palette A (Cyan HQ ↔ Ember Mothership), 15 modules, and live spectating notes.
 - [Clans & Rotating Weekly Events *(Draft)*](./lobby-and-liveops/clans-and-events.md) — *Survivor.io*-inspired Clans, Clan Shop, Clan vs. Clan Expeditions, and weekly ticket/chest events.
 - [QoL Benefits, AFK Unit Farm & Quests *(Draft)*](./lobby-and-liveops/retention-and-benefits.md) — 2x Speed & 2x Rewards (free weekends, all-week Premium, limited weekday free uses), Unit-scaled AFK gold farm, and Daily/Weekly Quests.
 

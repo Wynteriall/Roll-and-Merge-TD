@@ -101,3 +101,8 @@ The 10-second timer that runs while the **Mob Cap** is reached. The run ends if 
 **Soft Counter**:
 A **Unit** or Class Active that makes a boss trait easier without being required to beat it.
 _Avoid_: Hard counter, check
+
+**Mothership Breach**:
+The solo TD counter-invasion climb up the alien **Mothership**'s Decks/Sectors, awarding solo leaderboard rank and server-wide milestone buffs.
+_Avoid_: Tower Ascension, Solo Tower
+

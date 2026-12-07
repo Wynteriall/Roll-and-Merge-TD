@@ -26,7 +26,7 @@ Inspired by *Survivor.io*'s social clan loop and rotating weekly event cadence (
 ## Open Questions for Next Clans & Events Session
 
 1. **Clan Size & Roles:** Target member cap (e.g., 20–30 players), leadership permissions, and inactive-kick / minimum-contribution tools.
-2. **Clan Expedition Format:** Shared Raid Boss damage race, cumulative Co-op/Tower wave score, or dedicated Expedition stages? How many clans per competitive bracket?
+2. **Clan Expedition Format:** Shared Raid Boss damage race, cumulative Co-op / Mothership Breach wave score, or dedicated Expedition stages? How many clans per competitive bracket?
 3. **Clan Shop Stock:** What refreshes weekly/monthly (Scrolls, Charm Dust, Lobby Gold, cosmetics, 2x tickets) without creating mandatory P2W power gaps?
 4. **Weekly Event Catalog:** Start with 3–4 lightweight, reusable event templates (e.g., Dice Roll Board, Salvage Crate Dig, Bounty Rush, Boss Hunt) so weekly rotation is low-maintenance to operate.
 5. **Chest-Open Missions:** Make sure "open X chests" tasks are cleanly completable by active free players via earned gameplay keys/tickets rather than requiring Robux spend.

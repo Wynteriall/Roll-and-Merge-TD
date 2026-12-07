@@ -18,7 +18,7 @@
 ## Daily & Weekly Quests
 
 - **Daily Quests:** Short, repeatable objectives encouraging 1–2 matches, mode variety, and steady progression.
-- **Weekly Quests:** Longer milestone tracks that tie cleanly into Co-op grinding, Solo Tower pushes, PvP sparring, Clan activity, and [Rotating Weekly Events](./clans-and-events.md).
+- **Weekly Quests:** Longer milestone tracks that tie cleanly into Co-op grinding, **Mothership Breach** pushes, PvP sparring, Clan activity, and [Rotating Weekly Events](./clans-and-events.md).
 
 ## Cross-References
 

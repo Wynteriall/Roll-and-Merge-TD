@@ -4,8 +4,8 @@
 
 Champions are **paused** for now to keep momentum high on the broader game vision. Each brainstorm topic below has its own note ready for a focused follow-up session:
 
-- **[3D Lobby, Mothership Skybox & Live Spectating](./lobby-and-liveops/lobby-and-spectating.md):** Hybrid 3D + UI lobby layout/vibes, looming Mothership skybox, and how players see & spectate live matches from the hub.
-- **[Game Modes, Story Framing & Leaderboards](./multiplayer/game-modes.md):** 2P & 4P Co-op (main alien-defense grind), Solo Tower Ascension (Mothership invasion, extra rewards, highest-player leaderboard, and server-wide milestone celebration buffs), and PvP sparring (MMR + leaderboard rewards).
+- **[Live Spectating Architecture](./lobby-and-liveops/lobby-and-spectating.md#seeing-live-matches--spectating-draft--open-follow-up):** 3D Sky-Carrier HQ layout, tiers, Palette A, and module roster are **locked**; remaining open question is same-server arenas vs. sub-place `TeleportService` spectating.
+- **[Game Modes, Story Framing & Leaderboards](./multiplayer/game-modes.md):** 2P & 4P Co-op (main alien-defense grind), **Mothership Breach** (solo counter-invasion, extra rewards, highest-player leaderboard, and server-wide milestone celebration buffs), and PvP sparring (MMR + leaderboard rewards).
 - **[Clans & Rotating Weekly Events](./lobby-and-liveops/clans-and-events.md):** *Survivor.io*-inspired Clans, Clan Shop, Clan vs. Clan Expeditions, and rotating weekly ticket/chest events (see [Survivor.io reference](../reference/meta-and-analysis/survivor-io-liveops.md)).
 - **[QoL Benefits, AFK Unit Farm & Quests](./lobby-and-liveops/retention-and-benefits.md):** 2x Speed + 2x Rewards (free weekends, all-week Premium, limited weekday free uses), gameplay-driven Unit-scaled AFK Lobby Gold farm, and Daily/Weekly Quests.
 
@@ -42,6 +42,7 @@ Design all 8 Champions together from broad synergies down to unit sheets (Pass 1
 
 ## Resolved
 
+- **3D Lobby Architecture, Palette & Mode Rename:** Locked the **Symmetrical 3-Tier Floating Sky-Carrier HQ** above clouds (`Y=0 / +4 / +8` with open South Arrival Photo Deck), **Palette A** (Light-Alloy + Cyan HQ ↔ Obsidian + Ember-Red Mothership), **15 color-coded modules** with NW Sunset Pier Leaderboards (Placement A) and Battlepass relocated to SE terrace, low-end forced-perspective Mothership render budget, and the rename **Solo Tower Ascension → Mothership Breach**. See [3D Lobby — Floating Sky-Carrier HQ](./lobby-and-liveops/lobby-and-spectating.md).
 - **Champion guardrails (Pass 1):** **Xeno-Lab** is locked as a **Carry Champion** (tentatively `CH5` Elemental); **Support Champions (`CH7`, `CH8`) carry no Economy**; Champions must be **distinct rule-breaking playstyles** (not linear upgrades of their Legendary ingredients). See [Unit Roster](./units-and-meta/unit-roster-and-damage.md#champion-recipes-62-split) and [Roster Coverage](./content/roster-coverage.md#champion-tracker).
 - **World theme, tone & factions:** Modern tactical + *Lucky Defense* blocky Roblox charm vs. alien bugs; 4 regular Defender factions (**Vanguard**, **Syndicate**, **Field Ops**, **Catalyst**) + Champion-only **Xeno-Lab** (1 Launch Champion). See [World, Tone & Factions](./units-and-meta/world-and-factions.md).
 - **Damage types & debuffs:** **Physical** (HP; scales with **Wounded**), **EMP** (bonus vs. Shields; Energy Recharge), and **Elemental** (debuffs/DoTs: **Acid**, **Burn**, **Chill → Freeze**, **Stun**, **Root**). Carry Champions split `2 Physical · 2 EMP · 2 Elemental`. See [Unit Roster](./units-and-meta/unit-roster-and-damage.md#damage-model-3-damage-types).

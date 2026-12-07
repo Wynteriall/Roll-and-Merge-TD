@@ -2,7 +2,7 @@
 
 ## Matchmaking
 
-- **Co-op First:** Two-player co-op is the baseline experience (with a draft expansion to **4-player Co-op**, **Solo Tower Ascension**, and **PvP** tracked in [Game Modes, Story Framing & Leaderboards](./game-modes.md)).
+- **Co-op First:** Two-player co-op is the baseline experience (with a draft expansion to **4-player Co-op**, **Mothership Breach**, and **PvP** tracked in [Game Modes, Story Framing & Leaderboards](./game-modes.md)).
 - **Solo Toggle:** Separate Solo option that scales enemy HP down.
 
 ## Leaver Protection (Auto-Scale & Frozen Board)
