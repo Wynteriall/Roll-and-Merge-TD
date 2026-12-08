@@ -70,7 +70,7 @@
 - **Settings, Accessibility & Mobile Polish** (`P3`) — Performance Mode toggle, audio sliders, damage numbers toggle, mobile safe-area/thumb ergonomics, and reconnect UX.
 
 ### 2. Core Gameplay Content Still Undesigned
-- **Enemies & Bosses (`0/8` Bosses, `0` Enemies)** (`P1`) — Blocking real Wave 1–50 implementation; Enemy Specializations still need sign-off in [Roster Coverage](./design/content/roster-coverage.md).
+- **Enemies & Bosses (`0/8` Bosses, `0` Enemies)** (`P1`) — Blocking real Wave 1–50 implementation; 6 Enemy Specializations are locked in [Roster Coverage](./design/content/roster-coverage.md), ready for Chapter Enemy/Boss drafting.
 - **Champions (`0/8` sheets · `5/8` Pass 1 concepts)** (`P3`) — Paused intentionally; need `CH2`–`CH4` concepts, then Passes 2–5 (factions, gambles, 18-Defender recipes, Signature Charms, unit sheets).
 - **Numeric Balance Pass** (`P1`) — Wave 1–50 HP/Shield curve, Defender DPS/Energy numbers, and the 2 simulation watch-items in [Open Decisions](./design/open-decisions.md).
 
@@ -136,8 +136,8 @@
 
 - **Enemies, Mini-Bosses & Chapter Bosses (`0` Designed)** · `P1 · Core Match`
   `Design: Missing · Code: Prototype · Assets: None`
-  Have: Shared templates (`enemy.md`, `boss.md`) and draft Enemy Specializations (`Basic`, `Tank`, `Runner`, `Splitter`, `Shielded`, `Disruptor`); basic single-type enemy loop in code.
-  Lack: Sign-off on Enemy Specializations, enemy roster per chapter, `4` Mini-Bosses, `4` Chapter Bosses, mechanics, and bug models/VFX.
+  Have: Shared templates (`enemy.md`, `boss.md`) and 6 locked Enemy Specializations (`Basic`, `Tank`, `Runner`, `Splitter`, `Shielded`, `Disruptor`); basic single-type enemy loop in code.
+  Lack: Enemy roster per chapter, `4` Mini-Bosses, `4` Chapter Bosses, mechanics, and bug models/VFX.
   Ref: [Roster Coverage](./design/content/roster-coverage.md)
 
 ---
@@ -327,7 +327,7 @@
 Use this section to park raw ideas, debate missing pillars, or propose new features before creating dedicated design docs or tickets.
 
 ### Ready to Discuss Next (Suggested Picks)
-- **Idea / Gap 1:** **Enemies & Bosses (`P1` Blocker)** — Sign off on Enemy Specializations and draft Chapter 1–4 Enemies, Mini-Bosses, and Bosses so Wave 1–50 can be balanced and coded.
+- **Idea / Gap 1:** **Enemies & Bosses (`P1` Blocker)** — 6 Enemy Specializations locked; draft Chapter 1–4 Enemies, Mini-Bosses, and Bosses so Wave 1–50 can be balanced and coded.
 - **Idea / Gap 2:** **End-of-Match Loop & FTUE Onboarding (`P2` Retention Core)** — Define what happens in a player's first 3 minutes and what reward loop keeps them hitting "Play Again".
 - **Idea / Gap 3:** **Audio / VFX / Visual Juice & Art Direction (`P2` Identity)** — Define minimum viable "feel" (merge/summon feedback, Boss alarms, unit/bug visual pipeline) so the game looks and feels alive on mobile.
 - **Idea / Gap 4:** **Lobby Economy, Shop & Monetization (`P3` Sustainability)** — Unify Match Rewards → Lobby Gold / Scrolls / Dust / Gems → Shop / Battlepass / Cosmetics while staying F2P-friendly and Roblox-policy compliant.
