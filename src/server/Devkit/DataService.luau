@@ -4,6 +4,7 @@ local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 
 local ProfileStore = require("@game/ServerScriptService/ServerPackages/ProfileStore")
+local LemonSignal = require("@game/ReplicatedStorage/Packages/LemonSignal")
 local Trove = require("@game/ReplicatedStorage/Packages/Trove")
 local StudioBridge = require("@game/ReplicatedStorage/Shared/Devkit/StudioBridge")
 
@@ -11,9 +12,13 @@ export type DataStoreConfig = {
 	storeName: string,
 	template: { [string]: any },
 	useLiveInStudio: boolean?,
+	migrate: ((raw: any) -> ({ [string]: any }, boolean))?,
+	createFreshData: (() -> { [string]: any })?,
 }
 
 local DataService = {}
+
+DataService.onProfileLoaded = LemonSignal.new()
 
 local serviceTrove = Trove.new()
 local initialized = false
@@ -26,6 +31,8 @@ local config: DataStoreConfig = {
 		Version = 1,
 	},
 	useLiveInStudio = false,
+	migrate = nil,
+	createFreshData = nil,
 }
 
 local activeStore: any = nil
@@ -67,6 +74,12 @@ local function loadPlayerProfile(player: Player): ()
 
 	profile:AddUserId(player.UserId)
 	profile:Reconcile()
+	if config.migrate ~= nil then
+		local migratedData = config.migrate(profile.Data)
+		if type(migratedData) == "table" then
+			profile.Data = migratedData
+		end
+	end
 	profile.OnSessionEnd:Connect(function()
 		profilesByPlayer[player] = nil
 		if player.Parent == Players then
@@ -76,6 +89,7 @@ local function loadPlayerProfile(player: Player): ()
 
 	if player.Parent == Players then
 		profilesByPlayer[player] = profile
+		DataService.onProfileLoaded:Fire(player, profile.Data)
 	else
 		profile:EndSession()
 	end
@@ -97,6 +111,10 @@ function DataService.configure(nextConfig: DataStoreConfig): ()
 	config = nextConfig
 end
 
+function DataService.getStoreName(): string
+	return config.storeName
+end
+
 function DataService.isUsingMock(): boolean
 	return usingMock
 end
@@ -111,6 +129,22 @@ function DataService.getData(player: Player): { [string]: any }?
 		return profile.Data
 	end
 	return nil
+end
+
+function DataService.resetProfile(player: Player): boolean
+	if __STUDIO_DEV__ ~= false and RunService:IsStudio() then
+		local profile = profilesByPlayer[player]
+		if profile == nil or not profile:IsActive() then
+			return false
+		end
+		local freshData: { [string]: any } = if config.createFreshData ~= nil
+			then config.createFreshData()
+			else table.clone(config.template)
+		profile.Data = freshData
+		DataService.onProfileLoaded:Fire(player, profile.Data)
+		return true
+	end
+	return false
 end
 
 function DataService.waitForData(player: Player, timeoutSec: number?): { [string]: any }?

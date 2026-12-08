@@ -155,4 +155,45 @@ test.suite("PlayerSettings", function()
 			check.equal(PlayerSettings.getEffectiveVolume(s, "AlertSfx"), 0)
 		end
 	)
+
+	test.case(
+		"resolves device buckets, upgrades legacy flat settings to StoredPlayerSettings, and round-trips net payloads",
+		function()
+			check.equal(PlayerSettings.resolveDeviceBucket(true, false, false, nil), "Touch")
+			check.equal(PlayerSettings.resolveDeviceBucket(false, false, true, nil), "Gamepad")
+			check.equal(
+				PlayerSettings.resolveDeviceBucket(false, true, false, "MouseMovement"),
+				"Desktop"
+			)
+			check.equal(PlayerSettings.resolveDeviceBucket(true, true, false, "Touch"), "Touch")
+			check.equal(
+				PlayerSettings.resolveDeviceBucket(false, true, true, "Gamepad1"),
+				"Gamepad"
+			)
+			check.equal(PlayerSettings.sanitizeDeviceBucket("Invalid"), "Desktop")
+
+			-- Legacy flat settings table upgrades seamlessly into StoredPlayerSettings
+			local upgraded = PlayerSettings.sanitizeStored({
+				hudScale = "Compact",
+				colorblindMode = "Protanopia",
+				vfxDensity = "Reduced",
+				stackVisuals = "Trio3D",
+				shadowsAndPostFx = false,
+			})
+			local desktopResolved = PlayerSettings.resolveForDevice(upgraded, "Desktop")
+			check.equal(desktopResolved.hudScale, "Compact")
+			check.equal(desktopResolved.colorblindMode, "Protanopia")
+			check.equal(desktopResolved.performancePreset, "Balanced")
+
+			-- Wire payload round-trip preserves all 35 settings identically
+			local customized =
+				PlayerSettings.applyPerformancePreset(desktopResolved, "BatterySaver")
+			customized.masterVolume = 42
+			customized.safeSellGuard = "EpicPlus"
+			customized.dragSnapAssist = "Magnetic"
+			local wire = PlayerSettings.toNetPayload(customized)
+			local decoded = PlayerSettings.fromNetPayload(wire)
+			check.is_true(PlayerSettings.areEqual(customized, decoded))
+		end
+	)
 end)
