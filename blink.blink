@@ -222,6 +222,12 @@ struct MatchSnapshotPayload {
     DraftActive: boolean,
     DraftRemainingSeconds: f32,
     DraftChoices: UnitIdEnum[],
+    BountyTier: u8,
+    BountyActive: boolean,
+    BountyCooldown: f32,
+    BountyTimerRemaining: f32,
+    MissionsCompletedMask: u8,
+    MissionTotalCount: u8,
     ElapsedSeconds: f32,
     NextWaveCountdown: f32,
     OverflowCountdown: f32,
@@ -411,6 +417,12 @@ event SelectDraftPick {
     Type: Reliable,
     Call: SingleSync,
     Data: SelectDraftPickPayload,
+}
+
+event TriggerBounty {
+    From: Client,
+    Type: Reliable,
+    Call: SingleSync,
 }
 
 event RestartMatch {

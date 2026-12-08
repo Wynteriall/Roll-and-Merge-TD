@@ -10,6 +10,7 @@ local PerfMonitor = require("@game/ReplicatedStorage/Shared/Devkit/PerfMonitor")
 local StudioBridge = require("@game/ReplicatedStorage/Shared/Devkit/StudioBridge")
 local NetServer = require("@game/ReplicatedStorage/Shared/Generated/Net/Server")
 local NetTypes = require("@game/ReplicatedStorage/Shared/Generated/Net/Types")
+local BountyMissionLogic = require("@game/ReplicatedStorage/Shared/Modules/BountyMissionLogic")
 local ChapterLogic = require("@game/ReplicatedStorage/Shared/Modules/ChapterLogic")
 local CombatLogic = require("@game/ReplicatedStorage/Shared/Modules/CombatLogic")
 local GameConfig = require("@game/ReplicatedStorage/Shared/Modules/GameConfig")
@@ -94,6 +95,12 @@ local function buildSnapshotPayload(state: MatchState): NetTypes.MatchSnapshotPa
 		DraftActive = draft ~= nil,
 		DraftRemainingSeconds = if draft ~= nil then math.max(0, draft.remainingSeconds) else 0,
 		DraftChoices = draftChoices,
+		BountyTier = state.bountyTier,
+		BountyActive = state.activeBountyEnemyId ~= nil,
+		BountyCooldown = math.max(0, state.bountyCooldownRemaining),
+		BountyTimerRemaining = math.max(0, state.bountyTimerRemaining),
+		MissionsCompletedMask = BountyMissionLogic.computeCompletedMissionMask(state),
+		MissionTotalCount = #GameConfig.IN_MATCH_MISSIONS,
 		ElapsedSeconds = math.max(0, state.elapsedSeconds),
 		NextWaveCountdown = math.max(0, state.nextWaveCountdown),
 		OverflowCountdown = math.max(0, state.overflowCountdown),
@@ -333,6 +340,12 @@ function MatchService.Start(): ()
 			end
 		)
 	)
+
+	serviceTrove:Add(NetServer.TriggerBounty.On(function(player: Player)
+		runPlayerAction(player, function(session: PlayerSession)
+			return BountyMissionLogic.triggerBounty(session.state)
+		end)
+	end))
 
 	serviceTrove:Add(NetServer.RestartMatch.On(function(player: Player)
 		local session = sessions[player]

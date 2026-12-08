@@ -1,6 +1,7 @@
 --!strict
 -- Pure, Roblox-independent board, economy, and upgrade simulation for Roll & Merge TD.
 
+local BountyMissionLogic = require("./BountyMissionLogic")
 local GameConfig = require("./GameConfig")
 local MatchTypes = require("./MatchTypes")
 local UnitCatalog = require("./UnitCatalog")
@@ -213,6 +214,13 @@ function MatchLogic.createInitialState(): MatchState
 		bossTimerRemaining = 0,
 		bossTimerMax = 0,
 		pendingDraft = nil,
+		bountyTier = 1,
+		bountyCooldownRemaining = 0,
+		activeBountyEnemyId = nil,
+		bountyTimerRemaining = 0,
+		bountyTimerMax = 0,
+		completedMissions = {},
+		consecutiveCommonSummons = 0,
 		elapsedSeconds = 0,
 		nextWaveCountdown = GameConfig.INITIAL_WAVE_PREP_SECONDS,
 		pendingWaveSpawns = 0,
@@ -334,6 +342,12 @@ function MatchLogic.summon(state: MatchState, rng: RngFn?): ActionResult
 
 	state.dice -= GameConfig.SUMMON_COST
 	state.aurasDirty = true
+	if rarity == "Common" then
+		state.consecutiveCommonSummons += 1
+	else
+		state.consecutiveCommonSummons = 0
+	end
+	BountyMissionLogic.evaluateMissions(state)
 	return succeed(placedIdx, unitId)
 end
 
@@ -381,12 +395,14 @@ function MatchLogic.moveOrSwapTile(state: MatchState, fromIdx: number, toIdx: nu
 			state.tiles[fromIdx] = nil
 		end
 		state.aurasDirty = true
+		BountyMissionLogic.evaluateMissions(state)
 		return succeed(toIdx, toTile.unitId)
 	end
 
 	state.tiles[toIdx] = fromTile
 	state.tiles[fromIdx] = toTile
 	state.aurasDirty = true
+	BountyMissionLogic.evaluateMissions(state)
 	return succeed(toIdx, fromTile.unitId)
 end
 
@@ -438,6 +454,7 @@ function MatchLogic.mergeTile(state: MatchState, tileIdx: number, rng: RngFn?): 
 			table.insert(existing.units, MatchLogic.createUnitInstance())
 			existing.count = #existing.units
 			state.aurasDirty = true
+			BountyMissionLogic.evaluateMissions(state)
 			return succeed(stackIdx, rolledUnit)
 		end
 	end
@@ -448,6 +465,7 @@ function MatchLogic.mergeTile(state: MatchState, tileIdx: number, rng: RngFn?): 
 		units = { MatchLogic.createUnitInstance() },
 	}
 	state.aurasDirty = true
+	BountyMissionLogic.evaluateMissions(state)
 	return succeed(tileIdx, rolledUnit)
 end
 
@@ -529,6 +547,7 @@ function MatchLogic.peelRerollTile(state: MatchState, tileIdx: number, rng: RngF
 		tile.units = { MatchLogic.createUnitInstance() }
 		tile.count = 1
 		state.aurasDirty = true
+		BountyMissionLogic.evaluateMissions(state)
 		return succeed(tileIdx, chosenUnit)
 	end
 
@@ -536,6 +555,7 @@ function MatchLogic.peelRerollTile(state: MatchState, tileIdx: number, rng: RngF
 	tile.count = #tile.units
 	local placedIdx = placeUnitAutoStack(state, chosenUnit)
 	state.aurasDirty = true
+	BountyMissionLogic.evaluateMissions(state)
 	return succeed(placedIdx, chosenUnit)
 end
 

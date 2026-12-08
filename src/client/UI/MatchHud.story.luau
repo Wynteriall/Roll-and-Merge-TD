@@ -51,6 +51,7 @@ return {
 			onSell = function() end,
 			onPurchaseUpgrade = function() end,
 			onSelectDraftPick = function() end,
+			onTriggerBounty = function() end,
 			onRestart = function() end,
 			onReturnToLobby = function() end,
 			onToggleSettings = function()

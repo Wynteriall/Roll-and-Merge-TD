@@ -9,6 +9,7 @@ local PlayerSettings = require("@game/ReplicatedStorage/Shared/Modules/PlayerSet
 local MatchStateController = require("../Controllers/MatchStateController")
 local BossWarningBanner = require("./BossWarningBanner")
 local BottomControlsBar = require("./BottomControlsBar")
+local BountyMissionBar = require("./BountyMissionBar")
 local MatchEndOverlay = require("./MatchEndOverlay")
 local PostBossDraftModal = require("./PostBossDraftModal")
 local SelectedTileBar = require("./SelectedTileBar")
@@ -35,6 +36,7 @@ export type MatchHudProps = {
 	onSell: (number) -> (),
 	onPurchaseUpgrade: (UpgradeTrack) -> (),
 	onSelectDraftPick: (number) -> (),
+	onTriggerBounty: () -> (),
 	onRestart: () -> (),
 	onReturnToLobby: () -> (),
 	onToggleSettings: () -> (),
@@ -74,6 +76,11 @@ local function MatchHud(props: MatchHudProps): Frame
 		PostBossDraftModal({
 			matchState = props.matchState,
 			onSelectDraftPick = props.onSelectDraftPick,
+		}),
+
+		BountyMissionBar({
+			matchState = props.matchState,
+			onTriggerBounty = props.onTriggerBounty,
 		}),
 
 		create("Frame")({

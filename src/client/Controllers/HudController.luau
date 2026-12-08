@@ -180,6 +180,7 @@ function HudController.Start(): ()
 				MatchStateController.purchaseUpgrade(track)
 			end,
 			onSelectDraftPick = MatchStateController.selectDraftPick,
+			onTriggerBounty = MatchStateController.triggerBounty,
 			onRestart = MatchStateController.restartMatch,
 			onReturnToLobby = SessionController.requestReturnToLobby,
 			onToggleSettings = SettingsController.toggleOpen,

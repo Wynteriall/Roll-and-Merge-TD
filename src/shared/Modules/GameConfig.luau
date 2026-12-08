@@ -109,6 +109,108 @@ GameConfig.BOSS_ARCHETYPE_STATS = table.freeze({
 	}),
 })
 
+export type BountyTierConfig = {
+	tier: number,
+	hp: number,
+	shield: number,
+	timerSeconds: number,
+	cooldownSeconds: number,
+	goldReward: number,
+	diceReward: number,
+}
+
+export type InMatchMissionConfig = {
+	id: string,
+	bit: number,
+	title: string,
+	description: string,
+	goldReward: number,
+	diceReward: number,
+}
+
+GameConfig.BOUNTY_TIERS = table.freeze({
+	table.freeze({
+		tier = 1,
+		hp = 320,
+		shield = 120,
+		timerSeconds = 20,
+		cooldownSeconds = 25,
+		goldReward = 45,
+		diceReward = 10,
+	}),
+	table.freeze({
+		tier = 2,
+		hp = 950,
+		shield = 380,
+		timerSeconds = 20,
+		cooldownSeconds = 25,
+		goldReward = 85,
+		diceReward = 16,
+	}),
+	table.freeze({
+		tier = 3,
+		hp = 2600,
+		shield = 1000,
+		timerSeconds = 22,
+		cooldownSeconds = 25,
+		goldReward = 140,
+		diceReward = 24,
+	}),
+	table.freeze({
+		tier = 4,
+		hp = 6800,
+		shield = 2600,
+		timerSeconds = 24,
+		cooldownSeconds = 25,
+		goldReward = 220,
+		diceReward = 34,
+	}),
+	table.freeze({
+		tier = 5,
+		hp = 16500,
+		shield = 6400,
+		timerSeconds = 25,
+		cooldownSeconds = 25,
+		goldReward = 340,
+		diceReward = 50,
+	}),
+}) :: { BountyTierConfig }
+
+GameConfig.IN_MATCH_MISSIONS = table.freeze({
+	table.freeze({
+		id = "collect_all_commons",
+		bit = 1,
+		title = "Full Squad",
+		description = "Have all 6 Common Defenders on board",
+		goldReward = 60,
+		diceReward = 15,
+	}),
+	table.freeze({
+		id = "triple_stack",
+		bit = 2,
+		title = "Trio Ready",
+		description = "Stack any Defender to x3",
+		goldReward = 40,
+		diceReward = 10,
+	}),
+	table.freeze({
+		id = "two_triples",
+		bit = 4,
+		title = "Double Trio",
+		description = "Hold two x3 stacks at once",
+		goldReward = 80,
+		diceReward = 20,
+	}),
+	table.freeze({
+		id = "bad_luck_pity",
+		bit = 8,
+		title = "Supply Drop",
+		description = "6 Common summons in a row (Pity)",
+		goldReward = 0,
+		diceReward = 15,
+	}),
+}) :: { InMatchMissionConfig }
+
 -- Combat constants
 GameConfig.EMP_SHIELD_BONUS_DEFAULT = 2.0
 GameConfig.WOUNDED_PHYSICAL_AMP_PER_STACK = 0.15

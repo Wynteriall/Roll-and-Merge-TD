@@ -2,6 +2,7 @@
 -- Pure deterministic 3-damage-type combat engine, wave spawner, Tech Skills,
 -- debuff/aura simulation, and 10s Mob Cap overflow loss logic.
 
+local BountyMissionLogic = require("./BountyMissionLogic")
 local ChapterLogic = require("./ChapterLogic")
 local GameConfig = require("./GameConfig")
 local MatchTypes = require("./MatchTypes")
@@ -1864,10 +1865,11 @@ function CombatLogic.stepCombat(state: MatchState, dt: number, rng: RngFn?): Com
 		end
 	end
 
-	-- 7. Compact dead enemies
+	-- 7. Compact dead enemies & step active Bounty
 	if #result.kills > 0 then
 		compactAliveEnemies(state.enemies)
 	end
+	BountyMissionLogic.stepBounty(state, dt, result.kills)
 
 	-- 7b. Chapter Boss lethal timer
 	if state.activeBossEnemyId ~= nil then

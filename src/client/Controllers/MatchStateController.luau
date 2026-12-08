@@ -50,6 +50,12 @@ export type ClientMatchView = {
 	draftActive: boolean,
 	draftRemainingSeconds: number,
 	draftChoices: { UnitId },
+	bountyTier: number,
+	bountyActive: boolean,
+	bountyCooldown: number,
+	bountyTimerRemaining: number,
+	missionsCompletedMask: number,
+	missionTotalCount: number,
 	elapsedSeconds: number,
 	nextWaveCountdown: number,
 	overflowCountdown: number,
@@ -102,6 +108,12 @@ local function createDefaultView(): ClientMatchView
 		draftActive = false,
 		draftRemainingSeconds = 0,
 		draftChoices = {},
+		bountyTier = 1,
+		bountyActive = false,
+		bountyCooldown = 0,
+		bountyTimerRemaining = 0,
+		missionsCompletedMask = 0,
+		missionTotalCount = #GameConfig.IN_MATCH_MISSIONS,
 		elapsedSeconds = 0,
 		nextWaveCountdown = GameConfig.INITIAL_WAVE_PREP_SECONDS,
 		overflowCountdown = 0,
@@ -198,6 +210,12 @@ local function applySnapshot(payload: NetTypes.MatchSnapshotPayload): ()
 		draftActive = payload.DraftActive,
 		draftRemainingSeconds = payload.DraftRemainingSeconds,
 		draftChoices = draftChoices,
+		bountyTier = payload.BountyTier,
+		bountyActive = payload.BountyActive,
+		bountyCooldown = payload.BountyCooldown,
+		bountyTimerRemaining = payload.BountyTimerRemaining,
+		missionsCompletedMask = payload.MissionsCompletedMask,
+		missionTotalCount = payload.MissionTotalCount,
 		elapsedSeconds = payload.ElapsedSeconds,
 		nextWaveCountdown = payload.NextWaveCountdown,
 		overflowCountdown = payload.OverflowCountdown,
@@ -330,6 +348,10 @@ function MatchStateController.selectDraftPick(choiceIndex: number): ()
 	})
 end
 
+function MatchStateController.triggerBounty(): ()
+	NetClient.TriggerBounty.Fire()
+end
+
 function MatchStateController.restartMatch(): ()
 	MatchStateController.selectedTileAtom(nil)
 	MatchStateController.setDragState(nil, nil)
@@ -412,6 +434,7 @@ if __STUDIO_DEV__ ~= false and RunService:IsStudio() then
 		sellTileUnit = MatchStateController.sellTileUnit,
 		purchaseUpgrade = MatchStateController.purchaseUpgrade,
 		selectDraftPick = MatchStateController.selectDraftPick,
+		triggerBounty = MatchStateController.triggerBounty,
 		restartMatch = MatchStateController.restartMatch,
 	})
 end
