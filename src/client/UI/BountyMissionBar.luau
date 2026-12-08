@@ -82,8 +82,8 @@ local function BountyMissionBar(props: BountyMissionBarProps): Frame
 	return create("Frame")({
 		Name = "BountyMissionBar",
 		AnchorPoint = Vector2.new(1, 0),
-		Position = UDim2.new(1, -Theme.Spacing.Sm, 0, 124),
-		Size = UDim2.fromOffset(220, 0),
+		Position = UDim2.new(1, -Theme.Spacing.Sm, 0, 128),
+		Size = UDim2.fromOffset(248, 0),
 		AutomaticSize = Enum.AutomaticSize.Y,
 		BackgroundTransparency = 1,
 		Visible = function()
@@ -122,6 +122,7 @@ local function BountyMissionBar(props: BountyMissionBarProps): Frame
 					return if bountyReady() then Theme.Colors.Warning else Theme.Colors.Surface
 				end,
 				BorderSizePixel = 0,
+				AutoButtonColor = bountyReady,
 				Active = true,
 				Font = Theme.Typography.HeadingFont,
 				TextSize = Theme.Typography.CaptionSize,
@@ -173,6 +174,7 @@ local function BountyMissionBar(props: BountyMissionBarProps): Frame
 					return if missionsOpen() then Theme.Colors.Accent else Theme.Colors.Surface
 				end,
 				BorderSizePixel = 0,
+				AutoButtonColor = bountyReady,
 				Active = true,
 				Font = Theme.Typography.HeadingFont,
 				TextSize = Theme.Typography.CaptionSize,

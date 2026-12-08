@@ -194,6 +194,7 @@ function MatchLogic.placeUnitOrGrantDice(
 		local placedIdx = placeUnitAutoStack(state, unitId)
 		if placedIdx ~= nil then
 			state.aurasDirty = true
+			BountyMissionLogic.evaluateMissions(state)
 			return placedIdx
 		end
 	end

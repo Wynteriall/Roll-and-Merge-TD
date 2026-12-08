@@ -128,7 +128,17 @@ test.suite("BountyMissionLogic", function()
 			check.is_true(state.completedMissions["two_triples"] == true)
 			check.is_true(state.completedMissions["collect_all_commons"] == true)
 
-			-- 3. Bad-luck pity mission (6 consecutive Common summons)
+			-- 3. Bad-luck pity mission via real MatchLogic.summon calls (6 consecutive Commons)
+			local pityState = MatchLogic.createInitialState()
+			pityState.dice = 100
+			for _ = 1, 6 do
+				local sRes = MatchLogic.summon(pityState, makeConstRng(0.05))
+				check.is_true(sRes.ok)
+			end
+			check.is_true(pityState.completedMissions["bad_luck_pity"] == true)
+			check.equal(bit32.band(BountyMissionLogic.computeCompletedMissionMask(pityState), 8), 8)
+
+			-- Verify full mask on primary test state too
 			state.consecutiveCommonSummons = 6
 			local awarded3 = BountyMissionLogic.evaluateMissions(state)
 			check.equal(#awarded3, 1)
