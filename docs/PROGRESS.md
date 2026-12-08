@@ -212,8 +212,8 @@
 
 - **3-Sheet Charms System** · `P3 · Soft Launch`
   `Design: Locked · Code: None · Assets: None`
-  Have: Utility (10 charms, Lobby Gold Draft-3 + Focus + Surges), Core (5 Rare, 6 Epic, 6 Legendary Signature charms drafted), Champion Charms sheet, and 3-slot Wishlist rules locked.
-  Lack: Lobby Gold curve, drop/pity/Wishlist percentages, 6 `"A or B"` effect picks, 8 Champion Charm effects, and all code/UI.
+  Have: Utility (10 charms, Lobby Gold Draft-3 + Focus + Surges), Core (6 Rare, 6 Epic, 6 Legendary Signature charms locked), Champion Charms sheet, and 3-slot Wishlist rules locked.
+  Lack: Lobby Gold curve, drop/pity/Wishlist percentages, 8 Champion Charm effects, and all code/UI.
   Ref: [Charms](./design/units-and-meta/charms.md)
 
 - **Unit Recruitment, Leveling & Lobby Economy Balance** · `P3 · Soft Launch`
