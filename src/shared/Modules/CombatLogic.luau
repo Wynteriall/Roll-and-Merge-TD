@@ -38,6 +38,7 @@ local function makeEmptyResult(): CombatStepResult
 		goldProcs = {},
 		waveStarted = nil,
 		waveGoldAwarded = 0,
+		wonNow = false,
 		lostNow = false,
 	}
 end
@@ -376,6 +377,8 @@ function CombatLogic.stepCombat(state: MatchState, dt: number, rng: RngFn?): Com
 		return result
 	end
 
+	state.elapsedSeconds += dt
+
 	-- 1. Tick tile surges
 	for tileIdx = 1, GameConfig.GRID_SIZE do
 		local surge = state.tileSurges[tileIdx]
@@ -478,25 +481,33 @@ function CombatLogic.stepCombat(state: MatchState, dt: number, rng: RngFn?): Com
 		enemy.totalDistanceTraveled += effectiveSpeed * dt
 	end
 
-	-- 4. Wave cadence timer
-	state.nextWaveCountdown -= dt
-	if state.nextWaveCountdown <= 0 then
-		state.wave += 1
-		state.nextWaveCountdown += GameConfig.WAVE_INTERVAL_SECONDS
-		if state.nextWaveCountdown < 0 then
-			state.nextWaveCountdown = GameConfig.WAVE_INTERVAL_SECONDS
-		end
-		local waveGold = GameConfig.getWaveSpawnGold(state.wave)
-		state.gold += waveGold
-		result.waveStarted = state.wave
-		result.waveGoldAwarded = waveGold
+	-- 4. Wave cadence timer (capped at MAX_WAVES)
+	if state.wave < GameConfig.MAX_WAVES then
+		state.nextWaveCountdown -= dt
+		if state.nextWaveCountdown <= 0 then
+			state.wave += 1
+			if state.wave >= GameConfig.MAX_WAVES then
+				state.nextWaveCountdown = 0
+			else
+				state.nextWaveCountdown += GameConfig.WAVE_INTERVAL_SECONDS
+				if state.nextWaveCountdown < 0 then
+					state.nextWaveCountdown = GameConfig.WAVE_INTERVAL_SECONDS
+				end
+			end
+			local waveGold = GameConfig.getWaveSpawnGold(state.wave)
+			state.gold += waveGold
+			result.waveStarted = state.wave
+			result.waveGoldAwarded = waveGold
 
-		local wasIdle = state.pendingWaveSpawns <= 0
-		state.pendingWaveSpawns += GameConfig.ENEMIES_PER_WAVE
-		state.spawnedInWave = 0
-		if wasIdle then
-			state.spawnCooldown = 0
+			local wasIdle = state.pendingWaveSpawns <= 0
+			state.pendingWaveSpawns += GameConfig.ENEMIES_PER_WAVE
+			state.spawnedInWave = 0
+			if wasIdle then
+				state.spawnCooldown = 0
+			end
 		end
+	else
+		state.nextWaveCountdown = 0
 	end
 
 	-- 5. Staggered enemy spawning
@@ -900,7 +911,7 @@ function CombatLogic.stepCombat(state: MatchState, dt: number, rng: RngFn?): Com
 		compactAliveEnemies(state.enemies)
 	end
 
-	-- 8. 10s Mob Cap overflow countdown
+	-- 8. 10s Mob Cap overflow countdown & Wave-50 Victory check
 	if #state.enemies >= GameConfig.MOB_CAP then
 		if state.overflowCountdown <= 0 then
 			state.overflowCountdown = GameConfig.MOB_CAP_OVERFLOW_SECONDS
@@ -909,10 +920,20 @@ function CombatLogic.stepCombat(state: MatchState, dt: number, rng: RngFn?): Com
 		if state.overflowCountdown <= 0 then
 			state.overflowCountdown = 0
 			state.status = "Lost"
+			state.endReason = "OverflowCountdown"
 			result.lostNow = true
 		end
 	else
 		state.overflowCountdown = 0
+		if
+			state.wave >= GameConfig.MAX_WAVES
+			and state.pendingWaveSpawns <= 0
+			and #state.enemies == 0
+		then
+			state.status = "Won"
+			state.endReason = "VictoryWave50"
+			result.wonNow = true
+		end
 	end
 
 	return result

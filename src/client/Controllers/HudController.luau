@@ -4,23 +4,30 @@
 
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
+local Stats = game:GetService("Stats")
 local Workspace = game:GetService("Workspace")
 
 local Charm = require("@game/ReplicatedStorage/Packages/Charm")
 local Trove = require("@game/ReplicatedStorage/Packages/Trove")
 local Vide = require("@game/ReplicatedStorage/Packages/Vide")
 local VideCharm = require("@game/ReplicatedStorage/Packages/VideCharm")
+local PerfMonitor = require("@game/ReplicatedStorage/Shared/Devkit/PerfMonitor")
 local StudioBridge = require("@game/ReplicatedStorage/Shared/Devkit/StudioBridge")
 local Theme = require("@game/ReplicatedStorage/Shared/Devkit/Theme")
 local MatchTypes = require("@game/ReplicatedStorage/Shared/Modules/MatchTypes")
+local PlayerSettings = require("@game/ReplicatedStorage/Shared/Modules/PlayerSettings")
 
 local MatchHud = require("../UI/MatchHud")
 local MatchStateController = require("./MatchStateController")
 local SessionController = require("./SessionController")
+local SettingsController = require("./SettingsController")
 
 type UpgradeTrack = MatchTypes.UpgradeTrack
+type PerformancePreset = PlayerSettings.PerformancePreset
+type SettingsTab = PlayerSettings.SettingsTab
 
 local HUD_GUI_NAME = "RollAndMergeMatchHud"
+local TELEMETRY_SAMPLE_INTERVAL = 0.5
 
 local HudController = {}
 
@@ -35,6 +42,25 @@ local function computeCurrentScale(): number
 	end
 	local vp = camera.ViewportSize
 	return Theme.computeViewportScale(vp.X, vp.Y)
+end
+
+local function readPingMs(): number
+	local ok, value = pcall(function(): number
+		local net = Stats:FindFirstChild("Network")
+		if net == nil then
+			return 0
+		end
+		local serverStats = net:FindFirstChild("ServerStatsItem")
+		if serverStats == nil then
+			return 0
+		end
+		local pingItem = serverStats:FindFirstChild("Data Ping")
+		if pingItem ~= nil and pingItem:IsA("StatsItem") then
+			return math.floor(pingItem:GetValue() + 0.5)
+		end
+		return 0
+	end)
+	return if ok and type(value) == "number" then math.max(0, value) else 0
 end
 
 function HudController.Init(_registry: { [string]: any }): ()
@@ -75,19 +101,48 @@ function HudController.Start(): ()
 
 	controllerTrove:Add(Charm.subscribe(SessionController.sessionAtom, function(session)
 		screenGui.Enabled = session.mode == "Match"
+		if session.mode ~= "Match" then
+			SettingsController.setOpen(false)
+		end
 	end))
 
-	local scaleSource = Vide.source(computeCurrentScale())
+	local baseScaleSource = Vide.source(computeCurrentScale())
+	local fpsPingSource = Vide.source("60 FPS | 0 ms")
 	local cameraTrove = controllerTrove:Extend()
+
+	local frameCount = 0
+	local frameAccum = 0
+	controllerTrove:Connect(
+		RunService.RenderStepped,
+		PerfMonitor.wrapDt("HudController.FpsPing", function(dt: number)
+			if
+				not SessionController.isMatchMode()
+				or not SettingsController.getSettings().showFpsPing
+			then
+				frameCount = 0
+				frameAccum = 0
+				return
+			end
+			frameCount += 1
+			frameAccum += dt
+			if frameAccum >= TELEMETRY_SAMPLE_INTERVAL then
+				local fps = math.floor((frameCount / frameAccum) + 0.5)
+				local ping = readPingMs()
+				fpsPingSource(string.format("%d FPS | %d ms", fps, ping))
+				frameCount = 0
+				frameAccum = 0
+			end
+		end)
+	)
 
 	local function bindCameraViewport(camera: Camera?): ()
 		cameraTrove:Clean()
 		if camera == nil then
 			return
 		end
-		scaleSource(computeCurrentScale())
+		baseScaleSource(computeCurrentScale())
 		cameraTrove:Connect(camera:GetPropertyChangedSignal("ViewportSize"), function()
-			scaleSource(computeCurrentScale())
+			baseScaleSource(computeCurrentScale())
 		end)
 	end
 
@@ -99,13 +154,24 @@ function HudController.Start(): ()
 	local unmount = Vide.mount(function()
 		local matchState = VideCharm.useAtom(MatchStateController.matchStateAtom)
 		local selectedTile = VideCharm.useAtom(MatchStateController.selectedTileAtom)
-		local perfMode = VideCharm.useAtom(MatchStateController.performanceModeAtom)
+		local settings = VideCharm.useAtom(SettingsController.settingsAtom)
+		local settingsOpen = VideCharm.useAtom(SettingsController.settingsOpenAtom)
+
+		local effectiveScale = Vide.derive(function(): number
+			return math.clamp(
+				baseScaleSource() * PlayerSettings.getHudScaleMultiplier(settings()),
+				0.65,
+				1.5
+			)
+		end)
 
 		return MatchHud({
 			matchState = matchState,
 			selectedTile = selectedTile,
-			performanceMode = perfMode,
-			viewportScale = scaleSource,
+			settings = settings,
+			settingsOpen = settingsOpen,
+			viewportScale = effectiveScale,
+			fpsPingText = fpsPingSource,
 			onSummon = MatchStateController.summon,
 			onMerge = MatchStateController.mergeTile,
 			onPeelReroll = MatchStateController.peelRerollTile,
@@ -115,9 +181,18 @@ function HudController.Start(): ()
 			end,
 			onRestart = MatchStateController.restartMatch,
 			onReturnToLobby = SessionController.requestReturnToLobby,
-			onTogglePerformanceMode = function()
-				MatchStateController.togglePerformanceMode()
+			onToggleSettings = SettingsController.toggleOpen,
+			onCloseSettings = function()
+				SettingsController.setOpen(false)
 			end,
+			onUpdateSetting = SettingsController.updateSetting,
+			onApplyPreset = function(preset: PerformancePreset)
+				SettingsController.applyPerformancePreset(preset)
+			end,
+			onResetSettingsTab = function(tab: SettingsTab)
+				SettingsController.resetTab(tab)
+			end,
+			onResetAllSettings = SettingsController.resetAll,
 		})
 	end, screenGui)
 

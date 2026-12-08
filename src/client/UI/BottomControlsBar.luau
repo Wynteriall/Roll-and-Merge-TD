@@ -79,8 +79,8 @@ local function BottomControlsBar(props: BottomControlsBarProps): Frame
 			TextWrapped = true,
 			Text = function()
 				local s = matchState()
-				if s.boardUnitCount >= s.boardUnitCap then
-					return string.format("SUMMON\n(Cap %d/%d)", s.boardUnitCount, s.boardUnitCap)
+				if s.boardUnits >= s.boardUnitCap then
+					return string.format("SUMMON\n(Cap %d/%d)", s.boardUnits, s.boardUnitCap)
 				end
 				local readView = HudHelpers.asReadView(s)
 				if not MatchLogic.hasAnySummonSlot(readView) then

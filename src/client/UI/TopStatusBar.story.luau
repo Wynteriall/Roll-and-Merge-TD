@@ -7,29 +7,37 @@ local TopStatusBar = require("./TopStatusBar")
 return {
 	vide = Vide,
 	controls = {
-		wave = 4,
+		wave = 12,
 		aliveMobs = 48,
+		overflowCountdown = 0,
+		boardUnits = 14,
 		gold = 220,
 		dice = 35,
-		performanceMode = false,
+		showFpsPing = true,
 	},
 	story = function(props: { controls: { [string]: any } })
 		local stateDerived = Vide.derive(function()
 			local view = HudHelpers.createMockView()
 			view.wave = HudHelpers.readControl(props.controls.wave, view.wave)
 			view.aliveMobs = HudHelpers.readControl(props.controls.aliveMobs, view.aliveMobs)
+			view.overflowCountdown =
+				HudHelpers.readControl(props.controls.overflowCountdown, view.overflowCountdown)
+			view.boardUnits = HudHelpers.readControl(props.controls.boardUnits, view.boardUnits)
 			view.gold = HudHelpers.readControl(props.controls.gold, view.gold)
 			view.dice = HudHelpers.readControl(props.controls.dice, view.dice)
 			return view
 		end)
-		local perfDerived = Vide.derive(function(): boolean
-			return HudHelpers.readControl(props.controls.performanceMode, false)
+		local settingsDerived = Vide.derive(function()
+			local cfg = HudHelpers.createMockSettings()
+			cfg.showFpsPing = HudHelpers.readControl(props.controls.showFpsPing, true)
+			return cfg
 		end)
+		local fpsText = Vide.source("60 FPS | 38 ms")
 		return TopStatusBar({
 			matchState = stateDerived,
-			performanceMode = perfDerived,
-			onTogglePerformanceMode = function() end,
-			onReturnToLobby = function() end,
+			settings = settingsDerived,
+			fpsPingText = fpsText,
+			onToggleSettings = function() end,
 		})
 	end,
 }

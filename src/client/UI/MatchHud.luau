@@ -1,25 +1,32 @@
 --!strict
 --#selene: allow(mixed_table)
--- Root Vide 0.4.1 Match HUD composing TopStatusBar, bottom docks, and LossOverlay.
+-- Root Vide 0.4.1 Match HUD composing TopStatusBar, bottom docks, MatchEndOverlay, and SettingsModal.
 
 local Vide = require("@game/ReplicatedStorage/Packages/Vide")
 local Theme = require("@game/ReplicatedStorage/Shared/Devkit/Theme")
 local MatchTypes = require("@game/ReplicatedStorage/Shared/Modules/MatchTypes")
+local PlayerSettings = require("@game/ReplicatedStorage/Shared/Modules/PlayerSettings")
 local MatchStateController = require("../Controllers/MatchStateController")
 local BottomControlsBar = require("./BottomControlsBar")
-local LossOverlay = require("./LossOverlay")
+local MatchEndOverlay = require("./MatchEndOverlay")
 local SelectedTileBar = require("./SelectedTileBar")
+local SettingsModal = require("./SettingsModal")
 local TopStatusBar = require("./TopStatusBar")
 local UpgradesPanel = require("./UpgradesPanel")
 
 type UpgradeTrack = MatchTypes.UpgradeTrack
 type ClientMatchView = MatchStateController.ClientMatchView
+type PlayerSettingsData = PlayerSettings.PlayerSettingsData
+type PerformancePreset = PlayerSettings.PerformancePreset
+type SettingsTab = PlayerSettings.SettingsTab
 
 export type MatchHudProps = {
 	matchState: () -> ClientMatchView,
 	selectedTile: () -> number?,
-	performanceMode: () -> boolean,
+	settings: () -> PlayerSettingsData,
+	settingsOpen: () -> boolean,
 	viewportScale: () -> number,
+	fpsPingText: () -> string,
 	onSummon: () -> (),
 	onMerge: (number) -> (),
 	onPeelReroll: (number) -> (),
@@ -27,7 +34,12 @@ export type MatchHudProps = {
 	onPurchaseUpgrade: (UpgradeTrack) -> (),
 	onRestart: () -> (),
 	onReturnToLobby: () -> (),
-	onTogglePerformanceMode: () -> (),
+	onToggleSettings: () -> (),
+	onCloseSettings: () -> (),
+	onUpdateSetting: ({ [string]: any }) -> (),
+	onApplyPreset: (PerformancePreset) -> (),
+	onResetSettingsTab: (SettingsTab) -> (),
+	onResetAllSettings: () -> (),
 }
 
 local create = Vide.create
@@ -46,8 +58,9 @@ local function MatchHud(props: MatchHudProps): Frame
 
 		TopStatusBar({
 			matchState = props.matchState,
-			performanceMode = props.performanceMode,
-			onTogglePerformanceMode = props.onTogglePerformanceMode,
+			settings = props.settings,
+			fpsPingText = props.fpsPingText,
+			onToggleSettings = props.onToggleSettings,
 			onReturnToLobby = props.onReturnToLobby,
 		}),
 
@@ -60,7 +73,7 @@ local function MatchHud(props: MatchHudProps): Frame
 			BackgroundTransparency = 1,
 
 			create("UISizeConstraint")({
-				MaxSize = Vector2.new(780, 340),
+				MaxSize = Vector2.new(820, 320),
 			}),
 
 			create("UIListLayout")({
@@ -74,6 +87,7 @@ local function MatchHud(props: MatchHudProps): Frame
 			SelectedTileBar({
 				matchState = props.matchState,
 				selectedTile = props.selectedTile,
+				settings = props.settings,
 				onMerge = props.onMerge,
 				onPeelReroll = props.onPeelReroll,
 				onSell = props.onSell,
@@ -97,10 +111,21 @@ local function MatchHud(props: MatchHudProps): Frame
 			}),
 		}),
 
-		LossOverlay({
+		MatchEndOverlay({
 			matchState = props.matchState,
+			settings = props.settings,
 			onRestart = props.onRestart,
-			onReturnToLobby = props.onReturnToLobby,
+			onReturnToHq = props.onReturnToLobby,
+		}),
+
+		SettingsModal({
+			visible = props.settingsOpen,
+			settings = props.settings,
+			onClose = props.onCloseSettings,
+			onUpdateSetting = props.onUpdateSetting,
+			onApplyPreset = props.onApplyPreset,
+			onResetTab = props.onResetSettingsTab,
+			onResetAll = props.onResetAllSettings,
 		}),
 	})
 end

@@ -30,7 +30,9 @@ export type UpgradeTrack = "DiceGenerator" | "SummonOdds" | "BaseDamage" | "High
 
 export type UpgradeCurrency = "Gold" | "Dice"
 
-export type MatchStatus = "Active" | "Lost"
+export type MatchStatus = "Active" | "Won" | "Lost"
+
+export type MatchEndReason = "None" | "VictoryWave50" | "OverflowCountdown" | "BossTimer"
 
 export type BoardSide = "Active" | "Dormant"
 
@@ -114,6 +116,7 @@ export type MatchReadView = {
 	status: MatchStatus,
 	gold: number,
 	dice: number,
+	boardUnitCap: number,
 	upgrades: UpgradeLevels,
 	tiles: { [number]: TileState? },
 }
@@ -177,12 +180,15 @@ export type CombatStepResult = {
 	goldProcs: { GoldProcEvent },
 	waveStarted: number?,
 	waveGoldAwarded: number,
+	wonNow: boolean,
 	lostNow: boolean,
 }
 
 export type MatchState = {
 	status: MatchStatus,
+	endReason: MatchEndReason,
 	wave: number,
+	elapsedSeconds: number,
 	nextWaveCountdown: number,
 	pendingWaveSpawns: number,
 	spawnedInWave: number,
@@ -193,6 +199,7 @@ export type MatchState = {
 	dice: number,
 	diceGeneratorProgress: number,
 	overflowCountdown: number,
+	boardUnitCap: number,
 	upgrades: UpgradeLevels,
 	tiles: { [number]: TileState? },
 	tileSurges: { [number]: TileSurgeState? },

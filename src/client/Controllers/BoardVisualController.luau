@@ -18,6 +18,7 @@ local TrackGeometry = require("@game/ReplicatedStorage/Shared/Modules/TrackGeome
 local UnitVisualRegistry = require("../Visuals/UnitVisualRegistry")
 local MatchStateController = require("./MatchStateController")
 local SessionController = require("./SessionController")
+local SettingsController = require("./SettingsController")
 
 type UnitId = MatchTypes.UnitId
 type DamageType = MatchTypes.DamageType
@@ -391,7 +392,8 @@ local function refreshBoardAndIndicators(): ()
 	local selectedTile = MatchStateController.selectedTileAtom()
 	local draggingFrom = MatchStateController.draggingFromTileAtom()
 	local hoveredTarget = MatchStateController.hoveredDragTargetAtom()
-	local perfMode = MatchStateController.performanceModeAtom()
+	local settings = SettingsController.settingsAtom()
+	local perfMode = settings.stackVisuals == "SingleCompact"
 	local origin = activeOrigin
 
 	for tileIdx = 1, GameConfig.GRID_SIZE do
@@ -438,7 +440,7 @@ local function refreshBoardAndIndicators(): ()
 					slot.energyBg.Visible = false
 				end
 
-				slot.billboard.Enabled = true
+				slot.billboard.Enabled = settings.unitBadges ~= "Off"
 				slot.visible = true
 			elseif slot.visible then
 				clearUnitSlotRig(slot)
@@ -462,9 +464,14 @@ local function refreshBoardAndIndicators(): ()
 	end
 
 	if ringPart ~= nil then
+		local rangeMode = settings.rangeRing
+		local showRing = if rangeMode == "Off"
+			then false
+			elseif rangeMode == "OnSelect" then selectedTile ~= nil and draggingFrom == nil
+			else true
 		local rangeTileIdx = if draggingFrom ~= nil then draggingFrom else selectedTile
 		local tile = if rangeTileIdx ~= nil then state.tiles[rangeTileIdx] else nil
-		if rangeTileIdx ~= nil and tile ~= nil then
+		if showRing and rangeTileIdx ~= nil and tile ~= nil then
 			local unitId: UnitId = tile.unitId
 			local def = GameConfig.getUnitDef(unitId)
 			local pos = TrackGeometry.getTilePosition("Active", rangeTileIdx)
@@ -711,9 +718,7 @@ function BoardVisualController.Start(): ()
 	controllerTrove:Add(
 		Charm.subscribe(MatchStateController.hoveredDragTargetAtom, refreshBoardAndIndicators)
 	)
-	controllerTrove:Add(
-		Charm.subscribe(MatchStateController.performanceModeAtom, refreshBoardAndIndicators)
-	)
+	controllerTrove:Add(Charm.subscribe(SettingsController.settingsAtom, refreshBoardAndIndicators))
 
 	controllerTrove:Add(
 		MatchStateController.onShotBatch:Connect(function(shots: { ClientShotEvent })
@@ -746,7 +751,7 @@ function BoardVisualController.getVisualSummary(): { [string]: any }
 	return {
 		active = visualsActive,
 		renderedUnitTiles = renderedCount,
-		performanceMode = MatchStateController.performanceModeAtom(),
+		performanceMode = SettingsController.settingsAtom().stackVisuals == "SingleCompact",
 	}
 end
 

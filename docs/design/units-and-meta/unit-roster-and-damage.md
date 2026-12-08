@@ -6,7 +6,7 @@ Enemies have **HP** and optional **Shields** (no hidden Armor stat). **Tech Skil
 
 - **Physical:** High raw damage against **HP** (hits Shields at `1×`); scales with the **Wounded** debuff (replaces Defense Reduction / Armor Shred).
 - **EMP:** Deals **bonus damage to Shields** (lasers, drones, orbital beams, electronic disruptors); scales with **Energy Recharge**.
-- **Elemental:** Elemental damage & status engines (**Cryo**, **Shock**, **Acid**, **Thermal**); scales with **Energy Recharge** and status procs. **Elemental DoTs and status bursts (`Burn`, `Acid`, `Shatter`, `Chemical Flare`) CAN Crit**, so Elemental boards scale cleanly with Crit auras (`R5_DroneOp`, `E2_Deadeye`) and `Keen Edge` without adding extra `%HP` Boss Killers.
+- **Elemental:** Elemental damage & status engines (**Cryo**, **Shock**, **Acid**, **Thermal**); scales with **Energy Recharge** and status procs. **Elemental DoTs and status bursts (`Burn`, `Acid`, `Shatter`, `Chemical Flare`) CAN Crit**, so Elemental boards scale cleanly with Crit auras (`R5_DroneOp`, `E2_Deadeye`) and `Keen Edge` / `Fatal Edge` without adding extra `%HP` Boss Killers.
 - **Zero Hard Immunities:** Boss Chapters remain strictly mechanical with **zero damage-type immunities** (Physical and Elemental still damage Shields at `1×`; EMP simply breaks Shields faster).
 
 ## Core Debuffs & Statuses

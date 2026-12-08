@@ -1,6 +1,6 @@
 --!strict
 -- Client-side match state store (Charm atoms) + Blink network bridge & action senders.
--- Session-aware: syncs only while SessionController is in "Match" mode and resets on exit.
+-- Session-aware for match state; always active for ProfileSummary and PlayerSettingsSync.
 
 local RunService = game:GetService("RunService")
 
@@ -12,15 +12,21 @@ local NetClient = require("@game/ReplicatedStorage/Shared/Generated/Net/Client")
 local NetTypes = require("@game/ReplicatedStorage/Shared/Generated/Net/Types")
 local GameConfig = require("@game/ReplicatedStorage/Shared/Modules/GameConfig")
 local MatchTypes = require("@game/ReplicatedStorage/Shared/Modules/MatchTypes")
+local PlayerProfile = require("@game/ReplicatedStorage/Shared/Modules/PlayerProfile")
+local PlayerSettings = require("@game/ReplicatedStorage/Shared/Modules/PlayerSettings")
 
 local SessionController = require("./SessionController")
 
 type MatchStatus = MatchTypes.MatchStatus
+type MatchEndReason = MatchTypes.MatchEndReason
 type UnitId = MatchTypes.UnitId
 type UpgradeTrack = MatchTypes.UpgradeTrack
 type UpgradeLevels = MatchTypes.UpgradeLevels
 type DamageType = MatchTypes.DamageType
 type AttackShape = MatchTypes.AttackShape
+type ProfileSummaryView = PlayerProfile.ProfileSummaryView
+type DeviceBucket = PlayerSettings.DeviceBucket
+type PlayerSettingsData = PlayerSettings.PlayerSettingsData
 
 export type ClientTileView = {
 	unitId: UnitId,
@@ -32,16 +38,19 @@ export type ClientTileView = {
 export type ClientMatchView = {
 	synced: boolean,
 	status: MatchStatus,
+	endReason: MatchEndReason,
 	wave: number,
+	maxWaves: number,
+	elapsedSeconds: number,
 	nextWaveCountdown: number,
+	overflowCountdown: number,
 	gold: number,
 	dice: number,
 	diceGeneratorProgress: number,
 	upgrades: UpgradeLevels,
 	aliveMobs: number,
 	mobCap: number,
-	overflowCountdown: number,
-	boardUnitCount: number,
+	boardUnits: number,
 	boardUnitCap: number,
 	tiles: { [number]: ClientTileView? },
 }
@@ -73,8 +82,12 @@ local function createDefaultView(): ClientMatchView
 	return {
 		synced = false,
 		status = "Active",
+		endReason = "None",
 		wave = 0,
+		maxWaves = GameConfig.MAX_WAVES,
+		elapsedSeconds = 0,
 		nextWaveCountdown = GameConfig.INITIAL_WAVE_PREP_SECONDS,
+		overflowCountdown = 0,
 		gold = GameConfig.STARTING_GOLD,
 		dice = GameConfig.STARTING_DICE,
 		diceGeneratorProgress = 0,
@@ -86,8 +99,7 @@ local function createDefaultView(): ClientMatchView
 		},
 		aliveMobs = 0,
 		mobCap = GameConfig.MOB_CAP,
-		overflowCountdown = 0,
-		boardUnitCount = 0,
+		boardUnits = 0,
 		boardUnitCap = GameConfig.BOARD_UNIT_CAP,
 		tiles = {},
 	}
@@ -99,12 +111,15 @@ local controllerTrove = Trove.new()
 local started = false
 
 MatchStateController.matchStateAtom = Charm.atom(createDefaultView())
+MatchStateController.profileSummaryAtom = Charm.atom(nil :: ProfileSummaryView?)
 MatchStateController.selectedTileAtom = Charm.atom(nil :: number?)
 MatchStateController.draggingFromTileAtom = Charm.atom(nil :: number?)
 MatchStateController.hoveredDragTargetAtom = Charm.atom(nil :: number?)
-MatchStateController.performanceModeAtom = Charm.atom(false)
 
 MatchStateController.onShotBatch = LemonSignal.new()
+MatchStateController.onPlayerSettingsSync = (
+	LemonSignal.new() :: any
+) :: LemonSignal.Signal<DeviceBucket, PlayerSettingsData>
 
 local latestEnemies: { ClientEnemyView } = {}
 local latestEnemiesById: { [number]: ClientEnemyView } = {}
@@ -145,11 +160,16 @@ local function applySnapshot(payload: NetTypes.MatchSnapshotPayload): ()
 	end
 
 	local status: MatchStatus = payload.Status
+	local endReason: MatchEndReason = payload.EndReason
 	local nextView: ClientMatchView = {
 		synced = true,
 		status = status,
+		endReason = endReason,
 		wave = payload.Wave,
+		maxWaves = payload.MaxWaves,
+		elapsedSeconds = payload.ElapsedSeconds,
 		nextWaveCountdown = payload.NextWaveCountdown,
+		overflowCountdown = payload.OverflowCountdown,
 		gold = payload.Gold,
 		dice = payload.Dice,
 		diceGeneratorProgress = payload.DiceGeneratorProgress,
@@ -161,8 +181,7 @@ local function applySnapshot(payload: NetTypes.MatchSnapshotPayload): ()
 		},
 		aliveMobs = payload.AliveMobs,
 		mobCap = payload.MobCap,
-		overflowCountdown = payload.OverflowCountdown,
-		boardUnitCount = payload.BoardUnitCount,
+		boardUnits = payload.BoardUnits,
 		boardUnitCap = payload.BoardUnitCap,
 		tiles = tiles,
 	}
@@ -222,10 +241,21 @@ function MatchStateController.setDragState(fromTile: number?, hoveredTarget: num
 	MatchStateController.hoveredDragTargetAtom(hoveredTarget)
 end
 
-function MatchStateController.togglePerformanceMode(): boolean
-	local nextVal = not MatchStateController.performanceModeAtom()
-	MatchStateController.performanceModeAtom(nextVal)
-	return nextVal
+function MatchStateController.requestProfileSync(deviceBucket: DeviceBucket): ()
+	NetClient.RequestProfileSync.Fire({
+		DeviceBucket = deviceBucket,
+	})
+end
+
+function MatchStateController.savePlayerSettings(
+	deviceBucket: DeviceBucket,
+	settings: PlayerSettingsData
+): ()
+	local payload: NetTypes.PlayerSettingsPayload = PlayerSettings.toNetPayload(settings)
+	NetClient.SavePlayerSettings.Fire({
+		DeviceBucket = deviceBucket,
+		Settings = payload,
+	})
 end
 
 function MatchStateController.summon(): ()
@@ -301,6 +331,18 @@ function MatchStateController.Start(): ()
 		end
 		MatchStateController.onShotBatch:Fire(shots)
 	end))
+	controllerTrove:Add(
+		NetClient.ProfileSummary.On(function(payload: NetTypes.ProfileSummaryPayload)
+			MatchStateController.profileSummaryAtom(PlayerProfile.fromNetSummaryPayload(payload))
+		end)
+	)
+	controllerTrove:Add(
+		NetClient.PlayerSettingsSync.On(function(payload: NetTypes.PlayerSettingsSyncPayload)
+			local bucket: DeviceBucket = PlayerSettings.sanitizeDeviceBucket(payload.DeviceBucket)
+			local decoded = PlayerSettings.fromNetPayload(payload.Settings)
+			MatchStateController.onPlayerSettingsSync:Fire(bucket, decoded)
+		end)
+	)
 
 	local lastMode = SessionController.sessionAtom().mode
 	controllerTrove:Add(Charm.subscribe(SessionController.sessionAtom, function(session)
@@ -319,13 +361,12 @@ if __STUDIO_DEV__ ~= false and RunService:IsStudio() then
 		getSnapshot = function(): ClientMatchView
 			return MatchStateController.matchStateAtom()
 		end,
+		getProfileSummary = function(): ProfileSummaryView?
+			return MatchStateController.profileSummaryAtom()
+		end,
 		getSelectedTile = function(): number?
 			return MatchStateController.selectedTileAtom()
 		end,
-		getPerformanceMode = function(): boolean
-			return MatchStateController.performanceModeAtom()
-		end,
-		togglePerformanceMode = MatchStateController.togglePerformanceMode,
 		getEnemies = MatchStateController.getEnemies,
 		summon = MatchStateController.summon,
 		moveOrSwapTile = MatchStateController.moveOrSwapTile,

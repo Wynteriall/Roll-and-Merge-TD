@@ -11,10 +11,13 @@ local DataService = require("@self/Devkit/DataService")
 local PerfService = require("@self/Devkit/PerfService")
 local LobbyService = require("@self/Services/LobbyService")
 local MatchService = require("@self/Services/MatchService")
+local ProfileService = require("@self/Services/ProfileService")
 local SessionService = require("@self/Services/SessionService")
 
--- Register game-specific Services from ./Services/ here in explicit startup order.
+-- Register game-specific Services from ./Services/ here in startup order.
+-- ProfileService must initialize before DataService so it configures the store schema first.
 local modules: { { name: string, mod: any } } = {
+	{ name = "ProfileService", mod = ProfileService },
 	{ name = "DataService", mod = DataService },
 	{ name = "LobbyService", mod = LobbyService },
 	{ name = "MatchService", mod = MatchService },

@@ -1,0 +1,45 @@
+#!/usr/bin/env bash
+# Processes src/ with Darklua (__STUDIO_DEV__ = false) into dist/ and builds dist/release.rbxl.
+# Linux/macOS parity with scripts/build-release.ps1.
+set -euo pipefail
+
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+PROJECT_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
+DIST_DIR="$PROJECT_ROOT/dist"
+OUT_RBXL="$DIST_DIR/release.rbxl"
+
+if [ -d "$HOME/.rokit/bin" ]; then
+  export PATH="$HOME/.rokit/bin:$PATH"
+fi
+if [ -d "$HOME/.local/bin" ]; then
+  export PATH="$HOME/.local/bin:$PATH"
+fi
+
+cd "$PROJECT_ROOT"
+rm -rf "$DIST_DIR"
+mkdir -p "$DIST_DIR"
+
+darklua process --config darklua.release.json src dist
+
+# Verify dev-only Studio markers were completely stripped from dist/
+python3 - <<'PY' || exit 1
+import os, sys
+dist = os.path.join(os.getcwd(), 'dist')
+markers = ['__StudioServerBridge', '__StudioClientBridge', 'DevkitPerfHudGui', '__DevkitUiStoryPreview']
+for dirpath, _, filenames in os.walk(dist):
+    for fn in filenames:
+        if fn.endswith('.luau'):
+            p = os.path.join(dirpath, fn)
+            with open(p, 'r', encoding='utf-8') as f:
+                txt = f.read()
+            for marker in markers:
+                if marker in txt:
+                    rel = os.path.relpath(p, os.getcwd())
+                    print(f"FAIL [strip-check]: dev marker '{marker}' remained in {rel}", file=sys.stderr)
+                    sys.exit(1)
+PY
+
+rojo build build.project.json --output "$OUT_RBXL"
+
+SIZE_KB="$(python3 -c "import os; print(f'{os.path.getsize(\"$OUT_RBXL\")/1024:.1f}')")"
+echo "PASS: release build ready at dist/release.rbxl (${SIZE_KB} KB, dev harnesses stripped)."

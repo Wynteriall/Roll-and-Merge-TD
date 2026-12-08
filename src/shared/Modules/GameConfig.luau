@@ -32,6 +32,7 @@ GameConfig.SUMMON_COST = 10
 GameConfig.MAX_UPGRADE_LEVEL = 10
 
 -- Wave and enemy constants
+GameConfig.MAX_WAVES = 50
 GameConfig.INITIAL_WAVE_PREP_SECONDS = 3
 GameConfig.WAVE_INTERVAL_SECONDS = 10
 GameConfig.ENEMIES_PER_WAVE = 10
@@ -126,6 +127,15 @@ local NEXT_MERGE_RARITY: { [Rarity]: Rarity? } = {
 }
 table.freeze(NEXT_MERGE_RARITY)
 GameConfig.NEXT_MERGE_RARITY = NEXT_MERGE_RARITY
+
+local UNITS_BY_RARITY: { [Rarity]: { UnitId } } = table.freeze({
+	Common = UnitCatalog.getIdsByRarity("Common"),
+	Rare = UnitCatalog.getIdsByRarity("Rare"),
+	Epic = UnitCatalog.getIdsByRarity("Epic"),
+	Legendary = UnitCatalog.getIdsByRarity("Legendary"),
+	Champion = UnitCatalog.getIdsByRarity("Champion"),
+})
+GameConfig.UNITS_BY_RARITY = UNITS_BY_RARITY
 
 local UPGRADE_CURRENCY: { [UpgradeTrack]: UpgradeCurrency } = table.freeze({
 	DiceGenerator = "Gold" :: UpgradeCurrency,

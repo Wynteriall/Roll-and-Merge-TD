@@ -13,7 +13,10 @@ local NetTypes = require("@game/ReplicatedStorage/Shared/Generated/Net/Types")
 local CombatLogic = require("@game/ReplicatedStorage/Shared/Modules/CombatLogic")
 local GameConfig = require("@game/ReplicatedStorage/Shared/Modules/GameConfig")
 local MatchLogic = require("@game/ReplicatedStorage/Shared/Modules/MatchLogic")
+local MatchRewards = require("@game/ReplicatedStorage/Shared/Modules/MatchRewards")
 local MatchTypes = require("@game/ReplicatedStorage/Shared/Modules/MatchTypes")
+
+local ProfileService = require("./ProfileService")
 
 type MatchState = MatchTypes.MatchState
 type UnitId = MatchTypes.UnitId
@@ -25,6 +28,7 @@ type PlayerSession = {
 	snapshotAccum: number,
 	enemyAccum: number,
 	lastEnemyCount: number,
+	rewardsCredited: boolean,
 	rng: () -> number,
 }
 
@@ -70,8 +74,12 @@ local function buildSnapshotPayload(state: MatchState): NetTypes.MatchSnapshotPa
 
 	return {
 		Status = state.status,
+		EndReason = state.endReason,
 		Wave = state.wave,
+		MaxWaves = GameConfig.MAX_WAVES,
+		ElapsedSeconds = math.max(0, state.elapsedSeconds),
 		NextWaveCountdown = math.max(0, state.nextWaveCountdown),
+		OverflowCountdown = math.max(0, state.overflowCountdown),
 		Gold = math.max(0, math.floor(state.gold)),
 		Dice = math.max(0, math.floor(state.dice)),
 		DiceGeneratorProgress = math.clamp(state.diceGeneratorProgress, 0, 0.9999),
@@ -81,9 +89,8 @@ local function buildSnapshotPayload(state: MatchState): NetTypes.MatchSnapshotPa
 		HighTierDamageLevel = state.upgrades.HighTierDamage,
 		AliveMobs = #state.enemies,
 		MobCap = GameConfig.MOB_CAP,
-		OverflowCountdown = math.max(0, state.overflowCountdown),
-		BoardUnitCount = MatchLogic.getTotalBoardUnits(state),
-		BoardUnitCap = GameConfig.BOARD_UNIT_CAP,
+		BoardUnits = MatchLogic.getTotalBoardUnits(state),
+		BoardUnitCap = state.boardUnitCap,
 		Tiles = tileList,
 	}
 end
@@ -132,6 +139,7 @@ function MatchService.startMatchForPlayer(player: Player): ()
 		snapshotAccum = 0,
 		enemyAccum = 0,
 		lastEnemyCount = 0,
+		rewardsCredited = false,
 		rng = function(): number
 			return randomGen:NextNumber()
 		end,
@@ -153,6 +161,12 @@ local function stepSession(session: PlayerSession, dt: number): ()
 
 	local gainedDice = MatchLogic.tickDiceGenerator(state, dt)
 	local step = CombatLogic.stepCombat(state, dt, session.rng)
+
+	if (step.wonNow or step.lostNow) and not session.rewardsCredited then
+		session.rewardsCredited = true
+		local rewards = MatchRewards.calculateRewards(state.status, state.wave, false)
+		ProfileService.creditMatchRewards(session.player, rewards)
+	end
 
 	if #step.shots > 0 then
 		local shotPayloads: { NetTypes.ShotSnapshot } =
@@ -178,6 +192,7 @@ local function stepSession(session: PlayerSession, dt: number): ()
 		or step.waveStarted ~= nil
 		or #step.kills > 0
 		or #step.goldProcs > 0
+		or step.wonNow
 		or step.lostNow
 		or #state.enemies ~= session.lastEnemyCount
 
@@ -299,6 +314,7 @@ function MatchService.Start(): ()
 		session.snapshotAccum = 0
 		session.enemyAccum = 0
 		session.lastEnemyCount = 0
+		session.rewardsCredited = false
 		sendSnapshot(session)
 		sendEnemyFrame(session)
 	end))

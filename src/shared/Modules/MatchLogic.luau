@@ -166,7 +166,9 @@ function MatchLogic.createInitialState(): MatchState
 	local tiles: { [number]: TileState? } = {}
 	return {
 		status = "Active",
+		endReason = "None",
 		wave = 0,
+		elapsedSeconds = 0,
 		nextWaveCountdown = GameConfig.INITIAL_WAVE_PREP_SECONDS,
 		pendingWaveSpawns = 0,
 		spawnedInWave = 0,
@@ -177,6 +179,7 @@ function MatchLogic.createInitialState(): MatchState
 		dice = GameConfig.STARTING_DICE,
 		diceGeneratorProgress = 0,
 		overflowCountdown = 0,
+		boardUnitCap = GameConfig.BOARD_UNIT_CAP,
 		upgrades = {
 			DiceGenerator = 1,
 			SummonOdds = 1,
@@ -226,7 +229,8 @@ function MatchLogic.isBoardFull(state: MatchReadView): boolean
 end
 
 function MatchLogic.hasAnySummonSlot(state: MatchReadView): boolean
-	if MatchLogic.getTotalBoardUnits(state) >= GameConfig.BOARD_UNIT_CAP then
+	local cap = if state.boardUnitCap > 0 then state.boardUnitCap else GameConfig.BOARD_UNIT_CAP
+	if MatchLogic.getTotalBoardUnits(state) >= cap then
 		return false
 	end
 	if not MatchLogic.isBoardFull(state) then
