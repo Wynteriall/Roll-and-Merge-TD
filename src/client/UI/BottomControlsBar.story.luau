@@ -16,10 +16,16 @@ return {
 			local fromControl = HudHelpers.readControl(props.controls.upgradesOpen, false)
 			return fromControl or toggled()
 		end)
+		local moveMode = Vide.source(false)
 		return BottomControlsBar({
 			matchState = view,
 			upgradesOpen = upgradesOpen,
+			avatarMoveMode = moveMode,
 			onSummon = function() end,
+			onCastAvatarSkill = function() end,
+			onToggleAvatarMoveMode = function()
+				moveMode(not moveMode())
+			end,
 			onToggleUpgrades = function()
 				toggled(not toggled())
 			end,

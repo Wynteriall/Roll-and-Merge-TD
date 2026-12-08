@@ -10,6 +10,7 @@ local PerfMonitor = require("@game/ReplicatedStorage/Shared/Devkit/PerfMonitor")
 local StudioBridge = require("@game/ReplicatedStorage/Shared/Devkit/StudioBridge")
 local NetServer = require("@game/ReplicatedStorage/Shared/Generated/Net/Server")
 local NetTypes = require("@game/ReplicatedStorage/Shared/Generated/Net/Types")
+local AvatarClassLogic = require("@game/ReplicatedStorage/Shared/Modules/AvatarClassLogic")
 local BountyMissionLogic = require("@game/ReplicatedStorage/Shared/Modules/BountyMissionLogic")
 local ChapterLogic = require("@game/ReplicatedStorage/Shared/Modules/ChapterLogic")
 local CombatLogic = require("@game/ReplicatedStorage/Shared/Modules/CombatLogic")
@@ -101,6 +102,10 @@ local function buildSnapshotPayload(state: MatchState): NetTypes.MatchSnapshotPa
 		BountyTimerRemaining = math.max(0, state.bountyTimerRemaining),
 		MissionsCompletedMask = BountyMissionLogic.computeCompletedMissionMask(state),
 		MissionTotalCount = #GameConfig.IN_MATCH_MISSIONS,
+		AvatarClassId = state.avatarClassId,
+		AvatarTileIndex = state.avatarTileIndex,
+		AvatarSkillCooldown = math.max(0, state.avatarSkillCooldown),
+		AvatarSkillCooldownMax = math.max(0, state.avatarSkillCooldownMax),
 		ElapsedSeconds = math.max(0, state.elapsedSeconds),
 		NextWaveCountdown = math.max(0, state.nextWaveCountdown),
 		OverflowCountdown = math.max(0, state.overflowCountdown),
@@ -157,9 +162,13 @@ end
 
 function MatchService.startMatchForPlayer(player: Player): ()
 	local randomGen = Random.new()
+	local profile = ProfileService.getProfile(player)
+	local classId: MatchTypes.ClassId? = if profile ~= nil
+		then profile.selectedClassId :: any
+		else nil
 	local session: PlayerSession = {
 		player = player,
-		state = MatchLogic.createInitialState(),
+		state = MatchLogic.createInitialState(classId),
 		snapshotAccum = 0,
 		enemyAccum = 0,
 		lastEnemyCount = 0,
@@ -347,12 +356,36 @@ function MatchService.Start(): ()
 		end)
 	end))
 
+	serviceTrove:Add(
+		NetServer.MoveAvatar.On(function(player: Player, payload: NetTypes.TileIndexPayload)
+			runPlayerAction(player, function(session: PlayerSession)
+				return AvatarClassLogic.moveAvatarToTile(session.state, payload.TileIndex)
+			end)
+		end)
+	)
+
+	serviceTrove:Add(NetServer.CastAvatarSkill.On(function(player: Player)
+		local session = sessions[player]
+		if session == nil then
+			return
+		end
+		local res = AvatarClassLogic.castActiveSkill(session.state)
+		if res.ok then
+			sendSnapshot(session)
+			sendEnemyFrame(session)
+		end
+	end))
+
 	serviceTrove:Add(NetServer.RestartMatch.On(function(player: Player)
 		local session = sessions[player]
 		if session == nil then
 			return
 		end
-		session.state = MatchLogic.resetMatchState()
+		local profile = ProfileService.getProfile(player)
+		local classId: MatchTypes.ClassId? = if profile ~= nil
+			then profile.selectedClassId :: any
+			else nil
+		session.state = MatchLogic.resetMatchState(classId)
 		session.snapshotAccum = 0
 		session.enemyAccum = 0
 		session.lastEnemyCount = 0

@@ -4,10 +4,10 @@
 
 **Blocked by:** 02 (Unit Energy, Tech Skills, Attack Shapes & Independent Stack Procs)
 
-**Status:** ready-for-agent
+**Status:** done
 
-- [ ] Each player's Active Avatar occupies any of the 18 grid tiles alongside existing Defender/Champion stacks without blocking summons, merges, swaps, or counting toward the `20`-unit board cap, and cannot step onto the enemy track.
-- [ ] Mobile drag/tap controls let players reposition their Avatar smoothly between tiles (honoring `PlayerSettings.dragSnapAssist`), replicated cleanly through Blink.
-- [ ] Standing on a tile applies the active class's **Tile Captain** passive aura to units on that tile (`Tactician` range/control proc boost, `Breaker` Boss/Mini-Boss bonus damage, `Broker` attack/proc speed boost) and updates immediately when the Avatar moves.
-- [ ] Tapping the mobile HUD **Active Skill** button triggers the class's **Track Disruptor** ability on the shared track (knockback/push for `Tactician`, Wounded/Shield crack for `Breaker`, bounty Gold/Dice zone for `Broker`) with server-authoritative cooldown enforcement.
-- [ ] Offline Lune unit tests verify Avatar tile snapping, cap exclusion, Tile Captain aura movement updates, and Active Skill cooldown/effect math; `bash scripts/verify.sh` passes green.
+- [x] Each player's Active Avatar occupies any of the 18 grid tiles alongside existing Defender/Champion stacks without blocking summons, merges, swaps, or counting toward the `20`-unit board cap, and cannot step onto the enemy track.
+- [x] Mobile drag/tap controls let players reposition their Avatar smoothly between tiles (honoring `PlayerSettings.dragSnapAssist`), replicated cleanly through Blink.
+- [x] Standing on a tile applies the active class's **Tile Captain** passive aura to units on that tile (`Tactician` range/control proc boost, `Breaker` Boss/Mini-Boss bonus damage, `Broker` attack/proc speed boost) and updates immediately when the Avatar moves.
+- [x] Tapping the mobile HUD **Active Skill** button triggers the class's **Track Disruptor** ability on the shared track (knockback/push for `Tactician`, Wounded/Shield crack for `Breaker`, bounty Gold/Dice zone for `Broker`) with server-authoritative cooldown enforcement.
+- [x] Offline Lune unit tests verify Avatar tile snapping, cap exclusion, Tile Captain aura movement updates, and Active Skill cooldown/effect math; `bash scripts/verify.sh` passes green.

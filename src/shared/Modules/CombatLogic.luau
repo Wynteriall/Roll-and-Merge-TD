@@ -2,6 +2,7 @@
 -- Pure deterministic 3-damage-type combat engine, wave spawner, Tech Skills,
 -- debuff/aura simulation, and 10s Mob Cap overflow loss logic.
 
+local AvatarClassLogic = require("./AvatarClassLogic")
 local BountyMissionLogic = require("./BountyMissionLogic")
 local ChapterLogic = require("./ChapterLogic")
 local GameConfig = require("./GameConfig")
@@ -211,6 +212,7 @@ function CombatLogic.recomputeBoardAuras(state: MatchState): ()
 		end
 	end
 
+	AvatarClassLogic.applyTileCaptainAura(state)
 	state.aurasDirty = false
 end
 
@@ -968,6 +970,33 @@ function CombatLogic.applyTypedDamage(
 		spreadBurnOnDeath(state, enemy, enemyX, enemyZ, enemyIdx)
 		CombatLogic.clearEnemyDebuffs(enemy.debuffs)
 		state.gold += enemy.killGold
+
+		-- Broker BountyZone bonus Gold/Dice on kill inside zone
+		if #state.trackZones > 0 then
+			local ex: number
+			local ez: number
+			if enemyX ~= nil and enemyZ ~= nil and enemyIdx ~= nil and enemyX[enemyIdx] ~= nil then
+				ex = enemyX[enemyIdx]
+				ez = enemyZ[enemyIdx]
+			else
+				local s = TrackGeometry.sampleTrackPosition(enemy.totalDistanceTraveled)
+				ex = s.x
+				ez = s.z
+			end
+			for zIdx = 1, #state.trackZones do
+				local zone = state.trackZones[zIdx]
+				if zone.kind == "BountyZone" and zone.remaining > 0 then
+					local dx = ex - zone.x
+					local dz = ez - zone.z
+					if (dx * dx + dz * dz) <= (zone.radius * zone.radius) then
+						state.gold += zone.bonusGold or 0
+						state.dice += zone.bonusDice or 0
+						break
+					end
+				end
+			end
+		end
+
 		table.insert(result.kills, {
 			enemyId = enemy.id,
 			goldAwarded = enemy.killGold,
@@ -1097,10 +1126,11 @@ function CombatLogic.stepCombat(state: MatchState, dt: number, rng: RngFn?): Com
 
 	state.elapsedSeconds += dt
 
-	-- 1. Recompute cached auras only when dirty, and tick tile surges / silences / draft timeout
+	-- 1. Recompute cached auras only when dirty, and tick tile surges / silences / draft timeout / avatar cooldown
 	if state.aurasDirty then
 		CombatLogic.recomputeBoardAuras(state)
 	end
+	AvatarClassLogic.stepAvatarCooldown(state, dt)
 	if state.pendingDraft ~= nil then
 		state.pendingDraft.remainingSeconds -= dt
 		if state.pendingDraft.remainingSeconds <= 0 then

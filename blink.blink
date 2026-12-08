@@ -228,6 +228,10 @@ struct MatchSnapshotPayload {
     BountyTimerRemaining: f32,
     MissionsCompletedMask: u8,
     MissionTotalCount: u8,
+    AvatarClassId: ClassIdEnum,
+    AvatarTileIndex: u8,
+    AvatarSkillCooldown: f32,
+    AvatarSkillCooldownMax: f32,
     ElapsedSeconds: f32,
     NextWaveCountdown: f32,
     OverflowCountdown: f32,
@@ -420,6 +424,19 @@ event SelectDraftPick {
 }
 
 event TriggerBounty {
+    From: Client,
+    Type: Reliable,
+    Call: SingleSync,
+}
+
+event MoveAvatar {
+    From: Client,
+    Type: Reliable,
+    Call: SingleSync,
+    Data: TileIndexPayload,
+}
+
+event CastAvatarSkill {
     From: Client,
     Type: Reliable,
     Call: SingleSync,

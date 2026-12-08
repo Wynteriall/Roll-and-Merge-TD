@@ -202,8 +202,12 @@ function MatchLogic.placeUnitOrGrantDice(
 	return nil
 end
 
-function MatchLogic.createInitialState(): MatchState
+function MatchLogic.createInitialState(classId: MatchTypes.ClassId?): MatchState
 	local tiles: { [number]: TileState? } = {}
+	local resolvedClass: MatchTypes.ClassId = if classId ~= nil
+		then classId
+		else "Tactician" :: MatchTypes.ClassId
+	local classDef = GameConfig.getClassDef(resolvedClass)
 	return {
 		status = "Active",
 		endReason = "None",
@@ -222,6 +226,10 @@ function MatchLogic.createInitialState(): MatchState
 		bountyTimerMax = 0,
 		completedMissions = {},
 		consecutiveCommonSummons = 0,
+		avatarClassId = resolvedClass,
+		avatarTileIndex = GameConfig.AVATAR_DEFAULT_TILE,
+		avatarSkillCooldown = 0,
+		avatarSkillCooldownMax = classDef.cooldownSeconds,
 		elapsedSeconds = 0,
 		nextWaveCountdown = GameConfig.INITIAL_WAVE_PREP_SECONDS,
 		pendingWaveSpawns = 0,
@@ -250,8 +258,8 @@ function MatchLogic.createInitialState(): MatchState
 	}
 end
 
-function MatchLogic.resetMatchState(): MatchState
-	return MatchLogic.createInitialState()
+function MatchLogic.resetMatchState(classId: MatchTypes.ClassId?): MatchState
+	return MatchLogic.createInitialState(classId)
 end
 
 function MatchLogic.tickDiceGenerator(state: MatchState, dt: number): number

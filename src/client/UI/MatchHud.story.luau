@@ -38,9 +38,11 @@ return {
 		end)
 		local scaleSource = Vide.source(1)
 		local fpsSource = Vide.source("60 FPS | 32 ms")
+		local avatarMoveModeSource = Vide.source(false)
 		return MatchHud({
 			matchState = stateDerived,
 			selectedTile = selectedDerived,
+			avatarMoveMode = avatarMoveModeSource,
 			settings = settingsSource,
 			settingsOpen = settingsOpenDerived,
 			viewportScale = scaleSource,
@@ -52,6 +54,10 @@ return {
 			onPurchaseUpgrade = function() end,
 			onSelectDraftPick = function() end,
 			onTriggerBounty = function() end,
+			onCastAvatarSkill = function() end,
+			onToggleAvatarMoveMode = function()
+				avatarMoveModeSource(not avatarMoveModeSource())
+			end,
 			onRestart = function() end,
 			onReturnToLobby = function() end,
 			onToggleSettings = function()

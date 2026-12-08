@@ -56,6 +56,10 @@ export type ClientMatchView = {
 	bountyTimerRemaining: number,
 	missionsCompletedMask: number,
 	missionTotalCount: number,
+	avatarClassId: MatchTypes.ClassId,
+	avatarTileIndex: number,
+	avatarSkillCooldown: number,
+	avatarSkillCooldownMax: number,
 	elapsedSeconds: number,
 	nextWaveCountdown: number,
 	overflowCountdown: number,
@@ -114,6 +118,10 @@ local function createDefaultView(): ClientMatchView
 		bountyTimerRemaining = 0,
 		missionsCompletedMask = 0,
 		missionTotalCount = #GameConfig.IN_MATCH_MISSIONS,
+		avatarClassId = "Tactician",
+		avatarTileIndex = GameConfig.AVATAR_DEFAULT_TILE,
+		avatarSkillCooldown = 0,
+		avatarSkillCooldownMax = GameConfig.AVATAR_SKILL_COOLDOWN,
 		elapsedSeconds = 0,
 		nextWaveCountdown = GameConfig.INITIAL_WAVE_PREP_SECONDS,
 		overflowCountdown = 0,
@@ -142,6 +150,7 @@ local started = false
 MatchStateController.matchStateAtom = Charm.atom(createDefaultView())
 MatchStateController.profileSummaryAtom = Charm.atom(nil :: ProfileSummaryView?)
 MatchStateController.selectedTileAtom = Charm.atom(nil :: number?)
+MatchStateController.avatarMoveModeAtom = Charm.atom(false)
 MatchStateController.draggingFromTileAtom = Charm.atom(nil :: number?)
 MatchStateController.hoveredDragTargetAtom = Charm.atom(nil :: number?)
 
@@ -157,6 +166,7 @@ local function resetLocalMatchState(): ()
 	latestEnemies = {}
 	latestEnemiesById = {}
 	MatchStateController.selectedTileAtom(nil)
+	MatchStateController.avatarMoveModeAtom(false)
 	MatchStateController.draggingFromTileAtom(nil)
 	MatchStateController.hoveredDragTargetAtom(nil)
 	MatchStateController.matchStateAtom(createDefaultView())
@@ -216,6 +226,10 @@ local function applySnapshot(payload: NetTypes.MatchSnapshotPayload): ()
 		bountyTimerRemaining = payload.BountyTimerRemaining,
 		missionsCompletedMask = payload.MissionsCompletedMask,
 		missionTotalCount = payload.MissionTotalCount,
+		avatarClassId = payload.AvatarClassId,
+		avatarTileIndex = payload.AvatarTileIndex,
+		avatarSkillCooldown = payload.AvatarSkillCooldown,
+		avatarSkillCooldownMax = payload.AvatarSkillCooldownMax,
 		elapsedSeconds = payload.ElapsedSeconds,
 		nextWaveCountdown = payload.NextWaveCountdown,
 		overflowCountdown = payload.OverflowCountdown,
@@ -352,6 +366,21 @@ function MatchStateController.triggerBounty(): ()
 	NetClient.TriggerBounty.Fire()
 end
 
+function MatchStateController.moveAvatar(tileIndex: number): ()
+	MatchStateController.avatarMoveModeAtom(false)
+	NetClient.MoveAvatar.Fire({
+		TileIndex = tileIndex,
+	})
+end
+
+function MatchStateController.castAvatarSkill(): ()
+	NetClient.CastAvatarSkill.Fire()
+end
+
+function MatchStateController.toggleAvatarMoveMode(): ()
+	MatchStateController.avatarMoveModeAtom(not MatchStateController.avatarMoveModeAtom())
+end
+
 function MatchStateController.restartMatch(): ()
 	MatchStateController.selectedTileAtom(nil)
 	MatchStateController.setDragState(nil, nil)
@@ -435,6 +464,8 @@ if __STUDIO_DEV__ ~= false and RunService:IsStudio() then
 		purchaseUpgrade = MatchStateController.purchaseUpgrade,
 		selectDraftPick = MatchStateController.selectDraftPick,
 		triggerBounty = MatchStateController.triggerBounty,
+		moveAvatar = MatchStateController.moveAvatar,
+		castAvatarSkill = MatchStateController.castAvatarSkill,
 		restartMatch = MatchStateController.restartMatch,
 	})
 end

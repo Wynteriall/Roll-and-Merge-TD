@@ -154,6 +154,7 @@ function HudController.Start(): ()
 	local unmount = Vide.mount(function()
 		local matchState = VideCharm.useAtom(MatchStateController.matchStateAtom)
 		local selectedTile = VideCharm.useAtom(MatchStateController.selectedTileAtom)
+		local avatarMoveMode = VideCharm.useAtom(MatchStateController.avatarMoveModeAtom)
 		local settings = VideCharm.useAtom(SettingsController.settingsAtom)
 		local settingsOpen = VideCharm.useAtom(SettingsController.settingsOpenAtom)
 
@@ -168,6 +169,7 @@ function HudController.Start(): ()
 		return MatchHud({
 			matchState = matchState,
 			selectedTile = selectedTile,
+			avatarMoveMode = avatarMoveMode,
 			settings = settings,
 			settingsOpen = settingsOpen,
 			viewportScale = effectiveScale,
@@ -181,6 +183,8 @@ function HudController.Start(): ()
 			end,
 			onSelectDraftPick = MatchStateController.selectDraftPick,
 			onTriggerBounty = MatchStateController.triggerBounty,
+			onCastAvatarSkill = MatchStateController.castAvatarSkill,
+			onToggleAvatarMoveMode = MatchStateController.toggleAvatarMoveMode,
 			onRestart = MatchStateController.restartMatch,
 			onReturnToLobby = SessionController.requestReturnToLobby,
 			onToggleSettings = SettingsController.toggleOpen,

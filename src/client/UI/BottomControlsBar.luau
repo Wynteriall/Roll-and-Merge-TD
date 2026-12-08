@@ -14,7 +14,10 @@ type ClientMatchView = MatchStateController.ClientMatchView
 export type BottomControlsBarProps = {
 	matchState: () -> ClientMatchView,
 	upgradesOpen: () -> boolean,
+	avatarMoveMode: () -> boolean,
 	onSummon: () -> (),
+	onCastAvatarSkill: () -> (),
+	onToggleAvatarMoveMode: () -> (),
 	onToggleUpgrades: () -> (),
 }
 
@@ -25,6 +28,11 @@ local function BottomControlsBar(props: BottomControlsBarProps): Frame
 
 	local function summonEnabled(): boolean
 		return MatchLogic.canSummon(HudHelpers.asReadView(matchState()))
+	end
+
+	local function skillReady(): boolean
+		local s = matchState()
+		return s.status == "Active" and s.avatarSkillCooldown <= 0
 	end
 
 	return create("Frame")({
@@ -109,18 +117,38 @@ local function BottomControlsBar(props: BottomControlsBarProps): Frame
 		}),
 
 		create("TextButton")({
-			Name = "ChampionsSoonButton",
+			Name = "AvatarSkillButton",
 			LayoutOrder = 2,
-			Size = UDim2.fromOffset(180, Theme.Touch.MinTargetPx),
-			BackgroundColor3 = Theme.Colors.SurfaceHover,
+			Size = UDim2.fromOffset(150, Theme.Touch.MinTargetPx),
+			BackgroundColor3 = function()
+				return if skillReady() then Theme.Colors.Success else Theme.Colors.SurfaceHover
+			end,
 			BorderSizePixel = 0,
-			AutoButtonColor = false,
+			AutoButtonColor = skillReady,
 			Active = true,
 			Font = Theme.Typography.HeadingFont,
 			TextSize = Theme.Typography.CaptionSize,
-			TextColor3 = Theme.Colors.TextSecondary,
+			TextColor3 = function()
+				return if skillReady() then Theme.Colors.Background else Theme.Colors.TextSecondary
+			end,
 			TextWrapped = true,
-			Text = "CHAMPIONS\n(Coming Soon)",
+			Text = function()
+				local s = matchState()
+				local def = GameConfig.getClassDef(s.avatarClassId)
+				if s.avatarSkillCooldown > 0 then
+					return string.format(
+						"%s\nCD %.0fs",
+						string.upper(def.activeName),
+						math.ceil(s.avatarSkillCooldown)
+					)
+				end
+				return string.format("%s\nREADY", string.upper(def.activeName))
+			end,
+			Activated = function()
+				if skillReady() then
+					props.onCastAvatarSkill()
+				end
+			end,
 
 			create("UIFlexItem")({
 				FlexMode = Enum.UIFlexMode.Fill,
@@ -137,8 +165,47 @@ local function BottomControlsBar(props: BottomControlsBarProps): Frame
 		}),
 
 		create("TextButton")({
-			Name = "UpgradesToggleButton",
+			Name = "MoveAvatarButton",
 			LayoutOrder = 3,
+			Size = UDim2.fromOffset(112, Theme.Touch.MinTargetPx),
+			BackgroundColor3 = function()
+				return if props.avatarMoveMode()
+					then Theme.Colors.Accent
+					else Theme.Colors.SurfaceHover
+			end,
+			BorderSizePixel = 0,
+			Active = true,
+			Font = Theme.Typography.HeadingFont,
+			TextSize = Theme.Typography.CaptionSize,
+			TextColor3 = function()
+				return if props.avatarMoveMode()
+					then Theme.Colors.Background
+					else Theme.Colors.TextPrimary
+			end,
+			TextWrapped = true,
+			Text = function()
+				local s = matchState()
+				return if props.avatarMoveMode()
+					then "TAP TILE\nTO MOVE"
+					else string.format("AVATAR\nT%d", s.avatarTileIndex)
+			end,
+			Activated = function()
+				props.onToggleAvatarMoveMode()
+			end,
+
+			create("UICorner")({
+				CornerRadius = Theme.Radii.Small,
+			}),
+
+			create("UIStroke")({
+				Color = Theme.Colors.Border,
+				Thickness = 1,
+			}),
+		}),
+
+		create("TextButton")({
+			Name = "UpgradesToggleButton",
+			LayoutOrder = 4,
 			Size = UDim2.fromOffset(148, Theme.Touch.MinTargetPx),
 			BackgroundColor3 = function()
 				return if props.upgradesOpen()

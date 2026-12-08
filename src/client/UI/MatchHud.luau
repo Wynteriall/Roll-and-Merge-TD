@@ -26,6 +26,7 @@ type SettingsTab = PlayerSettings.SettingsTab
 export type MatchHudProps = {
 	matchState: () -> ClientMatchView,
 	selectedTile: () -> number?,
+	avatarMoveMode: () -> boolean,
 	settings: () -> PlayerSettingsData,
 	settingsOpen: () -> boolean,
 	viewportScale: () -> number,
@@ -37,6 +38,8 @@ export type MatchHudProps = {
 	onPurchaseUpgrade: (UpgradeTrack) -> (),
 	onSelectDraftPick: (number) -> (),
 	onTriggerBounty: () -> (),
+	onCastAvatarSkill: () -> (),
+	onToggleAvatarMoveMode: () -> (),
 	onRestart: () -> (),
 	onReturnToLobby: () -> (),
 	onToggleSettings: () -> (),
@@ -123,7 +126,10 @@ local function MatchHud(props: MatchHudProps): Frame
 			BottomControlsBar({
 				matchState = props.matchState,
 				upgradesOpen = upgradesOpen,
+				avatarMoveMode = props.avatarMoveMode,
 				onSummon = props.onSummon,
+				onCastAvatarSkill = props.onCastAvatarSkill,
+				onToggleAvatarMoveMode = props.onToggleAvatarMoveMode,
 				onToggleUpgrades = function()
 					upgradesOpen(not upgradesOpen())
 				end,

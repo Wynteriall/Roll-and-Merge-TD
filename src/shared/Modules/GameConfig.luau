@@ -211,6 +211,75 @@ GameConfig.IN_MATCH_MISSIONS = table.freeze({
 	}),
 }) :: { InMatchMissionConfig }
 
+export type ClassConfig = {
+	id: MatchTypes.ClassId,
+	displayName: string,
+	passiveName: string,
+	activeName: string,
+	cooldownSeconds: number,
+	rangeBonus: number,
+	bossDamageBonus: number,
+	attackSpeedBonus: number,
+	procRateBonus: number,
+	accentColor: MatchTypes.RgbColor,
+}
+
+GameConfig.AVATAR_DEFAULT_TILE = 15
+GameConfig.AVATAR_SKILL_COOLDOWN = 18
+GameConfig.TACTICIAN_PUSHBACK_STUDS = 10
+GameConfig.TACTICIAN_ROOT_DURATION = 1.2
+GameConfig.BREAKER_SHIELD_CRACK_RATIO = 0.35
+GameConfig.BREAKER_WOUNDED_STACKS = 2
+GameConfig.BREAKER_WOUNDED_DURATION = 6.0
+GameConfig.BROKER_ZONE_RADIUS = 8.5
+GameConfig.BROKER_ZONE_DURATION = 6.0
+GameConfig.BROKER_ZONE_BONUS_GOLD = 5
+GameConfig.BROKER_ZONE_BONUS_DICE = 1
+
+local CLASS_DEFS: { [MatchTypes.ClassId]: ClassConfig } = table.freeze({
+	Tactician = table.freeze({
+		id = "Tactician" :: MatchTypes.ClassId,
+		displayName = "Tactician",
+		passiveName = "Tactical Sightline",
+		activeName = "Repulse Pulse",
+		cooldownSeconds = GameConfig.AVATAR_SKILL_COOLDOWN,
+		rangeBonus = 4.5,
+		bossDamageBonus = 0,
+		attackSpeedBonus = 0,
+		procRateBonus = 0.12,
+		accentColor = table.freeze({ r = 56, g = 189, b = 248 }),
+	}),
+	Breaker = table.freeze({
+		id = "Breaker" :: MatchTypes.ClassId,
+		displayName = "Breaker",
+		passiveName = "Siege Captain",
+		activeName = "Shield Crack",
+		cooldownSeconds = GameConfig.AVATAR_SKILL_COOLDOWN,
+		rangeBonus = 0,
+		bossDamageBonus = 0.35,
+		attackSpeedBonus = 0,
+		procRateBonus = 0,
+		accentColor = table.freeze({ r = 239, g = 68, b = 68 }),
+	}),
+	Broker = table.freeze({
+		id = "Broker" :: MatchTypes.ClassId,
+		displayName = "Broker",
+		passiveName = "Overclocked Ledger",
+		activeName = "Bounty Zone",
+		cooldownSeconds = GameConfig.AVATAR_SKILL_COOLDOWN,
+		rangeBonus = 0,
+		bossDamageBonus = 0,
+		attackSpeedBonus = 0.20,
+		procRateBonus = 0.15,
+		accentColor = table.freeze({ r = 250, g = 204, b = 21 }),
+	}),
+})
+GameConfig.CLASS_DEFS = CLASS_DEFS
+
+function GameConfig.getClassDef(classId: MatchTypes.ClassId): ClassConfig
+	return CLASS_DEFS[classId] or CLASS_DEFS["Tactician" :: MatchTypes.ClassId]
+end
+
 -- Combat constants
 GameConfig.EMP_SHIELD_BONUS_DEFAULT = 2.0
 GameConfig.WOUNDED_PHYSICAL_AMP_PER_STACK = 0.15

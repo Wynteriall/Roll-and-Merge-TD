@@ -112,6 +112,8 @@ local basicShotCounter = 0
 local selectionHighlight: Part? = nil
 local dragTargetHighlight: Part? = nil
 local rangeRingPart: Part? = nil
+local avatarMarkerBody: Part? = nil
+local avatarMarkerRing: Part? = nil
 
 local function toColor3(rgb: RgbColor): Color3
 	return Color3.fromRGB(rgb.r, rgb.g, rgb.b)
@@ -356,6 +358,20 @@ local function createIndicators(parent: Instance): ()
 	ring.Transparency = 0.78
 	ring.Parent = parent
 	rangeRingPart = ring
+
+	local avatarBody =
+		makeVisualPart("CommanderAvatarMarker", Vector3.new(1.1, 2.2, 1.1), Enum.Material.Neon)
+	avatarBody.Color = Theme.Colors.Accent
+	avatarBody.Parent = parent
+	avatarMarkerBody = avatarBody
+
+	local avatarRing =
+		makeVisualPart("CommanderAvatarRing", Vector3.new(0.14, 2.4, 2.4), Enum.Material.Neon)
+	avatarRing.Shape = Enum.PartType.Cylinder
+	avatarRing.Color = Theme.Colors.Accent
+	avatarRing.Transparency = 0.35
+	avatarRing.Parent = parent
+	avatarMarkerRing = avatarRing
 end
 
 local function refreshCombatPalette(settings: PlayerSettings.PlayerSettingsData): ()
@@ -494,6 +510,27 @@ local function refreshBoardAndIndicators(): ()
 			dragPart.CFrame = CFrame.new(origin + Vector3.new(pos.x, pos.y + 0.28, pos.z))
 		else
 			dragPart.CFrame = HIDDEN_CFRAME
+		end
+	end
+
+	local avBody = avatarMarkerBody
+	local avRing = avatarMarkerRing
+	if avBody ~= nil and avRing ~= nil then
+		local avIdx = state.avatarTileIndex
+		if avIdx >= 1 and avIdx <= GameConfig.GRID_SIZE then
+			local avPos = TrackGeometry.getTilePosition("Active", avIdx)
+			local classDef = GameConfig.getClassDef(state.avatarClassId)
+			local classColor = toColor3(classDef.accentColor)
+			avBody.Color = classColor
+			avRing.Color = classColor
+			avBody.CFrame =
+				CFrame.new(origin + Vector3.new(avPos.x + 1.35, avPos.y + 1.3, avPos.z + 1.35))
+			avRing.CFrame = CFrame.new(
+				origin + Vector3.new(avPos.x + 1.35, avPos.y + 0.28, avPos.z + 1.35)
+			) * CFrame.Angles(0, 0, math.pi * 0.5)
+		else
+			avBody.CFrame = HIDDEN_CFRAME
+			avRing.CFrame = HIDDEN_CFRAME
 		end
 	end
 end
@@ -744,6 +781,8 @@ local function exitMatchVisuals(): ()
 	selectionHighlight = nil
 	dragTargetHighlight = nil
 	rangeRingPart = nil
+	avatarMarkerBody = nil
+	avatarMarkerRing = nil
 	matchTrove:Clean()
 end
 

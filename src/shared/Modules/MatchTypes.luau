@@ -3,6 +3,7 @@
 
 export type SessionMode = "Lobby" | "Match"
 export type LaunchModeId = "mothership_breach" | "coop_2p" | "coop_4p" | "pvp_arena"
+export type ClassId = "Tactician" | "Breaker" | "Broker"
 
 export type Rarity = "Common" | "Rare" | "Epic" | "Legendary" | "Champion"
 export type Faction = "Vanguard" | "Syndicate" | "FieldOps" | "Catalyst" | "XenoLab"
@@ -143,13 +144,15 @@ export type TileSurgeState = {
 
 export type TrackZoneState = {
 	id: number,
-	kind: "FrostPocket",
+	kind: "FrostPocket" | "BountyZone",
 	x: number,
 	z: number,
 	radius: number,
 	remaining: number,
 	slowPercent: number,
 	slowDuration: number,
+	bonusGold: number?,
+	bonusDice: number?,
 }
 
 export type UpgradeLevels = {
@@ -269,6 +272,10 @@ export type MatchState = {
 	bountyTimerMax: number,
 	completedMissions: { [string]: boolean },
 	consecutiveCommonSummons: number,
+	avatarClassId: ClassId,
+	avatarTileIndex: number,
+	avatarSkillCooldown: number,
+	avatarSkillCooldownMax: number,
 	elapsedSeconds: number,
 	nextWaveCountdown: number,
 	pendingWaveSpawns: number,
