@@ -107,6 +107,7 @@ local shotPool: { ShotPoolSlot } = {}
 local ringPool: { RingPoolSlot } = {}
 local nextShotSlot = 1
 local nextRingSlot = 1
+local basicShotCounter = 0
 
 local selectionHighlight: Part? = nil
 local dragTargetHighlight: Part? = nil
@@ -523,6 +524,18 @@ local function spawnShotBeam(shot: ClientShotEvent): ()
 	if not visualsActive or #shotPool == 0 then
 		return
 	end
+	local settings = SettingsController.settingsAtom()
+	local vfxDensity = settings.vfxDensity
+	if vfxDensity == "Minimal" and not shot.isSkill then
+		return
+	end
+	if vfxDensity == "Reduced" and not shot.isSkill and not shot.isCrit then
+		basicShotCounter += 1
+		if basicShotCounter % 2 == 0 then
+			return
+		end
+	end
+
 	local enemy = MatchStateController.getEnemyById(shot.enemyId)
 	if enemy == nil then
 		return
@@ -550,15 +563,19 @@ local function spawnShotBeam(shot: ClientShotEvent): ()
 	nextShotSlot = (nextShotSlot % #shotPool) + 1
 
 	local beamColor = cachedDamageColors[shot.damageType] or Theme.Colors.Warning
-	local thickness = if shot.isSkill then 0.42 elseif shot.isCrit then 0.32 else 0.2
+	local thickness = if shot.isSkill
+		then 0.46
+		elseif shot.shape == "Line" then 0.34
+		elseif shot.isCrit then 0.32
+		else 0.18
 	slot.part.Color = beamColor
 	slot.part.Size = Vector3.new(thickness, thickness, dist)
 	slot.part.CFrame = CFrame.lookAt(fromVec:Lerp(toVec, 0.5), toVec)
 	slot.expiresAt = now
-		+ (if shot.isSkill then SHOT_DURATION_SECONDS * 1.4 else SHOT_DURATION_SECONDS)
+		+ (if shot.isSkill then SHOT_DURATION_SECONDS * 1.6 else SHOT_DURATION_SECONDS)
 	slot.active = true
 
-	if shot.radius > 0 then
+	if shot.radius > 0 and (shot.isSkill or vfxDensity == "Full") then
 		local ringDuration = if shot.isSkill and shot.damageType == "Elemental"
 			then GameConfig.FROST_POCKET_ZONE_DURATION
 			else RING_DURATION_SECONDS
@@ -568,9 +585,17 @@ local function spawnShotBeam(shot: ClientShotEvent): ()
 			beamColor,
 			ringDuration
 		)
+	elseif shot.isSkill then
+		-- Tech Skill burst indicator even for Single / Line / Chain / MultiTarget skills
+		spawnAoeRing(
+			origin + Vector3.new(targetSample.x, targetSample.y + 0.4, targetSample.z),
+			2.6,
+			beamColor,
+			RING_DURATION_SECONDS
+		)
 	end
 
-	if shot.goldProc > 0 then
+	if shot.goldProc > 0 and vfxDensity ~= "Minimal" then
 		spawnAoeRing(
 			origin + Vector3.new(targetSample.x, targetSample.y + 0.5, targetSample.z),
 			2.0,

@@ -162,6 +162,27 @@ local function placeUnitAutoStack(
 	return nil
 end
 
+local function createEmptyTileAuras(): { [number]: MatchTypes.TileAuraStats }
+	local auras: { [number]: MatchTypes.TileAuraStats } = table.create(GameConfig.GRID_SIZE)
+	for i = 1, GameConfig.GRID_SIZE do
+		auras[i] = {
+			attackBonus = 0,
+			attackSpeedBonus = 0,
+			critChanceBonus = 0,
+			critDamageBonus = 0,
+			energyRechargeBonus = 0,
+			rangeBonus = 0,
+			bossDamageBonus = 0,
+			procRateBonus = 0,
+		}
+	end
+	return auras
+end
+
+function MatchLogic.markAurasDirty(state: MatchState): ()
+	state.aurasDirty = true
+end
+
 function MatchLogic.createInitialState(): MatchState
 	local tiles: { [number]: TileState? } = {}
 	return {
@@ -187,7 +208,10 @@ function MatchLogic.createInitialState(): MatchState
 			HighTierDamage = 1,
 		},
 		tiles = tiles,
+		tileAuras = createEmptyTileAuras(),
 		tileSurges = {},
+		tileSilences = {},
+		aurasDirty = true,
 		trackZones = {},
 		enemies = {},
 	}
@@ -285,6 +309,7 @@ function MatchLogic.summon(state: MatchState, rng: RngFn?): ActionResult
 	end
 
 	state.dice -= GameConfig.SUMMON_COST
+	state.aurasDirty = true
 	return succeed(placedIdx, unitId)
 end
 
@@ -312,6 +337,7 @@ function MatchLogic.moveOrSwapTile(state: MatchState, fromIdx: number, toIdx: nu
 	if toTile == nil then
 		state.tiles[toIdx] = fromTile
 		state.tiles[fromIdx] = nil
+		state.aurasDirty = true
 		return succeed(toIdx, fromTile.unitId)
 	end
 
@@ -330,11 +356,13 @@ function MatchLogic.moveOrSwapTile(state: MatchState, fromIdx: number, toIdx: nu
 		if fromTile.count <= 0 then
 			state.tiles[fromIdx] = nil
 		end
+		state.aurasDirty = true
 		return succeed(toIdx, toTile.unitId)
 	end
 
 	state.tiles[toIdx] = fromTile
 	state.tiles[fromIdx] = toTile
+	state.aurasDirty = true
 	return succeed(toIdx, fromTile.unitId)
 end
 
@@ -385,6 +413,7 @@ function MatchLogic.mergeTile(state: MatchState, tileIdx: number, rng: RngFn?): 
 		if existing ~= nil then
 			table.insert(existing.units, MatchLogic.createUnitInstance())
 			existing.count = #existing.units
+			state.aurasDirty = true
 			return succeed(stackIdx, rolledUnit)
 		end
 	end
@@ -394,6 +423,7 @@ function MatchLogic.mergeTile(state: MatchState, tileIdx: number, rng: RngFn?): 
 		count = 1,
 		units = { MatchLogic.createUnitInstance() },
 	}
+	state.aurasDirty = true
 	return succeed(tileIdx, rolledUnit)
 end
 
@@ -474,12 +504,14 @@ function MatchLogic.peelRerollTile(state: MatchState, tileIdx: number, rng: RngF
 		tile.unitId = chosenUnit
 		tile.units = { MatchLogic.createUnitInstance() }
 		tile.count = 1
+		state.aurasDirty = true
 		return succeed(tileIdx, chosenUnit)
 	end
 
 	table.remove(tile.units)
 	tile.count = #tile.units
 	local placedIdx = placeUnitAutoStack(state, chosenUnit)
+	state.aurasDirty = true
 	return succeed(placedIdx, chosenUnit)
 end
 
@@ -505,6 +537,7 @@ function MatchLogic.sellTileUnit(state: MatchState, tileIdx: number): ActionResu
 	if tile.count <= 0 then
 		state.tiles[tileIdx] = nil
 	end
+	state.aurasDirty = true
 	return succeed(tileIdx, unitId)
 end
 

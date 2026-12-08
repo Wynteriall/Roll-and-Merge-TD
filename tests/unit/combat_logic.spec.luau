@@ -328,6 +328,7 @@ test.suite("CombatLogic", function()
 			state.tiles[1] = nil
 			state.tiles[14] = makeTile("C5_Relay", 1)
 			state.tiles[15] = nil
+			MatchLogic.markAurasDirty(state)
 			state.enemies = { makeEnemy(1, 100, nearDist, { shield = 10 }) }
 			CombatLogic.stepCombat(state, 0.05, makeConstRng(0.99))
 			check.equal(state.enemies[1].shield, 0)

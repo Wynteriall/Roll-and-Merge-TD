@@ -49,6 +49,27 @@ export type RgbColor = {
 	b: number,
 }
 
+export type UnitAuraConfig = {
+	radiusTiles: number,
+	includeSelf: boolean,
+	attackBonus: number,
+	attackSpeedBonus: number,
+	critChanceBonus: number,
+	critDamageBonus: number,
+	energyRechargeBonus: number,
+}
+
+export type TileAuraStats = {
+	attackBonus: number,
+	attackSpeedBonus: number,
+	critChanceBonus: number,
+	critDamageBonus: number,
+	energyRechargeBonus: number,
+	rangeBonus: number,
+	bossDamageBonus: number,
+	procRateBonus: number,
+}
+
 export type UnitDefinition = {
 	id: UnitId,
 	displayName: string,
@@ -64,6 +85,12 @@ export type UnitDefinition = {
 	shape: AttackShape,
 	targeting: TargetingMode,
 	splashRadius: number,
+	chainTargets: number?,
+	chainRadius: number?,
+	chainFalloff: number?,
+	multiTargetCount: number?,
+	lineWidth: number?,
+	auraConfig: UnitAuraConfig?,
 	critChance: number,
 	critMult: number,
 	bossDamageMult: number,
@@ -99,6 +126,10 @@ export type TileState = {
 export type TileSurgeState = {
 	remaining: number,
 	attackSpeedBonus: number,
+	attackBonus: number?,
+	critChanceBonus: number?,
+	critDamageBonus: number?,
+	energyRechargeBonus: number?,
 }
 
 export type TrackZoneState = {
@@ -221,7 +252,10 @@ export type MatchState = {
 	boardUnitCap: number,
 	upgrades: UpgradeLevels,
 	tiles: { [number]: TileState? },
+	tileAuras: { [number]: TileAuraStats },
 	tileSurges: { [number]: TileSurgeState? },
+	tileSilences: { [number]: number? },
+	aurasDirty: boolean,
 	trackZones: { TrackZoneState },
 	enemies: { EnemyState },
 }

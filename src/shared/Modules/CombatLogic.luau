@@ -147,21 +147,81 @@ function CombatLogic.computeDebuffMask(debuffs: EnemyDebuffState): number
 	return mask
 end
 
-function CombatLogic.getTileAttackSpeedMultiplier(state: MatchState, tileIndex: number): number
-	local col1, row1 = getTileColRow(tileIndex)
-	local bonus = 0
+local function zeroAuraStats(stats: MatchTypes.TileAuraStats): ()
+	stats.attackBonus = 0
+	stats.attackSpeedBonus = 0
+	stats.critChanceBonus = 0
+	stats.critDamageBonus = 0
+	stats.energyRechargeBonus = 0
+	stats.rangeBonus = 0
+	stats.bossDamageBonus = 0
+	stats.procRateBonus = 0
+end
 
-	for otherIdx = 1, GameConfig.GRID_SIZE do
-		if otherIdx ~= tileIndex then
-			local otherTile = state.tiles[otherIdx]
-			if otherTile ~= nil and otherTile.unitId == "C5_Relay" and otherTile.count > 0 then
-				local col2, row2 = getTileColRow(otherIdx)
-				if math.max(math.abs(col1 - col2), math.abs(row1 - row2)) <= 1 then
-					bonus += otherTile.count * GameConfig.RELAY_ADJACENT_AS_BONUS
+function CombatLogic.recomputeBoardAuras(state: MatchState): ()
+	for i = 1, GameConfig.GRID_SIZE do
+		local entry = state.tileAuras[i]
+		if entry == nil then
+			entry = {
+				attackBonus = 0,
+				attackSpeedBonus = 0,
+				critChanceBonus = 0,
+				critDamageBonus = 0,
+				energyRechargeBonus = 0,
+				rangeBonus = 0,
+				bossDamageBonus = 0,
+				procRateBonus = 0,
+			}
+			state.tileAuras[i] = entry
+		else
+			zeroAuraStats(entry)
+		end
+	end
+
+	for srcIdx = 1, GameConfig.GRID_SIZE do
+		local tile = state.tiles[srcIdx]
+		if tile ~= nil and tile.count > 0 then
+			local def = GameConfig.getUnitDef(tile.unitId)
+			local cfg = def.auraConfig
+			if cfg ~= nil then
+				local col1, row1 = getTileColRow(srcIdx)
+				local mult = tile.count
+				for dstIdx = 1, GameConfig.GRID_SIZE do
+					if cfg.includeSelf or dstIdx ~= srcIdx then
+						local col2, row2 = getTileColRow(dstIdx)
+						if
+							math.max(math.abs(col1 - col2), math.abs(row1 - row2))
+							<= cfg.radiusTiles
+						then
+							local dst = state.tileAuras[dstIdx]
+							dst.attackBonus += cfg.attackBonus * mult
+							dst.attackSpeedBonus += cfg.attackSpeedBonus * mult
+							dst.critChanceBonus += cfg.critChanceBonus * mult
+							dst.critDamageBonus += cfg.critDamageBonus * mult
+							dst.energyRechargeBonus += cfg.energyRechargeBonus * mult
+						end
+					end
 				end
 			end
 		end
 	end
+
+	state.aurasDirty = false
+end
+
+function CombatLogic.getTileAuraStats(
+	state: MatchState,
+	tileIndex: number
+): MatchTypes.TileAuraStats
+	if state.aurasDirty or state.tileAuras[tileIndex] == nil then
+		CombatLogic.recomputeBoardAuras(state)
+	end
+	return state.tileAuras[tileIndex]
+end
+
+function CombatLogic.getTileAttackSpeedMultiplier(state: MatchState, tileIndex: number): number
+	local aura = CombatLogic.getTileAuraStats(state, tileIndex)
+	local bonus = aura.attackSpeedBonus
 
 	local surge = state.tileSurges[tileIndex]
 	if surge ~= nil and surge.remaining > 0 then
@@ -170,6 +230,223 @@ function CombatLogic.getTileAttackSpeedMultiplier(state: MatchState, tileIndex: 
 
 	bonus = math.min(bonus, GameConfig.MAX_ATTACK_SPEED_BONUS)
 	return 1 + bonus
+end
+
+function CombatLogic.getTileEnergyRechargeMultiplier(state: MatchState, tileIndex: number): number
+	local aura = CombatLogic.getTileAuraStats(state, tileIndex)
+	local bonus = aura.energyRechargeBonus
+
+	local surge = state.tileSurges[tileIndex]
+	if surge ~= nil and surge.remaining > 0 and surge.energyRechargeBonus ~= nil then
+		bonus += surge.energyRechargeBonus
+	end
+
+	bonus = math.min(bonus, GameConfig.MAX_ENERGY_RECHARGE_BONUS)
+	return math.max(0.1, 1 + bonus)
+end
+
+function CombatLogic.applyEnergyDrain(state: MatchState, tileIndex: number, amount: number): boolean
+	if amount <= 0 then
+		return false
+	end
+	local tile = state.tiles[tileIndex]
+	if tile == nil or tile.count <= 0 then
+		return false
+	end
+	local def = GameConfig.getUnitDef(tile.unitId)
+	if def.energyCost <= 0 then
+		return false
+	end
+	for i = 1, tile.count do
+		local unitInst = tile.units[i]
+		if unitInst ~= nil then
+			unitInst.energy = math.max(0, unitInst.energy - amount)
+		end
+	end
+	return true
+end
+
+function CombatLogic.applyTileSilence(
+	state: MatchState,
+	tileIndex: number,
+	duration: number
+): boolean
+	if duration <= 0 then
+		return false
+	end
+	local tile = state.tiles[tileIndex]
+	if tile == nil or tile.count <= 0 then
+		return false
+	end
+	local def = GameConfig.getUnitDef(tile.unitId)
+	if def.energyCost <= 0 then
+		return false
+	end
+	local existing = state.tileSilences[tileIndex] or 0
+	state.tileSilences[tileIndex] = math.max(existing, duration)
+	return true
+end
+
+function CombatLogic.selectTargetsForShape(
+	state: MatchState,
+	enemyX: { number },
+	enemyZ: { number },
+	tileX: number,
+	tileZ: number,
+	primaryIdx: number,
+	def: UnitDefinition
+): { number }
+	local enemies = state.enemies
+	local enemyCount = #enemies
+	if primaryIdx < 1 or primaryIdx > enemyCount or enemies[primaryIdx].hp <= 0 then
+		return {}
+	end
+
+	local shape = def.shape
+	if shape == "Single" then
+		return { primaryIdx }
+	end
+
+	if shape == "Splash" then
+		local cx = enemyX[primaryIdx]
+		local cz = enemyZ[primaryIdx]
+		local radius = def.splashRadius
+		local radiusSq = radius * radius
+		local hits: { number } = {}
+		for eIdx = 1, enemyCount do
+			if enemies[eIdx].hp > 0 then
+				local dx = enemyX[eIdx] - cx
+				local dz = enemyZ[eIdx] - cz
+				if (dx * dx + dz * dz) <= radiusSq then
+					table.insert(hits, eIdx)
+				end
+			end
+		end
+		return hits
+	end
+
+	if shape == "Line" then
+		local dxLine = enemyX[primaryIdx] - tileX
+		local dzLine = enemyZ[primaryIdx] - tileZ
+		local len = math.sqrt(dxLine * dxLine + dzLine * dzLine)
+		if len < 1e-5 then
+			return { primaryIdx }
+		end
+		local dirX = dxLine / len
+		local dirZ = dzLine / len
+		local maxLen = math.max(def.range, len)
+		local halfWidth = (
+			if def.lineWidth ~= nil then def.lineWidth else GameConfig.DEFAULT_LINE_WIDTH
+		) * 0.5
+
+		local hits: { number } = { primaryIdx }
+		for eIdx = 1, enemyCount do
+			if eIdx ~= primaryIdx and enemies[eIdx].hp > 0 then
+				local rx = enemyX[eIdx] - tileX
+				local rz = enemyZ[eIdx] - tileZ
+				local proj = rx * dirX + rz * dirZ
+				if proj >= 0 and proj <= maxLen then
+					local perp = math.abs(rx * dirZ - rz * dirX)
+					if perp <= halfWidth then
+						table.insert(hits, eIdx)
+					end
+				end
+			end
+		end
+		return hits
+	end
+
+	if shape == "Chain" then
+		local maxTargets = if def.chainTargets ~= nil
+			then def.chainTargets
+			else GameConfig.DEFAULT_CHAIN_TARGETS
+		local chainRadius = if def.chainRadius ~= nil
+			then def.chainRadius
+			else GameConfig.DEFAULT_CHAIN_RADIUS
+		local chainRadiusSq = chainRadius * chainRadius
+
+		local hits: { number } = { primaryIdx }
+		local visited: { [number]: boolean } = { [primaryIdx] = true }
+		local curIdx = primaryIdx
+
+		while #hits < maxTargets do
+			local cx = enemyX[curIdx]
+			local cz = enemyZ[curIdx]
+			local bestNext: number? = nil
+			local bestDistSq = math.huge
+			local bestProgress = -1
+
+			for eIdx = 1, enemyCount do
+				if not visited[eIdx] and enemies[eIdx].hp > 0 then
+					local dx = enemyX[eIdx] - cx
+					local dz = enemyZ[eIdx] - cz
+					local dSq = dx * dx + dz * dz
+					if dSq <= chainRadiusSq then
+						local prog = enemies[eIdx].totalDistanceTraveled
+						if
+							dSq < bestDistSq - 1e-4
+							or (math.abs(dSq - bestDistSq) <= 1e-4 and prog > bestProgress)
+						then
+							bestDistSq = dSq
+							bestProgress = prog
+							bestNext = eIdx
+						end
+					end
+				end
+			end
+
+			if bestNext == nil then
+				break
+			end
+			visited[bestNext] = true
+			table.insert(hits, bestNext)
+			curIdx = bestNext
+		end
+		return hits
+	end
+
+	-- MultiTarget: pick up to multiTargetCount distinct in-range enemies ordered by targeting priority
+	local maxCount = if def.multiTargetCount ~= nil
+		then def.multiTargetCount
+		else GameConfig.DEFAULT_MULTI_TARGET_COUNT
+	local rangeSq = def.range * def.range
+	local hits: { number } = { primaryIdx }
+	local visited: { [number]: boolean } = { [primaryIdx] = true }
+
+	while #hits < maxCount do
+		local bestIdx: number? = nil
+		local bestScore = -1
+		local bestProgress = -1
+		for eIdx = 1, enemyCount do
+			if not visited[eIdx] and enemies[eIdx].hp > 0 then
+				local dx = enemyX[eIdx] - tileX
+				local dz = enemyZ[eIdx] - tileZ
+				if (dx * dx + dz * dz) <= rangeSq then
+					local e = enemies[eIdx]
+					local score = if def.targeting == "First"
+						then e.totalDistanceTraveled
+						elseif def.targeting == "BossPriority" then (if e.isBoss
+							then 1e12
+							else 0) + e.hp + e.shield
+						else e.hp + e.shield
+					if
+						score > bestScore
+						or (score == bestScore and e.totalDistanceTraveled > bestProgress)
+					then
+						bestScore = score
+						bestProgress = e.totalDistanceTraveled
+						bestIdx = eIdx
+					end
+				end
+			end
+		end
+		if bestIdx == nil then
+			break
+		end
+		visited[bestIdx] = true
+		table.insert(hits, bestIdx)
+	end
+	return hits
 end
 
 local function spawnOneEnemy(state: MatchState): ()
@@ -640,13 +917,35 @@ local function applyDamageToEnemy(
 	breaksFreeze: boolean?,
 	enemyX: { number }?,
 	enemyZ: { number }?,
-	enemyIdx: number?
+	enemyIdx: number?,
+	tileIdx: number?
 ): (number, boolean)
+	local critChance = def.critChance
+	local critMult = def.critMult
+	local bossMult = def.bossDamageMult
+	if tileIdx ~= nil then
+		local aura = state.tileAuras[tileIdx]
+		if aura ~= nil then
+			critChance += aura.critChanceBonus
+			critMult += aura.critDamageBonus
+			bossMult += aura.bossDamageBonus
+		end
+		local surge = state.tileSurges[tileIdx]
+		if surge ~= nil and surge.remaining > 0 then
+			if surge.critChanceBonus ~= nil then
+				critChance += surge.critChanceBonus
+			end
+			if surge.critDamageBonus ~= nil then
+				critMult += surge.critDamageBonus
+			end
+		end
+	end
+	critChance = math.min(GameConfig.MAX_CRIT_CHANCE, math.max(0, critChance))
 	return CombatLogic.applyTypedDamage(state, enemy, rawDamage, def.damageType, {
-		bossDamageMult = def.bossDamageMult,
+		bossDamageMult = bossMult,
 		empShieldMult = def.empShieldMult,
-		critChance = def.critChance,
-		critMult = def.critMult,
+		critChance = critChance,
+		critMult = critMult,
 		breaksFreeze = breaksFreeze,
 	}, result, rng, enemyX, enemyZ, enemyIdx)
 end
@@ -662,7 +961,8 @@ local function applySplashDamage(
 	def: UnitDefinition,
 	result: CombatStepResult,
 	rng: RngFn?,
-	onHit: ((EnemyState) -> ())?
+	onHit: ((EnemyState) -> ())?,
+	tileIdx: number?
 ): (number, boolean)
 	local radiusSq = radius * radius
 	local totalDamage = 0
@@ -684,7 +984,8 @@ local function applySplashDamage(
 					false,
 					enemyX,
 					enemyZ,
-					eIdx
+					eIdx,
+					tileIdx
 				)
 				totalDamage += applied
 				if isCrit then
@@ -707,13 +1008,25 @@ function CombatLogic.stepCombat(state: MatchState, dt: number, rng: RngFn?): Com
 
 	state.elapsedSeconds += dt
 
-	-- 1. Tick tile surges
+	-- 1. Recompute cached auras only when dirty, and tick tile surges / silences
+	if state.aurasDirty then
+		CombatLogic.recomputeBoardAuras(state)
+	end
 	for tileIdx = 1, GameConfig.GRID_SIZE do
 		local surge = state.tileSurges[tileIdx]
 		if surge ~= nil then
 			surge.remaining -= dt
 			if surge.remaining <= 0 then
 				state.tileSurges[tileIdx] = nil
+			end
+		end
+		local silence = state.tileSilences[tileIdx]
+		if silence ~= nil then
+			silence -= dt
+			if silence <= 0 then
+				state.tileSilences[tileIdx] = nil
+			else
+				state.tileSilences[tileIdx] = silence
 			end
 		end
 	end
@@ -922,18 +1235,32 @@ function CombatLogic.stepCombat(state: MatchState, dt: number, rng: RngFn?): Com
 		if tile ~= nil and tile.count > 0 then
 			local unitId: UnitId = tile.unitId
 			local def = GameConfig.getUnitDef(unitId)
+			local aura = CombatLogic.getTileAuraStats(state, tileIdx)
+			local surge = state.tileSurges[tileIdx]
+			local surgeAttackBonus = if surge ~= nil
+					and surge.remaining > 0
+					and surge.attackBonus ~= nil
+				then surge.attackBonus
+				else 0
 			local effectiveAsMult = CombatLogic.getTileAttackSpeedMultiplier(state, tileIdx)
+			local energyRechargeMult = CombatLogic.getTileEnergyRechargeMultiplier(state, tileIdx)
+			local isSilenced = def.energyCost > 0
+				and state.tileSilences[tileIdx] ~= nil
+				and (state.tileSilences[tileIdx] :: number) > 0
 			local upgradeMult = GameConfig.getDamageMultiplierForRarity(def.rarity, state.upgrades)
-			local baseDamage = def.damage * upgradeMult
+			local baseDamage = def.damage * upgradeMult * (1 + aura.attackBonus + surgeAttackBonus)
 			local tilePos = TrackGeometry.getTilePosition("Active", tileIdx)
-			local rangeSq = def.range * def.range
+			local effectiveRange = def.range + aura.rangeBonus
+			local rangeSq = effectiveRange * effectiveRange
 
 			for uIdx = 1, tile.count do
 				local unitInst = tile.units[uIdx]
 				if unitInst ~= nil then
-					if def.energyCost > 0 and def.energyPerSec > 0 then
-						unitInst.energy =
-							math.min(def.energyCost, unitInst.energy + def.energyPerSec * dt)
+					if not isSilenced and def.energyCost > 0 and def.energyPerSec > 0 then
+						unitInst.energy = math.min(
+							def.energyCost,
+							unitInst.energy + def.energyPerSec * energyRechargeMult * dt
+						)
 					end
 
 					if unitInst.attackCooldown > 0 then
@@ -958,7 +1285,11 @@ function CombatLogic.stepCombat(state: MatchState, dt: number, rng: RngFn?): Com
 							local targetX = enemyX[primaryIdx]
 							local targetZ = enemyZ[primaryIdx]
 
-							if def.energyCost > 0 and unitInst.energy >= def.energyCost then
+							if
+								not isSilenced
+								and def.energyCost > 0
+								and unitInst.energy >= def.energyCost
+							then
 								-- Cast Tech Skill
 								unitInst.energy = 0
 
@@ -993,7 +1324,8 @@ function CombatLogic.stepCombat(state: MatchState, dt: number, rng: RngFn?): Com
 											false,
 											enemyX,
 											enemyZ,
-											currentIdx
+											currentIdx,
+											tileIdx
 										)
 										table.insert(result.shots, {
 											tileIndex = tileIdx,
@@ -1022,7 +1354,8 @@ function CombatLogic.stepCombat(state: MatchState, dt: number, rng: RngFn?): Com
 										def,
 										result,
 										rng,
-										nil
+										nil,
+										tileIdx
 									)
 									table.insert(result.shots, {
 										tileIndex = tileIdx,
@@ -1068,7 +1401,8 @@ function CombatLogic.stepCombat(state: MatchState, dt: number, rng: RngFn?): Com
 										def,
 										result,
 										rng,
-										nil
+										nil,
+										tileIdx
 									)
 									table.insert(result.shots, {
 										tileIndex = tileIdx,
@@ -1103,7 +1437,8 @@ function CombatLogic.stepCombat(state: MatchState, dt: number, rng: RngFn?): Com
 												GameConfig.FROST_POCKET_SLOW_DURATION,
 												1
 											)
-										end
+										end,
+										tileIdx
 									)
 									table.insert(state.trackZones, {
 										id = state.nextZoneId,
@@ -1152,7 +1487,8 @@ function CombatLogic.stepCombat(state: MatchState, dt: number, rng: RngFn?): Com
 										false,
 										enemyX,
 										enemyZ,
-										primaryIdx
+										primaryIdx,
+										tileIdx
 									)
 									if primaryTarget.hp > 0 then
 										CombatLogic.applyWounded(primaryTarget, woundedDuration)
@@ -1178,10 +1514,19 @@ function CombatLogic.stepCombat(state: MatchState, dt: number, rng: RngFn?): Com
 										baseDamage,
 										def,
 										result,
-										rng
+										rng,
+										false,
+										enemyX,
+										enemyZ,
+										primaryIdx,
+										tileIdx
 									)
 									local goldProc = 0
-									if sampleRandom01(rng) < GameConfig.COLLECTOR_PROC_CHANCE then
+									local procChance = math.min(
+										1,
+										GameConfig.COLLECTOR_PROC_CHANCE + aura.procRateBonus
+									)
+									if sampleRandom01(rng) < procChance then
 										goldProc = GameConfig.COLLECTOR_PROC_GOLD
 										state.gold += goldProc
 										table.insert(result.goldProcs, {
@@ -1216,7 +1561,8 @@ function CombatLogic.stepCombat(state: MatchState, dt: number, rng: RngFn?): Com
 										def,
 										result,
 										rng,
-										nil
+										nil,
+										tileIdx
 									)
 									table.insert(result.shots, {
 										tileIndex = tileIdx,
@@ -1243,7 +1589,8 @@ function CombatLogic.stepCombat(state: MatchState, dt: number, rng: RngFn?): Com
 										false,
 										enemyX,
 										enemyZ,
-										primaryIdx
+										primaryIdx,
+										tileIdx
 									)
 									if primaryTarget.hp > 0 then
 										CombatLogic.applyChill(
@@ -1267,6 +1614,60 @@ function CombatLogic.stepCombat(state: MatchState, dt: number, rng: RngFn?): Com
 										radius = 0,
 										goldProc = 0,
 									})
+								elseif
+									def.shape == "Line"
+									or def.shape == "Chain"
+									or def.shape == "MultiTarget"
+								then
+									local targetIndices = CombatLogic.selectTargetsForShape(
+										state,
+										enemyX,
+										enemyZ,
+										tilePos.x,
+										tilePos.z,
+										primaryIdx,
+										def
+									)
+									local falloff = if def.shape == "Chain"
+										then (if def.chainFalloff ~= nil
+											then def.chainFalloff
+											else GameConfig.DEFAULT_CHAIN_FALLOFF)
+										else 1.0
+									local mult = 1.0
+									for tPos = 1, #targetIndices do
+										local hitIdx = targetIndices[tPos]
+										local hitEnemy = state.enemies[hitIdx]
+										if hitEnemy ~= nil and hitEnemy.hp > 0 then
+											local applied, isCrit = applyDamageToEnemy(
+												state,
+												hitEnemy,
+												baseDamage * mult,
+												def,
+												result,
+												rng,
+												false,
+												enemyX,
+												enemyZ,
+												hitIdx,
+												tileIdx
+											)
+											table.insert(result.shots, {
+												tileIndex = tileIdx,
+												enemyId = hitEnemy.id,
+												damage = applied,
+												unitId = unitId,
+												damageType = def.damageType,
+												shape = def.shape,
+												isSkill = false,
+												isCrit = isCrit,
+												targetX = enemyX[hitIdx],
+												targetZ = enemyZ[hitIdx],
+												radius = 0,
+												goldProc = 0,
+											})
+											mult *= falloff
+										end
+									end
 								else
 									local applied, isCrit = applyDamageToEnemy(
 										state,
@@ -1274,7 +1675,12 @@ function CombatLogic.stepCombat(state: MatchState, dt: number, rng: RngFn?): Com
 										baseDamage,
 										def,
 										result,
-										rng
+										rng,
+										false,
+										enemyX,
+										enemyZ,
+										primaryIdx,
+										tileIdx
 									)
 									table.insert(result.shots, {
 										tileIndex = tileIdx,
@@ -1292,9 +1698,15 @@ function CombatLogic.stepCombat(state: MatchState, dt: number, rng: RngFn?): Com
 									})
 								end
 
-								if def.energyCost > 0 and def.energyOnHit > 0 then
-									unitInst.energy =
-										math.min(def.energyCost, unitInst.energy + def.energyOnHit)
+								if
+									not isSilenced
+									and def.energyCost > 0
+									and def.energyOnHit > 0
+								then
+									unitInst.energy = math.min(
+										def.energyCost,
+										unitInst.energy + def.energyOnHit * energyRechargeMult
+									)
 								end
 							end
 						end
