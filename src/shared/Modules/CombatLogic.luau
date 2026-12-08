@@ -1774,7 +1774,8 @@ function CombatLogic.stepCombat(state: MatchState, dt: number, rng: RngFn?): Com
 										CombatLogic.applyChill(
 											primaryTarget,
 											GameConfig.COOLANT_CHILL_SLOW,
-											GameConfig.COOLANT_CHILL_DURATION,
+											GameConfig.COOLANT_CHILL_DURATION
+												* (1 + aura.procRateBonus),
 											0
 										)
 									end

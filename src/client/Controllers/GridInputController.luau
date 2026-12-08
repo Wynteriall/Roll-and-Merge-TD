@@ -155,7 +155,8 @@ local function onInputChanged(input: InputObject, _gameProcessedEvent: boolean):
 	end
 
 	local state = MatchStateController.matchStateAtom()
-	if state.status ~= "Active" or state.tiles[fromTile] == nil then
+	local canDragAvatar = state.tiles[fromTile] == nil and fromTile == state.avatarTileIndex
+	if state.status ~= "Active" or (state.tiles[fromTile] == nil and not canDragAvatar) then
 		return
 	end
 
@@ -205,7 +206,11 @@ local function onInputEnded(input: InputObject, _gameProcessedEvent: boolean): (
 
 	if wasDragging then
 		if fromTile ~= nil and releaseTile ~= nil and releaseTile ~= fromTile then
-			MatchStateController.moveOrSwapTile(fromTile, releaseTile)
+			if state.tiles[fromTile] == nil and fromTile == state.avatarTileIndex then
+				MatchStateController.moveAvatar(releaseTile)
+			else
+				MatchStateController.moveOrSwapTile(fromTile, releaseTile)
+			end
 		end
 		return
 	end
@@ -215,7 +220,7 @@ local function onInputEnded(input: InputObject, _gameProcessedEvent: boolean): (
 		if releaseTile ~= nil then
 			MatchStateController.moveAvatar(releaseTile)
 		else
-			MatchStateController.avatarMoveModeAtom(false)
+			MatchStateController.setAvatarMoveMode(false)
 		end
 		return
 	end

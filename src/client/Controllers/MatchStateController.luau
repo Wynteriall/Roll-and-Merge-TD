@@ -377,6 +377,10 @@ function MatchStateController.castAvatarSkill(): ()
 	NetClient.CastAvatarSkill.Fire()
 end
 
+function MatchStateController.setAvatarMoveMode(enabled: boolean): ()
+	MatchStateController.avatarMoveModeAtom(enabled)
+end
+
 function MatchStateController.toggleAvatarMoveMode(): ()
 	MatchStateController.avatarMoveModeAtom(not MatchStateController.avatarMoveModeAtom())
 end
