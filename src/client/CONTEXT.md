@@ -4,9 +4,10 @@ Maps to `StarterPlayerScripts/Client`. For Vide HUD components and stories, also
 
 ## Scope & Boundaries
 
-- **`Controllers/MatchStateController.luau`** is the single network bridge (`Generated/Net/Client`) and owner of client Charm atoms (`matchStateAtom`, selection/drag atoms) and action senders.
-- Visual and input controllers (`ArenaController`, `BoardVisualController`, `GridInputController`, `HudController`) read atoms and call `MatchStateController` methods instead of touching Blink directly.
-- Keep `init.client.luau` as the single explicit startup registry (`MatchStateController` boots first).
+- **`Controllers/SessionController.luau`** owns the Lobby ↔ Match session atom (`sessionAtom`) and handles `LaunchFromPad` / `ReturnToLobby` / `SessionChanged` Blink events; boots first in `init.client.luau`.
+- **`Controllers/MatchStateController.luau`** is the single match-gameplay network bridge (`Generated/Net/Client`) and owner of match Charm atoms (`matchStateAtom`, selection/drag/performanceMode atoms) and match action senders.
+- Visual and input controllers (`ArenaController`, `BoardVisualController`, `GridInputController`, `HudController`, `LobbyVisualController`, `LobbyInteractionController`, `LobbyHudController`) read atoms and call `SessionController` / `MatchStateController` methods instead of touching Blink directly.
+- Keep `init.client.luau` as the single explicit startup registry (`SessionController` and `MatchStateController` boot first).
 
 ## Read Before Editing
 

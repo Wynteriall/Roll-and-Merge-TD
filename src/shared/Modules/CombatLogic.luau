@@ -167,8 +167,12 @@ local function applyWounded(debuffs: EnemyDebuffState, duration: number): ()
 end
 
 local function applyChill(debuffs: EnemyDebuffState, slowPercent: number, duration: number): ()
-	debuffs.chillSlow = math.max(debuffs.chillSlow, slowPercent)
-	debuffs.chillTimer = math.max(debuffs.chillTimer, duration)
+	if debuffs.chillTimer <= 0 or slowPercent > debuffs.chillSlow then
+		debuffs.chillSlow = slowPercent
+		debuffs.chillTimer = duration
+	elseif slowPercent == debuffs.chillSlow then
+		debuffs.chillTimer = math.max(debuffs.chillTimer, duration)
+	end
 end
 
 local function selectTarget(

@@ -73,13 +73,13 @@ local RING_DURATION_SECONDS = 0.28
 local MAX_EXTRAPOLATION_SECONDS = 0.15
 
 local DAMAGE_TYPE_COLORS: { [DamageType]: Color3 } = {
-	Physical = Color3.fromRGB(251, 191, 36),
-	EMP = Color3.fromRGB(56, 189, 248),
-	Elemental = Color3.fromRGB(103, 232, 249),
+	Physical = Theme.Combat.Physical,
+	EMP = Theme.Combat.Emp,
+	Elemental = Theme.Combat.Elemental,
 }
-local SHIELD_COLOR = Color3.fromRGB(56, 189, 248)
-local BOSS_COLOR = Color3.fromRGB(239, 68, 68)
-local GOLD_PROC_COLOR = Color3.fromRGB(250, 204, 21)
+local SHIELD_COLOR = Theme.Combat.Shield
+local BOSS_COLOR = Theme.Combat.Boss
+local GOLD_PROC_COLOR = Theme.Combat.GoldProc
 
 local BoardVisualController = {}
 
@@ -224,8 +224,9 @@ local function createEnemyPool(parent: Instance): ()
 		debuffLabel.Position = UDim2.fromOffset(0, 0)
 		debuffLabel.BackgroundTransparency = 1
 		debuffLabel.Font = Theme.Typography.HeadingFont
-		debuffLabel.TextSize = 9
-		debuffLabel.TextColor3 = Color3.fromRGB(103, 232, 249)
+		debuffLabel.TextSize = Theme.Typography.CaptionSize
+		debuffLabel.TextScaled = true
+		debuffLabel.TextColor3 = Theme.Combat.DebuffText
 		debuffLabel.Text = ""
 		debuffLabel.Parent = billboard
 
@@ -487,14 +488,19 @@ local function refreshBoardAndIndicators(): ()
 	end
 end
 
-local function spawnAoeRing(center: Vector3, radius: number, color: Color3): ()
+local function spawnAoeRing(
+	center: Vector3,
+	radius: number,
+	color: Color3,
+	durationOverride: number?
+): ()
 	if #ringPool == 0 then
 		return
 	end
 	local slot = ringPool[nextRingSlot]
 	nextRingSlot = (nextRingSlot % #ringPool) + 1
 	slot.startedAt = os.clock()
-	slot.duration = RING_DURATION_SECONDS
+	slot.duration = if durationOverride ~= nil then durationOverride else RING_DURATION_SECONDS
 	slot.maxDiameter = math.max(2.5, radius * 2)
 	slot.center = center
 	slot.part.Color = color
@@ -544,10 +550,14 @@ local function spawnShotBeam(shot: ClientShotEvent): ()
 	slot.active = true
 
 	if shot.radius > 0 then
+		local ringDuration = if shot.isSkill and shot.damageType == "Elemental"
+			then GameConfig.FROST_POCKET_ZONE_DURATION
+			else RING_DURATION_SECONDS
 		spawnAoeRing(
 			origin + Vector3.new(targetSample.x, targetSample.y + 0.35, targetSample.z),
 			shot.radius,
-			beamColor
+			beamColor,
+			ringDuration
 		)
 	end
 

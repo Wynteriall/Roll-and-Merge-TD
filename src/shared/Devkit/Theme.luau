@@ -16,6 +16,16 @@ Theme.Colors = {
 	TextSecondary = Color3.fromRGB(162, 176, 198),
 }
 
+Theme.Combat = {
+	Physical = Color3.fromRGB(251, 191, 36),
+	Emp = Color3.fromRGB(56, 189, 248),
+	Elemental = Color3.fromRGB(103, 232, 249),
+	Shield = Color3.fromRGB(56, 189, 248),
+	Boss = Color3.fromRGB(239, 68, 68),
+	GoldProc = Color3.fromRGB(250, 204, 21),
+	DebuffText = Color3.fromRGB(103, 232, 249),
+}
+
 Theme.Typography = {
 	HeadingFont = Enum.Font.GothamBold,
 	BodyFont = Enum.Font.GothamMedium,

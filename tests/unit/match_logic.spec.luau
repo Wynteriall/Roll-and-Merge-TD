@@ -289,29 +289,30 @@ test.suite("MatchLogic", function()
 	)
 
 	test.case(
-		"purchaseUpgrade validates Gold/Dice currencies, level caps, and rarity damage multipliers",
+		"purchaseUpgrade validates Gold/Dice currencies, locked tracks in Common slice, and level caps",
 		function()
 			local state = MatchLogic.createInitialState()
 
 			-- Gold tracks fail at 0 Gold
 			check.is_false(MatchLogic.canPurchaseUpgrade(state, "DiceGenerator"))
 			check.is_false(MatchLogic.purchaseUpgrade(state, "DiceGenerator").ok)
-			check.is_false(MatchLogic.purchaseUpgrade(state, "SummonOdds").ok)
 			check.is_false(MatchLogic.purchaseUpgrade(state, "BaseDamage").ok)
 
-			-- HighTierDamage costs Dice (15 for Lv1 -> Lv2); starts with 40 Dice
-			check.is_true(MatchLogic.canPurchaseUpgrade(state, "HighTierDamage"))
-			local ht1 = MatchLogic.purchaseUpgrade(state, "HighTierDamage")
-			check.is_true(ht1.ok)
-			check.equal(state.upgrades.HighTierDamage, 2)
-			check.equal(state.dice, 25)
-			check.is_true(
-				GameConfig.getDamageMultiplierForRarity("Legendary", state.upgrades)
-					> GameConfig.getDamageMultiplierForRarity("Common", state.upgrades)
-			)
-
-			-- Grant Gold and upgrade all 3 Gold tracks
+			-- SummonOdds & HighTierDamage are gated while Rare/Legendary pools are empty
 			state.gold = 10000
+			check.is_false(MatchLogic.isUpgradeTrackUnlocked("SummonOdds"))
+			check.is_false(MatchLogic.isUpgradeTrackUnlocked("HighTierDamage"))
+			check.is_false(MatchLogic.canPurchaseUpgrade(state, "SummonOdds"))
+			check.is_false(MatchLogic.canPurchaseUpgrade(state, "HighTierDamage"))
+			local oddsRes = MatchLogic.purchaseUpgrade(state, "SummonOdds")
+			check.is_false(oddsRes.ok)
+			check.equal(oddsRes.reason, "UpgradeTrackLocked")
+			local htRes = MatchLogic.purchaseUpgrade(state, "HighTierDamage")
+			check.is_false(htRes.ok)
+			check.equal(htRes.reason, "UpgradeTrackLocked")
+			check.equal(state.dice, GameConfig.STARTING_DICE)
+
+			-- Upgrade unlocked Gold tracks (DiceGenerator, BaseDamage)
 			check.is_true(MatchLogic.purchaseUpgrade(state, "DiceGenerator").ok)
 			check.equal(state.upgrades.DiceGenerator, 2)
 			check.is_true(GameConfig.getDiceGeneratorRate(2) > GameConfig.getDiceGeneratorRate(1))
@@ -323,13 +324,13 @@ test.suite("MatchLogic", function()
 					> GameConfig.getBaseDamageMultiplier(1)
 			)
 
-			-- Push SummonOdds to cap (Lv10) and verify Lv11 fails
-			for _ = 1, 9 do
-				check.is_true(MatchLogic.purchaseUpgrade(state, "SummonOdds").ok)
+			-- Push BaseDamage to cap (Lv10) and verify Lv11 fails
+			for _ = 1, 8 do
+				check.is_true(MatchLogic.purchaseUpgrade(state, "BaseDamage").ok)
 			end
-			check.equal(state.upgrades.SummonOdds, GameConfig.MAX_UPGRADE_LEVEL)
-			check.is_false(MatchLogic.canPurchaseUpgrade(state, "SummonOdds"))
-			check.is_false(MatchLogic.purchaseUpgrade(state, "SummonOdds").ok)
+			check.equal(state.upgrades.BaseDamage, GameConfig.MAX_UPGRADE_LEVEL)
+			check.is_false(MatchLogic.canPurchaseUpgrade(state, "BaseDamage"))
+			check.is_false(MatchLogic.purchaseUpgrade(state, "BaseDamage").ok)
 		end
 	)
 end)

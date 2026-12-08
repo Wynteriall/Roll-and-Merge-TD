@@ -55,6 +55,10 @@ local function makeUpgradeButton(
 		end,
 		TextWrapped = true,
 		Text = function()
+			if not MatchLogic.isUpgradeTrackUnlocked(track) then
+				local lockNote = if track == "SummonOdds" then "Rare Soon" else "Leg+ Soon"
+				return string.format("%s\n(%s)", title, lockNote)
+			end
 			local readView = HudHelpers.asReadView(matchState())
 			local level = MatchLogic.getUpgradeLevel(readView, track) or 1
 			local cost = GameConfig.getUpgradeCost(track, level)

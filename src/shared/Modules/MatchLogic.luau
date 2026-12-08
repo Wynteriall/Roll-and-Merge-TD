@@ -529,8 +529,22 @@ local function setUpgradeLevel(state: MatchState, track: UpgradeTrack, level: nu
 	end
 end
 
+function MatchLogic.isUpgradeTrackUnlocked(track: UpgradeTrack): boolean
+	if track == "SummonOdds" then
+		return UnitCatalog.hasRarityPool("Rare")
+			or UnitCatalog.hasRarityPool("Epic")
+			or UnitCatalog.hasRarityPool("Legendary")
+	elseif track == "HighTierDamage" then
+		return UnitCatalog.hasRarityPool("Legendary") or UnitCatalog.hasRarityPool("Champion")
+	end
+	return true
+end
+
 function MatchLogic.canPurchaseUpgrade(state: MatchReadView, track: UpgradeTrack): boolean
 	if state.status ~= "Active" then
+		return false
+	end
+	if not MatchLogic.isUpgradeTrackUnlocked(track) then
 		return false
 	end
 	local currentLevel = MatchLogic.getUpgradeLevel(state, track)
@@ -551,6 +565,9 @@ end
 function MatchLogic.purchaseUpgrade(state: MatchState, track: UpgradeTrack): ActionResult
 	if state.status ~= "Active" then
 		return fail("MatchNotActive")
+	end
+	if not MatchLogic.isUpgradeTrackUnlocked(track) then
+		return fail("UpgradeTrackLocked")
 	end
 	local currentLevel = MatchLogic.getUpgradeLevel(state, track)
 	if currentLevel == nil then
