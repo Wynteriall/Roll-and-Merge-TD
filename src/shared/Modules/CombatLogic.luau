@@ -1279,16 +1279,27 @@ function CombatLogic.stepCombat(state: MatchState, dt: number, rng: RngFn?): Com
 							enemy.disruptorCooldown or GameConfig.DISRUPTOR_SILENCE_INTERVAL
 						) - dt
 						if cd <= 0 then
+							local energyTiles: { number } = {}
 							for tIdx = 1, GameConfig.GRID_SIZE do
-								if
-									CombatLogic.applyTileSilence(
-										state,
-										tIdx,
-										GameConfig.DISRUPTOR_SILENCE_DURATION
-									)
-								then
-									break
+								local tile = state.tiles[tIdx]
+								if tile ~= nil and tile.count > 0 then
+									local def = GameConfig.getUnitDef(tile.unitId)
+									if def.energyCost > 0 then
+										table.insert(energyTiles, tIdx)
+									end
 								end
+							end
+							if #energyTiles > 0 then
+								local pick = math.clamp(
+									math.floor(sampleRandom01(rng) * #energyTiles) + 1,
+									1,
+									#energyTiles
+								)
+								CombatLogic.applyTileSilence(
+									state,
+									energyTiles[pick],
+									GameConfig.DISRUPTOR_SILENCE_DURATION
+								)
 							end
 							cd = GameConfig.DISRUPTOR_SILENCE_INTERVAL
 						end

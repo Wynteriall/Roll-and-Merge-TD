@@ -59,13 +59,23 @@ local function BossWarningBanner(props: BossWarningBannerProps): Frame
 			PaddingBottom = UDim.new(0, Theme.Spacing.Xs),
 		}),
 
+		create("UIListLayout")({
+			FillDirection = Enum.FillDirection.Vertical,
+			HorizontalAlignment = Enum.HorizontalAlignment.Left,
+			VerticalAlignment = Enum.VerticalAlignment.Center,
+			Padding = UDim.new(0, 2),
+			SortOrder = Enum.SortOrder.LayoutOrder,
+		}),
+
 		create("TextLabel")({
 			Name = "TitleLabel",
+			LayoutOrder = 1,
 			Size = UDim2.new(1, 0, 0, 18),
 			BackgroundTransparency = 1,
 			Font = Theme.Typography.HeadingFont,
 			TextSize = Theme.Typography.CaptionSize + 1,
 			TextXAlignment = Enum.TextXAlignment.Left,
+			TextTruncate = Enum.TextTruncate.AtEnd,
 			TextColor3 = Theme.Colors.TextPrimary,
 			Text = function()
 				local s = matchState()
@@ -90,12 +100,13 @@ local function BossWarningBanner(props: BossWarningBannerProps): Frame
 
 		create("TextLabel")({
 			Name = "HintLabel",
-			Position = UDim2.fromOffset(0, 18),
+			LayoutOrder = 2,
 			Size = UDim2.new(1, 0, 0, 16),
 			BackgroundTransparency = 1,
 			Font = Theme.Typography.BodyFont,
 			TextSize = Theme.Typography.CaptionSize,
 			TextXAlignment = Enum.TextXAlignment.Left,
+			TextTruncate = Enum.TextTruncate.AtEnd,
 			TextColor3 = Theme.Colors.TextSecondary,
 			Text = function()
 				return ChapterLogic.getCounterHint(matchState().upcomingBossArchetype)

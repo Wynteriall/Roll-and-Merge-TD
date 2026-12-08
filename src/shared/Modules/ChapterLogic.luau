@@ -78,21 +78,29 @@ function ChapterLogic.syncChapterForecast(state: MatchState, waveOverride: numbe
 	state.upcomingBossWave = math.min(GameConfig.MAX_WAVES, chapter * GameConfig.CHAPTER_SIZE)
 end
 
-local function collectDefenderPool(): { UnitId }
-	local pool: { UnitId } = {}
+local CACHED_DEFENDER_POOL: { UnitId } = {}
+do
 	local allIds = UnitCatalog.getOrderedIds()
 	for i = 1, #allIds do
 		local unitId: UnitId = allIds[i] :: any
 		local def = UnitCatalog.get(unitId)
 		if def.rarity ~= "Champion" then
-			table.insert(pool, unitId)
+			table.insert(CACHED_DEFENDER_POOL, unitId)
 		end
 	end
-	return pool
 end
+table.freeze(CACHED_DEFENDER_POOL)
+
+local CHAPTER_COUNTER_UNIT: { [BossArchetype]: UnitId } = table.freeze({
+	None = "C1_Trooper" :: UnitId,
+	Colossus = "C2_Marksman" :: UnitId,
+	Blitz = "C6_Coolant" :: UnitId,
+	Swarm = "C4_Scatter" :: UnitId,
+	Disruptor = "C2_Marksman" :: UnitId,
+})
 
 local function rollDefender(rng: RngFn?, exclude: { [UnitId]: boolean }?): UnitId
-	local pool = collectDefenderPool()
+	local pool = CACHED_DEFENDER_POOL
 	local candidates: { UnitId } = {}
 	for i = 1, #pool do
 		local id: UnitId = pool[i] :: any
@@ -108,8 +116,10 @@ local function rollDefender(rng: RngFn?, exclude: { [UnitId]: boolean }?): UnitI
 	return chosen
 end
 
-function ChapterLogic.grantMiniBossEnhancedPull(state: MatchState, rng: RngFn?): (UnitId?, number)
-	local chosen: UnitId = rollDefender(rng, nil)
+function ChapterLogic.grantMiniBossEnhancedPull(state: MatchState, _rng: RngFn?): (UnitId?, number)
+	local chapter = ChapterLogic.getChapterForWave(math.max(1, state.wave))
+	local archetype: BossArchetype = ChapterLogic.getChapterArchetype(chapter) :: any
+	local chosen: UnitId = CHAPTER_COUNTER_UNIT[archetype] or ("C1_Trooper" :: UnitId)
 	local placedIdx = MatchLogic.placeUnitOrGrantDice(state, chosen, GameConfig.SUMMON_COST)
 	if placedIdx ~= nil then
 		return chosen, 0
