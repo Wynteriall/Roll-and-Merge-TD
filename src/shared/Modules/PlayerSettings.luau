@@ -32,6 +32,16 @@ export type TooltipTriggerMode = "Tap" | "Hold" | "Off"
 export type HapticsMode = "On" | "BossAndMerge" | "Off"
 export type DragSnapMode = "Standard" | "Magnetic"
 
+export type CombatStatusPalette = {
+	hp: RgbColor,
+	shield: RgbColor,
+	boss: RgbColor,
+	physical: RgbColor,
+	emp: RgbColor,
+	elemental: RgbColor,
+	debuffText: RgbColor,
+}
+
 export type PlayerSettingsData = {
 	version: number,
 
@@ -187,6 +197,45 @@ local COLORBLIND_RARITY_PALETTES: { [ColorblindMode]: { [Rarity]: RgbColor } } =
 		Epic = { r = 226, g = 112, b = 178 },
 		Legendary = { r = 255, g = 186, b = 132 },
 		Champion = { r = 248, g = 74, b = 88 },
+	},
+}
+
+local COLORBLIND_COMBAT_PALETTES: { [ColorblindMode]: CombatStatusPalette } = {
+	Off = {
+		hp = { r = 88, g = 210, b = 130 },
+		shield = { r = 56, g = 189, b = 248 },
+		boss = { r = 239, g = 68, b = 68 },
+		physical = { r = 251, g = 191, b = 36 },
+		emp = { r = 56, g = 189, b = 248 },
+		elemental = { r = 103, g = 232, b = 249 },
+		debuffText = { r = 103, g = 232, b = 249 },
+	},
+	Deuteranopia = {
+		hp = { r = 72, g = 166, b = 255 },
+		shield = { r = 255, g = 212, b = 64 },
+		boss = { r = 255, g = 128, b = 32 },
+		physical = { r = 255, g = 212, b = 64 },
+		emp = { r = 72, g = 166, b = 255 },
+		elemental = { r = 196, g = 148, b = 255 },
+		debuffText = { r = 255, g = 224, b = 102 },
+	},
+	Protanopia = {
+		hp = { r = 64, g = 178, b = 255 },
+		shield = { r = 255, g = 224, b = 78 },
+		boss = { r = 0, g = 218, b = 196 },
+		physical = { r = 255, g = 224, b = 78 },
+		emp = { r = 64, g = 178, b = 255 },
+		elemental = { r = 186, g = 152, b = 255 },
+		debuffText = { r = 255, g = 232, b = 120 },
+	},
+	Tritanopia = {
+		hp = { r = 56, g = 214, b = 196 },
+		shield = { r = 255, g = 158, b = 108 },
+		boss = { r = 248, g = 74, b = 88 },
+		physical = { r = 255, g = 176, b = 124 },
+		emp = { r = 56, g = 214, b = 196 },
+		elemental = { r = 236, g = 124, b = 186 },
+		debuffText = { r = 255, g = 198, b = 146 },
 	},
 }
 
@@ -485,6 +534,40 @@ function PlayerSettings.getRarityShapeTag(rarity: Rarity): string
 	return RARITY_SHAPE_TAGS[rarity] or "[?]"
 end
 
+function PlayerSettings.getCombatStatusColors(colorblindMode: ColorblindMode): CombatStatusPalette
+	return COLORBLIND_COMBAT_PALETTES[colorblindMode]
+		or COLORBLIND_COMBAT_PALETTES["Off" :: ColorblindMode]
+end
+
+function PlayerSettings.formatDebuffBadges(mask: number, shapeBadges: boolean): string
+	if mask == 0 then
+		return ""
+	end
+	local flags = MatchTypes.DebuffFlags
+	local tags: { string } = {}
+	if bit32.band(mask, flags.WOUNDED) ~= 0 then
+		table.insert(tags, if shapeBadges then "[!]WND" else "WND")
+	end
+	if bit32.band(mask, flags.FREEZE) ~= 0 then
+		table.insert(tags, if shapeBadges then "[^]FRZ" else "FRZ")
+	elseif bit32.band(mask, flags.CHILL) ~= 0 then
+		table.insert(tags, if shapeBadges then "[~]CHL" else "CHL")
+	end
+	if bit32.band(mask, flags.ACID) ~= 0 then
+		table.insert(tags, if shapeBadges then "[#]ACD" else "ACD")
+	end
+	if bit32.band(mask, flags.BURN) ~= 0 then
+		table.insert(tags, if shapeBadges then "[*]BRN" else "BRN")
+	end
+	if bit32.band(mask, flags.STUN) ~= 0 then
+		table.insert(tags, if shapeBadges then "[X]STN" else "STN")
+	end
+	if bit32.band(mask, flags.ROOT) ~= 0 then
+		table.insert(tags, if shapeBadges then "[=]ROT" else "ROT")
+	end
+	return table.concat(tags, " ")
+end
+
 function PlayerSettings.formatUnitBadge(
 	settings: PlayerSettingsData,
 	unitId: MatchTypes.UnitId,
@@ -527,7 +610,9 @@ function PlayerSettings.shouldShowEnemyHpBar(
 	settings: PlayerSettingsData,
 	hp: number,
 	maxHp: number,
-	isBoss: boolean
+	isBoss: boolean,
+	shield: number?,
+	maxShield: number?
 ): boolean
 	local mode = settings.enemyHealthBars
 	if mode == "Off" then
@@ -537,7 +622,10 @@ function PlayerSettings.shouldShowEnemyHpBar(
 	elseif mode == "BossesOnly" then
 		return isBoss
 	end
-	return hp < maxHp
+	if hp < maxHp then
+		return true
+	end
+	return shield ~= nil and maxShield ~= nil and maxShield > 0 and shield < maxShield
 end
 
 function PlayerSettings.shouldShowRangeRing(

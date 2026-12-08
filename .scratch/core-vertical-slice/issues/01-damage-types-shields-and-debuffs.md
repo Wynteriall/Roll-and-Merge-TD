@@ -4,10 +4,10 @@
 
 **Blocked by:** None (can start immediately)
 
-**Status:** ready-for-agent
+**Status:** done
 
-- [ ] Combat resolution routes every attack through `Physical`, `EMP`, or `Elemental` damage rules: **Shields** absorb damage before HP, **EMP** deals bonus damage to Shields, and no enemy specialization grants hard immunity to any damage type.
-- [ ] All 6 canonical debuffs (**Wounded** Physical amplification, **Acid** damage/armor shred, **Burn** Elemental DoT, **Chill** slow stacking into **Freeze**, **Stun**, and **Root** immobilize) apply, refresh/stack, tick, expire cleanly on enemy death/wave end, and respect clean boss control-diminishing guardrails.
-- [ ] Enemy network frames replicate Shield values and active debuff flags compactly without breaking existing enemy interpolation or hot-loop budgets.
-- [ ] Enemy overhead bars display a distinct Shield segment alongside HP and colorblind-safe shape/tag indicators for active debuffs (respecting `PlayerSettings.colorblindMode` and `shapeBadges`).
-- [ ] Offline Lune unit tests cover Shield absorption, EMP shield bonus, every debuff lifecycle/interaction, and non-negative HP/Shield clamping; `bash scripts/verify.sh` passes green.
+- [x] Combat resolution routes every attack through `Physical`, `EMP`, or `Elemental` damage rules: **Shields** absorb damage before HP, **EMP** deals bonus damage to Shields, and no enemy specialization grants hard immunity to any damage type.
+- [x] All 6 canonical debuffs (**Wounded** Physical amplification, **Acid** damage/armor shred, **Burn** Elemental DoT, **Chill** slow stacking into **Freeze**, **Stun**, and **Root** immobilize) apply, refresh/stack, tick, expire cleanly on enemy death/wave end, and respect clean boss control-diminishing guardrails.
+- [x] Enemy network frames replicate Shield values and active debuff flags compactly without breaking existing enemy interpolation or hot-loop budgets.
+- [x] Enemy overhead bars display a distinct Shield segment alongside HP and colorblind-safe shape/tag indicators for active debuffs (respecting `PlayerSettings.colorblindMode` and `shapeBadges`).
+- [x] Offline Lune unit tests cover Shield absorption, EMP shield bonus, every debuff lifecycle/interaction, and non-negative HP/Shield clamping; `bash scripts/verify.sh` passes green.

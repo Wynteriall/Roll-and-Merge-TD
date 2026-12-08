@@ -13,6 +13,7 @@ local StudioBridge = require("@game/ReplicatedStorage/Shared/Devkit/StudioBridge
 local Theme = require("@game/ReplicatedStorage/Shared/Devkit/Theme")
 local GameConfig = require("@game/ReplicatedStorage/Shared/Modules/GameConfig")
 local MatchTypes = require("@game/ReplicatedStorage/Shared/Modules/MatchTypes")
+local PlayerSettings = require("@game/ReplicatedStorage/Shared/Modules/PlayerSettings")
 local TrackGeometry = require("@game/ReplicatedStorage/Shared/Modules/TrackGeometry")
 
 local UnitVisualRegistry = require("../Visuals/UnitVisualRegistry")
@@ -47,6 +48,8 @@ type EnemyPoolSlot = {
 	shieldBg: Frame,
 	shieldFill: Frame,
 	debuffLabel: TextLabel,
+	lastDebuffMask: number,
+	lastShapeBadges: boolean,
 	active: boolean,
 }
 
@@ -73,14 +76,10 @@ local SHOT_DURATION_SECONDS = 0.14
 local RING_DURATION_SECONDS = 0.28
 local MAX_EXTRAPOLATION_SECONDS = 0.15
 
-local DAMAGE_TYPE_COLORS: { [DamageType]: Color3 } = {
-	Physical = Theme.Combat.Physical,
-	EMP = Theme.Combat.Emp,
-	Elemental = Theme.Combat.Elemental,
-}
-local SHIELD_COLOR = Theme.Combat.Shield
-local BOSS_COLOR = Theme.Combat.Boss
 local GOLD_PROC_COLOR = Theme.Combat.GoldProc
+local IMMOBILIZE_MASK = MatchTypes.DebuffFlags.FREEZE
+	+ MatchTypes.DebuffFlags.STUN
+	+ MatchTypes.DebuffFlags.ROOT
 
 local BoardVisualController = {}
 
@@ -89,6 +88,16 @@ local matchTrove = controllerTrove:Extend()
 local started = false
 local visualsActive = false
 local activeOrigin = Vector3.zero
+
+local cachedHpColor = Theme.Colors.Success
+local cachedShieldColor = Theme.Combat.Shield
+local cachedBossColor = Theme.Combat.Boss
+local cachedDebuffTextColor = Theme.Combat.DebuffText
+local cachedDamageColors: { [DamageType]: Color3 } = {
+	Physical = Theme.Combat.Physical,
+	EMP = Theme.Combat.Emp,
+	Elemental = Theme.Combat.Elemental,
+}
 
 local visualsRoot: Folder? = nil
 local unitSlots: { [number]: UnitSlotVisual } = {}
@@ -243,7 +252,7 @@ local function createEnemyPool(parent: Instance): ()
 		local shieldFill = Instance.new("Frame")
 		shieldFill.Name = "ShieldFill"
 		shieldFill.Size = UDim2.fromScale(1, 1)
-		shieldFill.BackgroundColor3 = SHIELD_COLOR
+		shieldFill.BackgroundColor3 = cachedShieldColor
 		shieldFill.BorderSizePixel = 0
 		shieldFill.Parent = shieldBg
 
@@ -269,6 +278,8 @@ local function createEnemyPool(parent: Instance): ()
 			shieldBg = shieldBg,
 			shieldFill = shieldFill,
 			debuffLabel = debuffLabel,
+			lastDebuffMask = -1,
+			lastShapeBadges = true,
 			active = false,
 		}
 	end
@@ -345,33 +356,15 @@ local function createIndicators(parent: Instance): ()
 	rangeRingPart = ring
 end
 
-local function formatDebuffText(mask: number): string
-	if mask == 0 then
-		return ""
-	end
-	local flags = MatchTypes.DebuffFlags
-	local tags: { string } = {}
-	if bit32.band(mask, flags.WOUNDED) ~= 0 then
-		table.insert(tags, "WND")
-	end
-	if bit32.band(mask, flags.FREEZE) ~= 0 then
-		table.insert(tags, "FRZ")
-	elseif bit32.band(mask, flags.CHILL) ~= 0 then
-		table.insert(tags, "CHL")
-	end
-	if bit32.band(mask, flags.ACID) ~= 0 then
-		table.insert(tags, "ACD")
-	end
-	if bit32.band(mask, flags.BURN) ~= 0 then
-		table.insert(tags, "BRN")
-	end
-	if bit32.band(mask, flags.STUN) ~= 0 then
-		table.insert(tags, "STN")
-	end
-	if bit32.band(mask, flags.ROOT) ~= 0 then
-		table.insert(tags, "ROT")
-	end
-	return table.concat(tags, " ")
+local function refreshCombatPalette(settings: PlayerSettings.PlayerSettingsData): ()
+	local pal = PlayerSettings.getCombatStatusColors(settings.colorblindMode)
+	cachedHpColor = toColor3(pal.hp)
+	cachedShieldColor = toColor3(pal.shield)
+	cachedBossColor = toColor3(pal.boss)
+	cachedDebuffTextColor = toColor3(pal.debuffText)
+	cachedDamageColors["Physical" :: DamageType] = toColor3(pal.physical)
+	cachedDamageColors["EMP" :: DamageType] = toColor3(pal.emp)
+	cachedDamageColors["Elemental" :: DamageType] = toColor3(pal.elemental)
 end
 
 local function clearUnitSlotRig(slot: UnitSlotVisual): ()
@@ -393,6 +386,7 @@ local function refreshBoardAndIndicators(): ()
 	local draggingFrom = MatchStateController.draggingFromTileAtom()
 	local hoveredTarget = MatchStateController.hoveredDragTargetAtom()
 	local settings = SettingsController.settingsAtom()
+	refreshCombatPalette(settings)
 	local perfMode = settings.stackVisuals == "SingleCompact"
 	local origin = activeOrigin
 
@@ -547,7 +541,7 @@ local function spawnShotBeam(shot: ClientShotEvent): ()
 	local slot = shotPool[nextShotSlot]
 	nextShotSlot = (nextShotSlot % #shotPool) + 1
 
-	local beamColor = DAMAGE_TYPE_COLORS[shot.damageType] or Theme.Colors.Warning
+	local beamColor = cachedDamageColors[shot.damageType] or Theme.Colors.Warning
 	local thickness = if shot.isSkill then 0.42 elseif shot.isCrit then 0.32 else 0.2
 	slot.part.Color = beamColor
 	slot.part.Size = Vector3.new(thickness, thickness, dist)
@@ -584,10 +578,12 @@ local function onRenderStepped(_dt: number): ()
 
 	local now = os.clock()
 	local state = MatchStateController.matchStateAtom()
+	local settings = SettingsController.settingsAtom()
 	local isActive = state.status == "Active"
 	local enemies = MatchStateController.getEnemies()
 	local enemyCount = math.min(#enemies, #enemyPool)
 	local origin = activeOrigin
+	local shapeBadges = settings.shapeBadges
 
 	for i = 1, enemyCount do
 		local enemy = enemies[i]
@@ -595,29 +591,51 @@ local function onRenderStepped(_dt: number): ()
 		local extrap = if isActive
 			then math.min(now - enemy.receivedAt, MAX_EXTRAPOLATION_SECONDS)
 			else 0
-		local sample =
-			TrackGeometry.sampleTrackPosition(enemy.distance + extrap * GameConfig.ENEMY_BASE_SPEED)
+		local speedFactor = if bit32.band(enemy.debuffMask, IMMOBILIZE_MASK) ~= 0
+			then 0
+			elseif bit32.band(enemy.debuffMask, MatchTypes.DebuffFlags.CHILL) ~= 0 then 0.7
+			else 1.0
+		local sample = TrackGeometry.sampleTrackPosition(
+			enemy.distance + extrap * GameConfig.ENEMY_BASE_SPEED * speedFactor
+		)
 
 		local sizeScalar = if enemy.isBoss then 2.8 else 2.1
 		slot.part.Size = Vector3.new(sizeScalar, sizeScalar, sizeScalar)
-		slot.part.Color = if enemy.isBoss then BOSS_COLOR else Theme.Colors.Danger
+		slot.part.Color = if enemy.isBoss then cachedBossColor else Theme.Colors.Danger
 		slot.part.CFrame = CFrame.new(
 			origin + Vector3.new(sample.x, sample.y + sizeScalar * 0.52, sample.z)
 		) * CFrame.Angles(0, sample.yaw, 0)
 
 		local ratio = if enemy.maxHp > 0 then math.clamp(enemy.hp / enemy.maxHp, 0, 1) else 0
 		slot.hpFill.Size = UDim2.fromScale(ratio, 1)
+		slot.hpFill.BackgroundColor3 = cachedHpColor
 
 		if enemy.maxShield > 0 and enemy.shield > 0 then
 			slot.shieldBg.Visible = true
+			slot.shieldFill.BackgroundColor3 = cachedShieldColor
 			slot.shieldFill.Size =
 				UDim2.fromScale(math.clamp(enemy.shield / enemy.maxShield, 0, 1), 1)
 		else
 			slot.shieldBg.Visible = false
 		end
 
-		slot.debuffLabel.Text = formatDebuffText(enemy.debuffMask)
-		slot.billboard.Enabled = true
+		if slot.lastDebuffMask ~= enemy.debuffMask or slot.lastShapeBadges ~= shapeBadges then
+			slot.lastDebuffMask = enemy.debuffMask
+			slot.lastShapeBadges = shapeBadges
+			slot.debuffLabel.Text = PlayerSettings.formatDebuffBadges(enemy.debuffMask, shapeBadges)
+		end
+		slot.debuffLabel.TextColor3 = cachedDebuffTextColor
+
+		local showBar = PlayerSettings.shouldShowEnemyHpBar(
+			settings,
+			enemy.hp,
+			enemy.maxHp,
+			enemy.isBoss,
+			enemy.shield,
+			enemy.maxShield
+		)
+		slot.billboard.Enabled = showBar
+			or (enemy.debuffMask ~= 0 and settings.enemyHealthBars ~= "Off")
 		slot.active = true
 	end
 

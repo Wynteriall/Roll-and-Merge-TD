@@ -9,6 +9,13 @@ export type Faction = "Vanguard" | "Syndicate" | "FieldOps" | "Catalyst" | "Xeno
 export type DamageType = "Physical" | "EMP" | "Elemental"
 export type AttackShape = "Single" | "Splash" | "MultiTarget" | "Chain" | "Line"
 export type TargetingMode = "First" | "BossPriority" | "Strongest"
+export type EnemySpecialization =
+	"Basic"
+	| "Tank"
+	| "Runner"
+	| "Splitter"
+	| "Shielded"
+	| "Disruptor"
 export type Specialization =
 	"SingleDPS"
 	| "SplashDPS"
@@ -125,14 +132,23 @@ export type EnemyDebuffState = {
 	woundedStacks: number,
 	woundedTimer: number,
 	chillSlow: number,
+	chillStacks: number,
 	chillTimer: number,
 	freezeTimer: number,
+	freezeShatterDamage: number,
 	acidStacks: number,
+	acidDps: number,
+	acidCritChance: number,
+	acidCritMult: number,
 	acidTimer: number,
 	burnDps: number,
+	burnCritChance: number,
+	burnCritMult: number,
 	burnTimer: number,
 	stunTimer: number,
 	rootTimer: number,
+	hardCcDrCount: number,
+	rootDrCount: number,
 }
 
 export type EnemyState = {
@@ -145,6 +161,7 @@ export type EnemyState = {
 	totalDistanceTraveled: number,
 	killGold: number,
 	isBoss: boolean,
+	specialization: EnemySpecialization,
 	debuffs: EnemyDebuffState,
 }
 

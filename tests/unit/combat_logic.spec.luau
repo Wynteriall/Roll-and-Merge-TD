@@ -52,12 +52,18 @@ local function makeEnemy(
 		baseSpeed: number?,
 		killGold: number?,
 		isBoss: boolean?,
+		specialization: MatchTypes.EnemySpecialization?,
 	}?
 ): EnemyState
 	local shield = if opts ~= nil and opts.shield ~= nil then opts.shield else 0
 	local baseSpeed = if opts ~= nil and opts.baseSpeed ~= nil then opts.baseSpeed else 0
 	local killGold = if opts ~= nil and opts.killGold ~= nil then opts.killGold else 5
 	local isBoss = if opts ~= nil and opts.isBoss ~= nil then opts.isBoss else false
+	local specialization: MatchTypes.EnemySpecialization = if opts ~= nil
+			and opts.specialization ~= nil
+		then opts.specialization
+		elseif shield > 0 then "Shielded"
+		else "Basic"
 	return {
 		id = id,
 		hp = hp,
@@ -68,6 +74,7 @@ local function makeEnemy(
 		totalDistanceTraveled = dist,
 		killGold = killGold,
 		isBoss = isBoss,
+		specialization = specialization,
 		debuffs = CombatLogic.createEnemyDebuffs(),
 	}
 end
@@ -436,6 +443,259 @@ test.suite("CombatLogic", function()
 			check.is_false(postLoss.lostNow)
 			check.equal(state.enemies[1].totalDistanceTraveled, distBefore)
 			check.equal(MatchLogic.tickDiceGenerator(state, 5.0), 0)
+		end
+	)
+
+	test.case(
+		"enforces zero hard damage-type immunities on Shielded enemies and clamps HP and Shield non-negative",
+		function()
+			local state = MatchLogic.createInitialState()
+			state.wave = 3
+			state.nextWaveCountdown = 100
+			local result: MatchTypes.CombatStepResult = {
+				shots = {},
+				kills = {},
+				goldProcs = {},
+				waveStarted = nil,
+				waveGoldAwarded = 0,
+				wonNow = false,
+				lostNow = false,
+			}
+
+			local enemy = makeEnemy(1, 50, 10, { shield = 40, specialization = "Shielded" })
+			state.enemies = { enemy }
+
+			-- Physical hits Shield at 1x (40 -> 30)
+			CombatLogic.applyTypedDamage(
+				state,
+				enemy,
+				10,
+				"Physical",
+				nil,
+				result,
+				makeConstRng(0.99)
+			)
+			check.is_true(math.abs(enemy.shield - 30) < 1e-4)
+			check.equal(enemy.hp, 50)
+
+			-- Elemental hits Shield at 1x (30 -> 20)
+			CombatLogic.applyTypedDamage(
+				state,
+				enemy,
+				10,
+				"Elemental",
+				nil,
+				result,
+				makeConstRng(0.99)
+			)
+			check.is_true(math.abs(enemy.shield - 20) < 1e-4)
+			check.equal(enemy.hp, 50)
+
+			-- EMP deals 2x to Shield (10 base -> 20 shield dmg -> breaks Shield cleanly to 0, 0 spill)
+			CombatLogic.applyTypedDamage(state, enemy, 10, "EMP", nil, result, makeConstRng(0.99))
+			check.equal(enemy.shield, 0)
+			check.equal(enemy.hp, 50)
+
+			-- Overkill clamps HP and Shield strictly to >= 0
+			CombatLogic.applyTypedDamage(
+				state,
+				enemy,
+				999,
+				"Physical",
+				nil,
+				result,
+				makeConstRng(0.99)
+			)
+			check.equal(enemy.shield, 0)
+			check.equal(enemy.hp, 0)
+			check.equal(#result.kills, 1)
+		end
+	)
+
+	test.case(
+		"Acid amplifies Physical/EMP/Elemental damage, ticks Elemental DoT, and expires cleanly",
+		function()
+			local state = MatchLogic.createInitialState()
+			state.wave = 2
+			state.nextWaveCountdown = 100
+			local enemy = makeEnemy(1, 500, 10)
+			state.enemies = { enemy }
+
+			CombatLogic.applyAcid(enemy, 2.0, 10, 2)
+			check.equal(enemy.debuffs.acidStacks, 2)
+			check.equal(CombatLogic.computeDebuffMask(enemy.debuffs), MatchTypes.DebuffFlags.ACID)
+
+			-- 2 Acid stacks = +24% all damage across Physical, EMP, and Elemental
+			local result: MatchTypes.CombatStepResult = {
+				shots = {},
+				kills = {},
+				goldProcs = {},
+				waveStarted = nil,
+				waveGoldAwarded = 0,
+				wonNow = false,
+				lostNow = false,
+			}
+			local physDmg = CombatLogic.applyTypedDamage(
+				state,
+				enemy,
+				10,
+				"Physical",
+				nil,
+				result,
+				makeConstRng(0.99)
+			)
+			local empDmg = CombatLogic.applyTypedDamage(
+				state,
+				enemy,
+				10,
+				"EMP",
+				nil,
+				result,
+				makeConstRng(0.99)
+			)
+			local elemDmg = CombatLogic.applyTypedDamage(
+				state,
+				enemy,
+				10,
+				"Elemental",
+				nil,
+				result,
+				makeConstRng(0.99)
+			)
+			check.is_true(math.abs(physDmg - 12.4) < 1e-4)
+			check.is_true(math.abs(empDmg - 12.4) < 1e-4)
+			check.is_true(math.abs(elemDmg - 12.4) < 1e-4)
+
+			-- Acid DoT ticks in stepCombat (10 dps * 1.0s * 1.24 Acid amp = 12.4)
+			local hpBefore = enemy.hp
+			CombatLogic.stepCombat(state, 1.0, makeConstRng(0.99))
+			check.is_true(math.abs((hpBefore - enemy.hp) - 12.4) < 1e-4)
+
+			-- Expiry clears stacks, dps, and mask
+			CombatLogic.stepCombat(state, 1.5, makeConstRng(0.99))
+			check.equal(enemy.debuffs.acidStacks, 0)
+			check.equal(enemy.debuffs.acidTimer, 0)
+			check.equal(CombatLogic.computeDebuffMask(enemy.debuffs), 0)
+		end
+	)
+
+	test.case(
+		"Burn ticks Elemental DoT with Crit support, spreads to nearby enemies on death, and wipes dead debuffs",
+		function()
+			local state = MatchLogic.createInitialState()
+			state.wave = 2
+			state.nextWaveCountdown = 100
+
+			local dying = makeEnemy(1, 20, 10, { killGold = 6 })
+			local nearby = makeEnemy(2, 200, 12, { killGold = 6 })
+			local farAway = makeEnemy(3, 200, 50, { killGold = 6 })
+			state.enemies = { dying, nearby, farAway }
+
+			-- 20 dps Burn with 50% crit chance (2.0x crit) -> 0.5s tick with crit = 20 dmg -> kills enemy 1!
+			CombatLogic.applyBurn(dying, 20, 3.0, 0.5, 2.0)
+			check.equal(CombatLogic.computeDebuffMask(dying.debuffs), MatchTypes.DebuffFlags.BURN)
+
+			local step = CombatLogic.stepCombat(state, 0.5, makeConstRng(0.1))
+			check.equal(#step.kills, 1)
+			check.equal(step.kills[1].enemyId, 1)
+			check.equal(dying.hp, 0)
+			check.equal(CombatLogic.computeDebuffMask(dying.debuffs), 0)
+
+			-- Nearby enemy caught the Burn spread; far enemy did not
+			check.is_true(nearby.debuffs.burnTimer > 0)
+			check.is_true(nearby.debuffs.burnDps > 0)
+			check.equal(CombatLogic.computeDebuffMask(nearby.debuffs), MatchTypes.DebuffFlags.BURN)
+			check.equal(farAway.debuffs.burnTimer, 0)
+		end
+	)
+
+	test.case(
+		"Chill stacks into Freeze, deals Shatter on natural expiry, and amplifies Shatter on heavy Physical early break",
+		function()
+			local state = MatchLogic.createInitialState()
+			state.wave = 2
+			state.nextWaveCountdown = 100
+			local enemy = makeEnemy(1, 300, 10, { baseSpeed = 10 })
+			state.enemies = { enemy }
+
+			-- 3 Chill applications trigger Freeze
+			check.is_false(CombatLogic.applyChill(enemy, 0.22, 3.0, 1))
+			check.is_false(CombatLogic.applyChill(enemy, 0.22, 3.0, 1))
+			check.is_true(CombatLogic.applyChill(enemy, 0.22, 3.0, 1))
+			check.is_true(enemy.debuffs.freezeTimer > 0)
+			check.is_true(
+				bit32.band(
+					CombatLogic.computeDebuffMask(enemy.debuffs),
+					MatchTypes.DebuffFlags.FREEZE
+				) ~= 0
+			)
+
+			-- Frozen enemy cannot move
+			local distFrozen = enemy.totalDistanceTraveled
+			CombatLogic.stepCombat(state, 0.5, makeConstRng(0.99))
+			check.equal(enemy.totalDistanceTraveled, distFrozen)
+
+			-- Natural expiry deals SHATTER_BASE_DAMAGE and drops back to baseline Chill
+			local hpBeforeShatter = enemy.hp
+			CombatLogic.stepCombat(state, GameConfig.FREEZE_DURATION, makeConstRng(0.99))
+			check.equal(enemy.debuffs.freezeTimer, 0)
+			check.is_true(
+				math.abs((hpBeforeShatter - enemy.hp) - GameConfig.SHATTER_BASE_DAMAGE) < 1e-4
+			)
+			check.is_true(enemy.debuffs.chillTimer > 0)
+
+			-- Re-freeze and trigger early Shatter with heavy Physical hit (1.5x Shatter + drop to Chill)
+			CombatLogic.applyChill(enemy, 0.22, 3.0, GameConfig.CHILL_FREEZE_THRESHOLD)
+			check.is_true(enemy.debuffs.freezeTimer > 0)
+			local hpBeforeEarly = enemy.hp
+			local res: MatchTypes.CombatStepResult = {
+				shots = {},
+				kills = {},
+				goldProcs = {},
+				waveStarted = nil,
+				waveGoldAwarded = 0,
+				wonNow = false,
+				lostNow = false,
+			}
+			CombatLogic.applyTypedDamage(
+				state,
+				enemy,
+				20,
+				"Physical",
+				{ breaksFreeze = true },
+				res,
+				makeConstRng(0.99)
+			)
+			local expectedDrop = 20 + GameConfig.SHATTER_BASE_DAMAGE * GameConfig.EARLY_SHATTER_MULT
+			check.equal(enemy.debuffs.freezeTimer, 0)
+			check.is_true(math.abs((hpBeforeEarly - enemy.hp) - expectedDrop) < 1e-4)
+			check.is_true(enemy.debuffs.chillTimer > 0)
+		end
+	)
+
+	test.case(
+		"Stun and Root immobilize enemies and use independent Boss control diminishing-return buckets",
+		function()
+			local normal = makeEnemy(1, 500, 10, { baseSpeed = 10, isBoss = false })
+			local boss = makeEnemy(2, 2000, 10, { baseSpeed = 10, isBoss = true })
+
+			-- Non-boss always gets full duration
+			check.is_true(math.abs(CombatLogic.applyStun(normal, 2.0) - 2.0) < 1e-4)
+			check.is_true(math.abs(CombatLogic.applyStun(normal, 2.0) - 2.0) < 1e-4)
+
+			-- Boss Stun diminishes: 1.0 -> 0.6 -> 0.3 -> 0.15
+			check.is_true(math.abs(CombatLogic.applyStun(boss, 2.0) - 2.0) < 1e-4)
+			check.is_true(math.abs(CombatLogic.applyStun(boss, 2.0) - 1.2) < 1e-4)
+			check.is_true(math.abs(CombatLogic.applyStun(boss, 2.0) - 0.6) < 1e-4)
+			check.is_true(math.abs(CombatLogic.applyStun(boss, 2.0) - 0.3) < 1e-4)
+
+			-- Boss Root has its own independent DR bucket (starts at 1.0 despite 4 Stuns!)
+			check.is_true(math.abs(CombatLogic.applyRoot(boss, 3.0) - 3.0) < 1e-4)
+			check.is_true(math.abs(CombatLogic.applyRoot(boss, 3.0) - 1.8) < 1e-4)
+
+			local mask = CombatLogic.computeDebuffMask(boss.debuffs)
+			check.is_true(bit32.band(mask, MatchTypes.DebuffFlags.STUN) ~= 0)
+			check.is_true(bit32.band(mask, MatchTypes.DebuffFlags.ROOT) ~= 0)
 		end
 	)
 end)

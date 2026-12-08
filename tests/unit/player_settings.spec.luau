@@ -196,4 +196,50 @@ test.suite("PlayerSettings", function()
 			check.is_true(PlayerSettings.areEqual(customized, decoded))
 		end
 	)
+
+	test.case(
+		"provides colorblind-safe combat status palettes, shape-prefixed debuff badges, and shield-aware enemy HP visibility",
+		function()
+			local offPal = PlayerSettings.getCombatStatusColors("Off")
+			local deutPal = PlayerSettings.getCombatStatusColors("Deuteranopia")
+			local protPal = PlayerSettings.getCombatStatusColors("Protanopia")
+			local tritPal = PlayerSettings.getCombatStatusColors("Tritanopia")
+
+			check.is_true(
+				offPal.hp.r ~= deutPal.hp.r
+					or offPal.hp.g ~= deutPal.hp.g
+					or offPal.hp.b ~= deutPal.hp.b
+			)
+			check.is_true(
+				offPal.shield.r ~= tritPal.shield.r
+					or offPal.shield.g ~= tritPal.shield.g
+					or offPal.shield.b ~= tritPal.shield.b
+			)
+			check.is_true(
+				offPal.boss.r ~= protPal.boss.r
+					or offPal.boss.g ~= protPal.boss.g
+					or offPal.boss.b ~= protPal.boss.b
+			)
+
+			-- Debuff badges obey shapeBadges toggle across all flags
+			local allMask = 1 + 2 + 4 + 16 + 32 + 64
+			local withShapes = PlayerSettings.formatDebuffBadges(allMask, true)
+			local plain = PlayerSettings.formatDebuffBadges(allMask, false)
+			check.is_true(string.find(withShapes, "[!]WND", 1, true) ~= nil)
+			check.is_true(string.find(withShapes, "[#]ACD", 1, true) ~= nil)
+			check.is_true(string.find(withShapes, "[*]BRN", 1, true) ~= nil)
+			check.is_true(string.find(withShapes, "[^]FRZ", 1, true) ~= nil)
+			check.is_true(string.find(withShapes, "[X]STN", 1, true) ~= nil)
+			check.is_true(string.find(withShapes, "[=]ROT", 1, true) ~= nil)
+			check.equal(plain, "WND FRZ ACD BRN STN ROT")
+			check.equal(PlayerSettings.formatDebuffBadges(8, true), "[~]CHL")
+			check.equal(PlayerSettings.formatDebuffBadges(0, true), "")
+
+			-- Damaged shield counts as damaged under DamagedOnly HP bar mode
+			local s = PlayerSettings.createDefault()
+			s.enemyHealthBars = "DamagedOnly"
+			check.is_false(PlayerSettings.shouldShowEnemyHpBar(s, 100, 100, false, 50, 50))
+			check.is_true(PlayerSettings.shouldShowEnemyHpBar(s, 100, 100, false, 30, 50))
+		end
+	)
 end)

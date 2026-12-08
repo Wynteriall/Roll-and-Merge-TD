@@ -18,6 +18,14 @@ type TargetingMode = MatchTypes.TargetingMode
 type UnitId = MatchTypes.UnitId
 type RngFn = MatchTypes.RngFn
 
+export type TypedDamageOptions = {
+	bossDamageMult: number?,
+	empShieldMult: number?,
+	critChance: number?,
+	critMult: number?,
+	breaksFreeze: boolean?,
+}
+
 local CombatLogic = {}
 
 local function sampleRandom01(rng: RngFn?): number
@@ -55,15 +63,57 @@ function CombatLogic.createEnemyDebuffs(): EnemyDebuffState
 		woundedStacks = 0,
 		woundedTimer = 0,
 		chillSlow = 0,
+		chillStacks = 0,
 		chillTimer = 0,
 		freezeTimer = 0,
+		freezeShatterDamage = 0,
 		acidStacks = 0,
+		acidDps = 0,
+		acidCritChance = 0,
+		acidCritMult = 1.5,
 		acidTimer = 0,
 		burnDps = 0,
+		burnCritChance = 0,
+		burnCritMult = 1.5,
 		burnTimer = 0,
 		stunTimer = 0,
 		rootTimer = 0,
+		hardCcDrCount = 0,
+		rootDrCount = 0,
 	}
+end
+
+function CombatLogic.clearEnemyDebuffs(debuffs: EnemyDebuffState): ()
+	debuffs.woundedStacks = 0
+	debuffs.woundedTimer = 0
+	debuffs.chillSlow = 0
+	debuffs.chillStacks = 0
+	debuffs.chillTimer = 0
+	debuffs.freezeTimer = 0
+	debuffs.freezeShatterDamage = 0
+	debuffs.acidStacks = 0
+	debuffs.acidDps = 0
+	debuffs.acidCritChance = 0
+	debuffs.acidCritMult = 1.5
+	debuffs.acidTimer = 0
+	debuffs.burnDps = 0
+	debuffs.burnCritChance = 0
+	debuffs.burnCritMult = 1.5
+	debuffs.burnTimer = 0
+	debuffs.stunTimer = 0
+	debuffs.rootTimer = 0
+end
+
+function CombatLogic.getBossControlMultiplier(isBoss: boolean, drCount: number): number
+	if not isBoss then
+		return 1.0
+	end
+	local idx = math.max(1, math.floor(drCount) + 1)
+	local step = GameConfig.BOSS_CC_DR_STEPS[idx]
+	if step ~= nil then
+		return step
+	end
+	return GameConfig.BOSS_CC_DR_MIN
 end
 
 function CombatLogic.computeDebuffMask(debuffs: EnemyDebuffState): number
@@ -140,6 +190,7 @@ local function spawnOneEnemy(state: MatchState): ()
 		totalDistanceTraveled = 0,
 		killGold = GameConfig.getEnemyKillGold(state.wave),
 		isBoss = isBoss,
+		specialization = if maxShield > 0 then "Shielded" else "Basic",
 		debuffs = CombatLogic.createEnemyDebuffs(),
 	}
 	state.nextEnemyId += 1
@@ -162,18 +213,131 @@ local function compactAliveEnemies(enemies: { EnemyState }): ()
 	end
 end
 
-local function applyWounded(debuffs: EnemyDebuffState, duration: number): ()
-	debuffs.woundedStacks = math.min(GameConfig.WOUNDED_MAX_STACKS, debuffs.woundedStacks + 1)
+function CombatLogic.applyWounded(enemy: EnemyState, duration: number, stacks: number?): ()
+	if enemy.hp <= 0 or duration <= 0 then
+		return
+	end
+	local addStacks = if stacks ~= nil then math.max(1, math.floor(stacks)) else 1
+	local debuffs = enemy.debuffs
+	debuffs.woundedStacks =
+		math.min(GameConfig.WOUNDED_MAX_STACKS, debuffs.woundedStacks + addStacks)
 	debuffs.woundedTimer = math.max(debuffs.woundedTimer, duration)
 end
 
-local function applyChill(debuffs: EnemyDebuffState, slowPercent: number, duration: number): ()
+function CombatLogic.applyAcid(
+	enemy: EnemyState,
+	duration: number,
+	dps: number?,
+	stacks: number?,
+	critChance: number?,
+	critMult: number?
+): ()
+	if enemy.hp <= 0 or duration <= 0 then
+		return
+	end
+	local addStacks = if stacks ~= nil then math.max(1, math.floor(stacks)) else 1
+	local appliedDps = if dps ~= nil then math.max(0, dps) else GameConfig.ACID_BASE_DPS
+	local debuffs = enemy.debuffs
+	debuffs.acidStacks = math.min(GameConfig.ACID_MAX_STACKS, debuffs.acidStacks + addStacks)
+	debuffs.acidDps = math.max(debuffs.acidDps, appliedDps)
+	if critChance ~= nil and critChance > debuffs.acidCritChance then
+		debuffs.acidCritChance = critChance
+	end
+	if critMult ~= nil and critMult > debuffs.acidCritMult then
+		debuffs.acidCritMult = critMult
+	end
+	debuffs.acidTimer = math.max(debuffs.acidTimer, duration)
+end
+
+function CombatLogic.applyBurn(
+	enemy: EnemyState,
+	dps: number,
+	duration: number,
+	critChance: number?,
+	critMult: number?
+): ()
+	if enemy.hp <= 0 or duration <= 0 or dps <= 0 then
+		return
+	end
+	local debuffs = enemy.debuffs
+	if dps >= debuffs.burnDps then
+		debuffs.burnDps = dps
+		debuffs.burnTimer = math.max(debuffs.burnTimer, duration)
+	else
+		debuffs.burnTimer = math.max(debuffs.burnTimer, duration)
+	end
+	if critChance ~= nil and critChance > debuffs.burnCritChance then
+		debuffs.burnCritChance = critChance
+	end
+	if critMult ~= nil and critMult > debuffs.burnCritMult then
+		debuffs.burnCritMult = critMult
+	end
+end
+
+function CombatLogic.applyChill(
+	enemy: EnemyState,
+	slowPercent: number,
+	duration: number,
+	chillStacks: number?,
+	shatterDamage: number?
+): boolean
+	if enemy.hp <= 0 or duration <= 0 then
+		return false
+	end
+	local debuffs = enemy.debuffs
 	if debuffs.chillTimer <= 0 or slowPercent > debuffs.chillSlow then
 		debuffs.chillSlow = slowPercent
 		debuffs.chillTimer = duration
 	elseif slowPercent == debuffs.chillSlow then
 		debuffs.chillTimer = math.max(debuffs.chillTimer, duration)
 	end
+
+	local addStacks = if chillStacks ~= nil then math.max(0, math.floor(chillStacks)) else 0
+	if addStacks > 0 and debuffs.freezeTimer <= 0 then
+		debuffs.chillStacks += addStacks
+		if debuffs.chillStacks >= GameConfig.CHILL_FREEZE_THRESHOLD then
+			debuffs.chillStacks = 0
+			local mult = CombatLogic.getBossControlMultiplier(enemy.isBoss, debuffs.hardCcDrCount)
+			if enemy.isBoss then
+				debuffs.hardCcDrCount += 1
+			end
+			debuffs.freezeTimer = math.max(debuffs.freezeTimer, GameConfig.FREEZE_DURATION * mult)
+			debuffs.freezeShatterDamage = math.max(
+				debuffs.freezeShatterDamage,
+				if shatterDamage ~= nil then shatterDamage else GameConfig.SHATTER_BASE_DAMAGE
+			)
+			return true
+		end
+	end
+	return false
+end
+
+function CombatLogic.applyStun(enemy: EnemyState, duration: number): number
+	if enemy.hp <= 0 or duration <= 0 then
+		return 0
+	end
+	local debuffs = enemy.debuffs
+	local mult = CombatLogic.getBossControlMultiplier(enemy.isBoss, debuffs.hardCcDrCount)
+	if enemy.isBoss then
+		debuffs.hardCcDrCount += 1
+	end
+	local effective = duration * mult
+	debuffs.stunTimer = math.max(debuffs.stunTimer, effective)
+	return effective
+end
+
+function CombatLogic.applyRoot(enemy: EnemyState, duration: number): number
+	if enemy.hp <= 0 or duration <= 0 then
+		return 0
+	end
+	local debuffs = enemy.debuffs
+	local mult = CombatLogic.getBossControlMultiplier(enemy.isBoss, debuffs.rootDrCount)
+	if enemy.isBoss then
+		debuffs.rootDrCount += 1
+	end
+	local effective = duration * mult
+	debuffs.rootTimer = math.max(debuffs.rootTimer, effective)
+	return effective
 end
 
 local function selectTarget(
@@ -268,19 +432,78 @@ local function selectTarget(
 	return bestIdx
 end
 
-local function applyDamageToEnemy(
+local function spreadBurnOnDeath(
+	state: MatchState,
+	dyingEnemy: EnemyState,
+	enemyX: { number }?,
+	enemyZ: { number }?,
+	dyingIdx: number?
+): ()
+	local debuffs = dyingEnemy.debuffs
+	if debuffs.burnDps <= 0 or debuffs.burnTimer <= 0 then
+		return
+	end
+	local originX: number
+	local originZ: number
+	if enemyX ~= nil and enemyZ ~= nil and dyingIdx ~= nil and enemyX[dyingIdx] ~= nil then
+		originX = enemyX[dyingIdx]
+		originZ = enemyZ[dyingIdx]
+	else
+		local sample = TrackGeometry.sampleTrackPosition(dyingEnemy.totalDistanceTraveled)
+		originX = sample.x
+		originZ = sample.z
+	end
+
+	local radiusSq = GameConfig.BURN_SPREAD_RADIUS * GameConfig.BURN_SPREAD_RADIUS
+	for i = 1, #state.enemies do
+		local other = state.enemies[i]
+		if other ~= dyingEnemy and other.hp > 0 then
+			local ox: number
+			local oz: number
+			if enemyX ~= nil and enemyZ ~= nil and enemyX[i] ~= nil then
+				ox = enemyX[i]
+				oz = enemyZ[i]
+			else
+				local s = TrackGeometry.sampleTrackPosition(other.totalDistanceTraveled)
+				ox = s.x
+				oz = s.z
+			end
+			local dx = ox - originX
+			local dz = oz - originZ
+			if (dx * dx + dz * dz) <= radiusSq then
+				CombatLogic.applyBurn(
+					other,
+					debuffs.burnDps,
+					debuffs.burnTimer,
+					debuffs.burnCritChance,
+					debuffs.burnCritMult
+				)
+			end
+		end
+	end
+end
+
+function CombatLogic.applyTypedDamage(
 	state: MatchState,
 	enemy: EnemyState,
 	rawDamage: number,
-	def: UnitDefinition,
+	damageType: MatchTypes.DamageType,
+	opts: TypedDamageOptions?,
 	result: CombatStepResult,
-	rng: RngFn?
+	rng: RngFn?,
+	enemyX: { number }?,
+	enemyZ: { number }?,
+	enemyIdx: number?
 ): (number, boolean)
+	if enemy.hp <= 0 or rawDamage <= 0 then
+		return 0, false
+	end
+
 	local dmg = rawDamage
 	local debuffs = enemy.debuffs
 
 	-- Physical amplified by Wounded
-	if def.damageType == "Physical" and debuffs.woundedStacks > 0 and debuffs.woundedTimer > 0 then
+	if damageType == "Physical" and debuffs.woundedStacks > 0 and debuffs.woundedTimer > 0 then
 		dmg *= (1 + debuffs.woundedStacks * GameConfig.WOUNDED_PHYSICAL_AMP_PER_STACK)
 	end
 
@@ -290,39 +513,75 @@ local function applyDamageToEnemy(
 	end
 
 	-- Boss damage multiplier
-	if enemy.isBoss then
-		dmg *= def.bossDamageMult
+	local bossMult = if opts ~= nil and opts.bossDamageMult ~= nil then opts.bossDamageMult else 1.0
+	if enemy.isBoss and bossMult ~= 1.0 then
+		dmg *= bossMult
 	end
 
-	-- Crit roll (applies to Physical, EMP, and Elemental)
+	-- Crit roll (applies to Physical, EMP, and Elemental including DoTs/bursts)
+	local critChance = if opts ~= nil and opts.critChance ~= nil then opts.critChance else 0
+	local critMult = if opts ~= nil and opts.critMult ~= nil then opts.critMult else 1.5
 	local isCrit = false
-	if def.critChance > 0 and sampleRandom01(rng) < def.critChance then
+	if critChance > 0 and sampleRandom01(rng) < critChance then
 		isCrit = true
-		dmg *= def.critMult
+		dmg *= critMult
 	end
 
-	-- Shield absorption (EMP deals empShieldMult to shields; leftover spills to HP)
+	-- Shield absorption (EMP deals empShieldMult to shields; Physical/Elemental deal 1x — zero hard immunities)
 	local wasAlive = enemy.hp > 0
 	local appliedDamage = 0
 	if enemy.shield > 0 then
-		local shieldMult = if def.damageType == "EMP" then def.empShieldMult else 1.0
+		local empMult = if opts ~= nil and opts.empShieldMult ~= nil
+			then opts.empShieldMult
+			else GameConfig.EMP_SHIELD_BONUS_DEFAULT
+		local shieldMult = if damageType == "EMP" then math.max(1.0, empMult) else 1.0
 		local shieldDamage = dmg * shieldMult
 		if shieldDamage <= enemy.shield then
-			enemy.shield -= shieldDamage
+			enemy.shield = math.max(0, enemy.shield - shieldDamage)
 			appliedDamage = shieldDamage
 		else
 			local absorbed = enemy.shield
 			local remainingBase = (shieldDamage - absorbed) / shieldMult
 			enemy.shield = 0
-			enemy.hp -= remainingBase
+			enemy.hp = math.max(0, enemy.hp - remainingBase)
 			appliedDamage = absorbed + remainingBase
 		end
 	else
-		enemy.hp -= dmg
+		enemy.hp = math.max(0, enemy.hp - dmg)
 		appliedDamage = dmg
 	end
 
+	-- Heavy Physical early Freeze break -> amplified Shatter + drop back to baseline Chill
+	if opts ~= nil and opts.breaksFreeze == true and enemy.hp > 0 and debuffs.freezeTimer > 0 then
+		local shatterBase = if debuffs.freezeShatterDamage > 0
+			then debuffs.freezeShatterDamage
+			else GameConfig.SHATTER_BASE_DAMAGE
+		debuffs.freezeTimer = 0
+		debuffs.freezeShatterDamage = 0
+		CombatLogic.applyChill(
+			enemy,
+			GameConfig.POST_SHATTER_CHILL_SLOW,
+			GameConfig.POST_SHATTER_CHILL_DURATION,
+			0
+		)
+		local shatterDmg = CombatLogic.applyTypedDamage(
+			state,
+			enemy,
+			shatterBase * GameConfig.EARLY_SHATTER_MULT,
+			"Elemental",
+			nil,
+			result,
+			rng,
+			enemyX,
+			enemyZ,
+			enemyIdx
+		)
+		appliedDamage += shatterDmg
+	end
+
 	if wasAlive and enemy.hp <= 0 then
+		spreadBurnOnDeath(state, enemy, enemyX, enemyZ, enemyIdx)
+		CombatLogic.clearEnemyDebuffs(enemy.debuffs)
 		state.gold += enemy.killGold
 		table.insert(result.kills, {
 			enemyId = enemy.id,
@@ -331,6 +590,27 @@ local function applyDamageToEnemy(
 	end
 
 	return appliedDamage, isCrit
+end
+
+local function applyDamageToEnemy(
+	state: MatchState,
+	enemy: EnemyState,
+	rawDamage: number,
+	def: UnitDefinition,
+	result: CombatStepResult,
+	rng: RngFn?,
+	breaksFreeze: boolean?,
+	enemyX: { number }?,
+	enemyZ: { number }?,
+	enemyIdx: number?
+): (number, boolean)
+	return CombatLogic.applyTypedDamage(state, enemy, rawDamage, def.damageType, {
+		bossDamageMult = def.bossDamageMult,
+		empShieldMult = def.empShieldMult,
+		critChance = def.critChance,
+		critMult = def.critMult,
+		breaksFreeze = breaksFreeze,
+	}, result, rng, enemyX, enemyZ, enemyIdx)
 end
 
 local function applySplashDamage(
@@ -356,8 +636,18 @@ local function applySplashDamage(
 			local dx = enemyX[eIdx] - centerX
 			local dz = enemyZ[eIdx] - centerZ
 			if (dx * dx + dz * dz) <= radiusSq then
-				local applied, isCrit =
-					applyDamageToEnemy(state, enemy, rawDamage, def, result, rng)
+				local applied, isCrit = applyDamageToEnemy(
+					state,
+					enemy,
+					rawDamage,
+					def,
+					result,
+					rng,
+					false,
+					enemyX,
+					enemyZ,
+					eIdx
+				)
 				totalDamage += applied
 				if isCrit then
 					anyCrit = true
@@ -408,77 +698,147 @@ function CombatLogic.stepCombat(state: MatchState, dt: number, rng: RngFn?): Com
 		end
 	end
 
-	-- 3. Tick enemy debuff timers, apply active FrostPocket zones, and advance enemies
+	-- 3. Tick enemy debuff timers, apply DoTs / FrostPocket zones, and advance enemies
+	local preCount = #state.enemies
+	local preEnemyX = table.create(preCount) :: { number }
+	local preEnemyZ = table.create(preCount) :: { number }
+	for i = 1, preCount do
+		local sample = TrackGeometry.sampleTrackPosition(state.enemies[i].totalDistanceTraveled)
+		preEnemyX[i] = sample.x
+		preEnemyZ[i] = sample.z
+	end
+
 	local zoneCount = #state.trackZones
-	for i = 1, #state.enemies do
+	for i = 1, preCount do
 		local enemy = state.enemies[i]
-		local debuffs = enemy.debuffs
+		if enemy.hp > 0 then
+			local debuffs = enemy.debuffs
 
-		if debuffs.woundedTimer > 0 then
-			debuffs.woundedTimer -= dt
-			if debuffs.woundedTimer <= 0 then
-				debuffs.woundedTimer = 0
-				debuffs.woundedStacks = 0
+			-- Tick Acid Elemental DoT before timer decrement
+			if debuffs.acidTimer > 0 and debuffs.acidDps > 0 and enemy.hp > 0 then
+				local acidDt = math.min(dt, debuffs.acidTimer)
+				CombatLogic.applyTypedDamage(state, enemy, debuffs.acidDps * acidDt, "Elemental", {
+					critChance = debuffs.acidCritChance,
+					critMult = debuffs.acidCritMult,
+				}, result, rng, preEnemyX, preEnemyZ, i)
 			end
-		end
 
-		if debuffs.chillTimer > 0 then
-			debuffs.chillTimer -= dt
-			if debuffs.chillTimer <= 0 then
-				debuffs.chillTimer = 0
-				debuffs.chillSlow = 0
+			-- Tick Burn Elemental DoT before timer decrement
+			if debuffs.burnTimer > 0 and debuffs.burnDps > 0 and enemy.hp > 0 then
+				local burnDt = math.min(dt, debuffs.burnTimer)
+				CombatLogic.applyTypedDamage(state, enemy, debuffs.burnDps * burnDt, "Elemental", {
+					critChance = debuffs.burnCritChance,
+					critMult = debuffs.burnCritMult,
+				}, result, rng, preEnemyX, preEnemyZ, i)
 			end
-		end
 
-		if debuffs.freezeTimer > 0 then
-			debuffs.freezeTimer = math.max(0, debuffs.freezeTimer - dt)
-		end
-
-		if debuffs.acidTimer > 0 then
-			debuffs.acidTimer -= dt
-			if debuffs.acidTimer <= 0 then
-				debuffs.acidTimer = 0
-				debuffs.acidStacks = 0
-			end
-		end
-
-		if debuffs.burnTimer > 0 then
-			debuffs.burnTimer -= dt
-			if debuffs.burnTimer <= 0 then
-				debuffs.burnTimer = 0
-				debuffs.burnDps = 0
-			end
-		end
-
-		if debuffs.stunTimer > 0 then
-			debuffs.stunTimer = math.max(0, debuffs.stunTimer - dt)
-		end
-
-		if debuffs.rootTimer > 0 then
-			debuffs.rootTimer = math.max(0, debuffs.rootTimer - dt)
-		end
-
-		if zoneCount > 0 then
-			local sample = TrackGeometry.sampleTrackPosition(enemy.totalDistanceTraveled)
-			for zIdx = 1, zoneCount do
-				local zone = state.trackZones[zIdx]
-				if zone.kind == "FrostPocket" then
-					local dx = sample.x - zone.x
-					local dz = sample.z - zone.z
-					if (dx * dx + dz * dz) <= (zone.radius * zone.radius) then
-						applyChill(debuffs, zone.slowPercent, zone.slowDuration)
+			if enemy.hp > 0 then
+				if debuffs.woundedTimer > 0 then
+					debuffs.woundedTimer -= dt
+					if debuffs.woundedTimer <= 0 then
+						debuffs.woundedTimer = 0
+						debuffs.woundedStacks = 0
 					end
+				end
+
+				if debuffs.chillTimer > 0 then
+					debuffs.chillTimer -= dt
+					if debuffs.chillTimer <= 0 then
+						debuffs.chillTimer = 0
+						debuffs.chillSlow = 0
+						debuffs.chillStacks = 0
+					end
+				end
+
+				local wasFrozen = debuffs.freezeTimer > 0
+				if wasFrozen then
+					debuffs.freezeTimer = math.max(0, debuffs.freezeTimer - dt)
+					if debuffs.freezeTimer <= 0 then
+						local shatterDmg = if debuffs.freezeShatterDamage > 0
+							then debuffs.freezeShatterDamage
+							else GameConfig.SHATTER_BASE_DAMAGE
+						debuffs.freezeShatterDamage = 0
+						CombatLogic.applyTypedDamage(
+							state,
+							enemy,
+							shatterDmg,
+							"Elemental",
+							nil,
+							result,
+							rng,
+							preEnemyX,
+							preEnemyZ,
+							i
+						)
+						if enemy.hp > 0 then
+							CombatLogic.applyChill(
+								enemy,
+								GameConfig.POST_SHATTER_CHILL_SLOW,
+								GameConfig.POST_SHATTER_CHILL_DURATION,
+								0
+							)
+						end
+					end
+				end
+
+				if debuffs.acidTimer > 0 then
+					debuffs.acidTimer -= dt
+					if debuffs.acidTimer <= 0 then
+						debuffs.acidTimer = 0
+						debuffs.acidStacks = 0
+						debuffs.acidDps = 0
+						debuffs.acidCritChance = 0
+					end
+				end
+
+				if debuffs.burnTimer > 0 then
+					debuffs.burnTimer -= dt
+					if debuffs.burnTimer <= 0 then
+						debuffs.burnTimer = 0
+						debuffs.burnDps = 0
+						debuffs.burnCritChance = 0
+					end
+				end
+
+				if debuffs.stunTimer > 0 then
+					debuffs.stunTimer = math.max(0, debuffs.stunTimer - dt)
+				end
+
+				if debuffs.rootTimer > 0 then
+					debuffs.rootTimer = math.max(0, debuffs.rootTimer - dt)
+				end
+
+				if enemy.hp > 0 and zoneCount > 0 then
+					local ex = preEnemyX[i]
+					local ez = preEnemyZ[i]
+					for zIdx = 1, zoneCount do
+						local zone = state.trackZones[zIdx]
+						if zone.kind == "FrostPocket" then
+							local dx = ex - zone.x
+							local dz = ez - zone.z
+							if (dx * dx + dz * dz) <= (zone.radius * zone.radius) then
+								CombatLogic.applyChill(
+									enemy,
+									zone.slowPercent,
+									zone.slowDuration,
+									0
+								)
+							end
+						end
+					end
+				end
+
+				if enemy.hp > 0 then
+					local isImmobilized = debuffs.freezeTimer > 0
+						or debuffs.stunTimer > 0
+						or debuffs.rootTimer > 0
+					local effectiveSpeed = if isImmobilized
+						then 0
+						else enemy.baseSpeed * math.max(0, 1 - debuffs.chillSlow)
+					enemy.totalDistanceTraveled += effectiveSpeed * dt
 				end
 			end
 		end
-
-		local isImmobilized = debuffs.freezeTimer > 0
-			or debuffs.stunTimer > 0
-			or debuffs.rootTimer > 0
-		local effectiveSpeed = if isImmobilized
-			then 0
-			else enemy.baseSpeed * math.max(0, 1 - debuffs.chillSlow)
-		enemy.totalDistanceTraveled += effectiveSpeed * dt
 	end
 
 	-- 4. Wave cadence timer (capped at MAX_WAVES)
@@ -605,7 +965,11 @@ function CombatLogic.stepCombat(state: MatchState, dt: number, rng: RngFn?): Com
 											baseDamage * 1.15,
 											def,
 											result,
-											rng
+											rng,
+											false,
+											enemyX,
+											enemyZ,
+											currentIdx
 										)
 										table.insert(result.shots, {
 											tileIndex = tileIdx,
@@ -709,10 +1073,11 @@ function CombatLogic.stepCombat(state: MatchState, dt: number, rng: RngFn?): Com
 										result,
 										rng,
 										function(hitEnemy: EnemyState)
-											applyChill(
-												hitEnemy.debuffs,
+											CombatLogic.applyChill(
+												hitEnemy,
 												GameConfig.FROST_POCKET_SLOW,
-												GameConfig.FROST_POCKET_SLOW_DURATION
+												GameConfig.FROST_POCKET_SLOW_DURATION,
+												1
 											)
 										end
 									)
@@ -759,10 +1124,14 @@ function CombatLogic.stepCombat(state: MatchState, dt: number, rng: RngFn?): Com
 										baseDamage * mult,
 										def,
 										result,
-										rng
+										rng,
+										isHeavyBurst,
+										enemyX,
+										enemyZ,
+										primaryIdx
 									)
 									if primaryTarget.hp > 0 then
-										applyWounded(primaryTarget.debuffs, woundedDuration)
+										CombatLogic.applyWounded(primaryTarget, woundedDuration)
 									end
 									table.insert(result.shots, {
 										tileIndex = tileIdx,
@@ -846,13 +1215,18 @@ function CombatLogic.stepCombat(state: MatchState, dt: number, rng: RngFn?): Com
 										baseDamage,
 										def,
 										result,
-										rng
+										rng,
+										false,
+										enemyX,
+										enemyZ,
+										primaryIdx
 									)
 									if primaryTarget.hp > 0 then
-										applyChill(
-											primaryTarget.debuffs,
+										CombatLogic.applyChill(
+											primaryTarget,
 											GameConfig.COOLANT_CHILL_SLOW,
-											GameConfig.COOLANT_CHILL_DURATION
+											GameConfig.COOLANT_CHILL_DURATION,
+											0
 										)
 									end
 									table.insert(result.shots, {
