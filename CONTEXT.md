@@ -29,4 +29,4 @@ Load only the area contract that matches the current task.
 
 ## Done Gate
 
-Run `powershell -ExecutionPolicy Bypass -File scripts/verify.ps1` before finishing; also run `scripts/build-release.ps1` when touching Studio dev guards or build configs.
+Run `powershell -ExecutionPolicy Bypass -File scripts/verify.ps1` (Windows) or `bash scripts/verify.sh` (Linux/macOS) before finishing; also run `scripts/build-release.ps1` / `bash scripts/build-release.sh` when touching Studio dev guards or build configs.
