@@ -740,6 +740,7 @@ local function exitMatchVisuals(): ()
 	enemyPool = {}
 	shotPool = {}
 	ringPool = {}
+	basicShotCounter = 0
 	selectionHighlight = nil
 	dragTargetHighlight = nil
 	rangeRingPart = nil

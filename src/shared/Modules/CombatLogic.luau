@@ -294,13 +294,17 @@ function CombatLogic.selectTargetsForShape(
 	tileX: number,
 	tileZ: number,
 	primaryIdx: number,
-	def: UnitDefinition
+	def: UnitDefinition,
+	effectiveRangeOverride: number?
 ): { number }
 	local enemies = state.enemies
 	local enemyCount = #enemies
 	if primaryIdx < 1 or primaryIdx > enemyCount or enemies[primaryIdx].hp <= 0 then
 		return {}
 	end
+	local effectiveRange = if effectiveRangeOverride ~= nil
+		then effectiveRangeOverride
+		else def.range
 
 	local shape = def.shape
 	if shape == "Single" then
@@ -334,7 +338,7 @@ function CombatLogic.selectTargetsForShape(
 		end
 		local dirX = dxLine / len
 		local dirZ = dzLine / len
-		local maxLen = math.max(def.range, len)
+		local maxLen = math.max(effectiveRange, len)
 		local halfWidth = (
 			if def.lineWidth ~= nil then def.lineWidth else GameConfig.DEFAULT_LINE_WIDTH
 		) * 0.5
@@ -409,7 +413,7 @@ function CombatLogic.selectTargetsForShape(
 	local maxCount = if def.multiTargetCount ~= nil
 		then def.multiTargetCount
 		else GameConfig.DEFAULT_MULTI_TARGET_COUNT
-	local rangeSq = def.range * def.range
+	local rangeSq = effectiveRange * effectiveRange
 	local hits: { number } = { primaryIdx }
 	local visited: { [number]: boolean } = { [primaryIdx] = true }
 
@@ -1382,10 +1386,22 @@ function CombatLogic.stepCombat(state: MatchState, dt: number, rng: RngFn?): Com
 													math.abs(row1 - row2)
 												) <= 1
 											then
-												state.tileSurges[otherIdx] = {
-													remaining = GameConfig.RELAY_SURGE_DURATION,
-													attackSpeedBonus = GameConfig.RELAY_SURGE_AS_BONUS,
-												}
+												local prev = state.tileSurges[otherIdx]
+												if prev ~= nil and prev.remaining > 0 then
+													prev.remaining = math.max(
+														prev.remaining,
+														GameConfig.RELAY_SURGE_DURATION
+													)
+													prev.attackSpeedBonus = math.max(
+														prev.attackSpeedBonus,
+														GameConfig.RELAY_SURGE_AS_BONUS
+													)
+												else
+													state.tileSurges[otherIdx] = {
+														remaining = GameConfig.RELAY_SURGE_DURATION,
+														attackSpeedBonus = GameConfig.RELAY_SURGE_AS_BONUS,
+													}
+												end
 											end
 										end
 									end
@@ -1626,7 +1642,8 @@ function CombatLogic.stepCombat(state: MatchState, dt: number, rng: RngFn?): Com
 										tilePos.x,
 										tilePos.z,
 										primaryIdx,
-										def
+										def,
+										effectiveRange
 									)
 									local falloff = if def.shape == "Chain"
 										then (if def.chainFalloff ~= nil
