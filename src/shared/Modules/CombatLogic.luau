@@ -67,6 +67,8 @@ function CombatLogic.createEnemyDebuffs(): EnemyDebuffState
 		chillTimer = 0,
 		freezeTimer = 0,
 		freezeShatterDamage = 0,
+		freezeCritChance = 0,
+		freezeCritMult = 1.5,
 		acidStacks = 0,
 		acidDps = 0,
 		acidCritChance = 0,
@@ -91,6 +93,8 @@ function CombatLogic.clearEnemyDebuffs(debuffs: EnemyDebuffState): ()
 	debuffs.chillTimer = 0
 	debuffs.freezeTimer = 0
 	debuffs.freezeShatterDamage = 0
+	debuffs.freezeCritChance = 0
+	debuffs.freezeCritMult = 1.5
 	debuffs.acidStacks = 0
 	debuffs.acidDps = 0
 	debuffs.acidCritChance = 0
@@ -279,7 +283,9 @@ function CombatLogic.applyChill(
 	slowPercent: number,
 	duration: number,
 	chillStacks: number?,
-	shatterDamage: number?
+	shatterDamage: number?,
+	shatterCritChance: number?,
+	shatterCritMult: number?
 ): boolean
 	if enemy.hp <= 0 or duration <= 0 then
 		return false
@@ -306,6 +312,12 @@ function CombatLogic.applyChill(
 				debuffs.freezeShatterDamage,
 				if shatterDamage ~= nil then shatterDamage else GameConfig.SHATTER_BASE_DAMAGE
 			)
+			if shatterCritChance ~= nil and shatterCritChance > debuffs.freezeCritChance then
+				debuffs.freezeCritChance = shatterCritChance
+			end
+			if shatterCritMult ~= nil and shatterCritMult > debuffs.freezeCritMult then
+				debuffs.freezeCritMult = shatterCritMult
+			end
 			return true
 		end
 	end
@@ -483,6 +495,41 @@ local function spreadBurnOnDeath(
 	end
 end
 
+local function resolveFreezeShatter(
+	state: MatchState,
+	enemy: EnemyState,
+	damageMultiplier: number,
+	result: CombatStepResult,
+	rng: RngFn?,
+	enemyX: { number }?,
+	enemyZ: { number }?,
+	enemyIdx: number?
+): number
+	local debuffs = enemy.debuffs
+	local shatterBase = if debuffs.freezeShatterDamage > 0
+		then debuffs.freezeShatterDamage
+		else GameConfig.SHATTER_BASE_DAMAGE
+	local critChance = debuffs.freezeCritChance
+	local critMult = debuffs.freezeCritMult
+	debuffs.freezeTimer = 0
+	debuffs.freezeShatterDamage = 0
+	debuffs.freezeCritChance = 0
+	debuffs.freezeCritMult = 1.5
+
+	local shatterDmg =
+		CombatLogic.applyTypedDamage(state, enemy, shatterBase * damageMultiplier, "Elemental", {
+			critChance = critChance,
+			critMult = critMult,
+		}, result, rng, enemyX, enemyZ, enemyIdx)
+
+	if enemy.hp > 0 then
+		debuffs.chillSlow = GameConfig.POST_SHATTER_CHILL_SLOW
+		debuffs.chillTimer = math.max(debuffs.chillTimer, GameConfig.POST_SHATTER_CHILL_DURATION)
+		debuffs.chillStacks = 0
+	end
+	return shatterDmg
+end
+
 function CombatLogic.applyTypedDamage(
 	state: MatchState,
 	enemy: EnemyState,
@@ -553,23 +600,10 @@ function CombatLogic.applyTypedDamage(
 
 	-- Heavy Physical early Freeze break -> amplified Shatter + drop back to baseline Chill
 	if opts ~= nil and opts.breaksFreeze == true and enemy.hp > 0 and debuffs.freezeTimer > 0 then
-		local shatterBase = if debuffs.freezeShatterDamage > 0
-			then debuffs.freezeShatterDamage
-			else GameConfig.SHATTER_BASE_DAMAGE
-		debuffs.freezeTimer = 0
-		debuffs.freezeShatterDamage = 0
-		CombatLogic.applyChill(
-			enemy,
-			GameConfig.POST_SHATTER_CHILL_SLOW,
-			GameConfig.POST_SHATTER_CHILL_DURATION,
-			0
-		)
-		local shatterDmg = CombatLogic.applyTypedDamage(
+		local shatterDmg = resolveFreezeShatter(
 			state,
 			enemy,
-			shatterBase * GameConfig.EARLY_SHATTER_MULT,
-			"Elemental",
-			nil,
+			GameConfig.EARLY_SHATTER_MULT,
 			result,
 			rng,
 			enemyX,
@@ -577,6 +611,10 @@ function CombatLogic.applyTypedDamage(
 			enemyIdx
 		)
 		appliedDamage += shatterDmg
+		-- Inner resolveFreezeShatter -> applyTypedDamage already handled kill/gold/Burn spread if Shatter killed enemy.
+		if enemy.hp <= 0 then
+			return appliedDamage, isCrit
+		end
 	end
 
 	if wasAlive and enemy.hp <= 0 then
@@ -754,30 +792,16 @@ function CombatLogic.stepCombat(state: MatchState, dt: number, rng: RngFn?): Com
 				if wasFrozen then
 					debuffs.freezeTimer = math.max(0, debuffs.freezeTimer - dt)
 					if debuffs.freezeTimer <= 0 then
-						local shatterDmg = if debuffs.freezeShatterDamage > 0
-							then debuffs.freezeShatterDamage
-							else GameConfig.SHATTER_BASE_DAMAGE
-						debuffs.freezeShatterDamage = 0
-						CombatLogic.applyTypedDamage(
+						resolveFreezeShatter(
 							state,
 							enemy,
-							shatterDmg,
-							"Elemental",
-							nil,
+							1.0,
 							result,
 							rng,
 							preEnemyX,
 							preEnemyZ,
 							i
 						)
-						if enemy.hp > 0 then
-							CombatLogic.applyChill(
-								enemy,
-								GameConfig.POST_SHATTER_CHILL_SLOW,
-								GameConfig.POST_SHATTER_CHILL_DURATION,
-								0
-							)
-						end
 					end
 				end
 
@@ -1125,7 +1149,7 @@ function CombatLogic.stepCombat(state: MatchState, dt: number, rng: RngFn?): Com
 										def,
 										result,
 										rng,
-										isHeavyBurst,
+										false,
 										enemyX,
 										enemyZ,
 										primaryIdx

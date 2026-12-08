@@ -136,6 +136,8 @@ export type EnemyDebuffState = {
 	chillTimer: number,
 	freezeTimer: number,
 	freezeShatterDamage: number,
+	freezeCritChance: number,
+	freezeCritMult: number,
 	acidStacks: number,
 	acidDps: number,
 	acidCritChance: number,

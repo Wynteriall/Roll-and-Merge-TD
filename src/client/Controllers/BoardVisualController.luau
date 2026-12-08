@@ -77,6 +77,7 @@ local RING_DURATION_SECONDS = 0.28
 local MAX_EXTRAPOLATION_SECONDS = 0.15
 
 local GOLD_PROC_COLOR = Theme.Combat.GoldProc
+local CHILL_EXTRAP_SPEED_FACTOR = 0.7
 local IMMOBILIZE_MASK = MatchTypes.DebuffFlags.FREEZE
 	+ MatchTypes.DebuffFlags.STUN
 	+ MatchTypes.DebuffFlags.ROOT
@@ -365,6 +366,13 @@ local function refreshCombatPalette(settings: PlayerSettings.PlayerSettingsData)
 	cachedDamageColors["Physical" :: DamageType] = toColor3(pal.physical)
 	cachedDamageColors["EMP" :: DamageType] = toColor3(pal.emp)
 	cachedDamageColors["Elemental" :: DamageType] = toColor3(pal.elemental)
+
+	for i = 1, #enemyPool do
+		local slot = enemyPool[i]
+		slot.hpFill.BackgroundColor3 = cachedHpColor
+		slot.shieldFill.BackgroundColor3 = cachedShieldColor
+		slot.debuffLabel.TextColor3 = cachedDebuffTextColor
+	end
 end
 
 local function clearUnitSlotRig(slot: UnitSlotVisual): ()
@@ -593,7 +601,9 @@ local function onRenderStepped(_dt: number): ()
 			else 0
 		local speedFactor = if bit32.band(enemy.debuffMask, IMMOBILIZE_MASK) ~= 0
 			then 0
-			elseif bit32.band(enemy.debuffMask, MatchTypes.DebuffFlags.CHILL) ~= 0 then 0.7
+			elseif
+				bit32.band(enemy.debuffMask, MatchTypes.DebuffFlags.CHILL) ~= 0
+			then CHILL_EXTRAP_SPEED_FACTOR
 			else 1.0
 		local sample = TrackGeometry.sampleTrackPosition(
 			enemy.distance + extrap * GameConfig.ENEMY_BASE_SPEED * speedFactor
@@ -608,11 +618,9 @@ local function onRenderStepped(_dt: number): ()
 
 		local ratio = if enemy.maxHp > 0 then math.clamp(enemy.hp / enemy.maxHp, 0, 1) else 0
 		slot.hpFill.Size = UDim2.fromScale(ratio, 1)
-		slot.hpFill.BackgroundColor3 = cachedHpColor
 
 		if enemy.maxShield > 0 and enemy.shield > 0 then
 			slot.shieldBg.Visible = true
-			slot.shieldFill.BackgroundColor3 = cachedShieldColor
 			slot.shieldFill.Size =
 				UDim2.fromScale(math.clamp(enemy.shield / enemy.maxShield, 0, 1), 1)
 		else
@@ -624,7 +632,6 @@ local function onRenderStepped(_dt: number): ()
 			slot.lastShapeBadges = shapeBadges
 			slot.debuffLabel.Text = PlayerSettings.formatDebuffBadges(enemy.debuffMask, shapeBadges)
 		end
-		slot.debuffLabel.TextColor3 = cachedDebuffTextColor
 
 		local showBar = PlayerSettings.shouldShowEnemyHpBar(
 			settings,

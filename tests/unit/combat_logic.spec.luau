@@ -670,18 +670,69 @@ test.suite("CombatLogic", function()
 			check.equal(enemy.debuffs.freezeTimer, 0)
 			check.is_true(math.abs((hpBeforeEarly - enemy.hp) - expectedDrop) < 1e-4)
 			check.is_true(enemy.debuffs.chillTimer > 0)
+			check.is_true(
+				math.abs(enemy.debuffs.chillSlow - GameConfig.POST_SHATTER_CHILL_SLOW) < 1e-4
+			)
+
+			-- Early Shatter kill awards killGold exactly once (no double kill) and supports Shatter crit
+			local doomed = makeEnemy(2, 50, 10, { killGold = 9 })
+			state.enemies = { doomed }
+			state.gold = 0
+			CombatLogic.applyChill(
+				doomed,
+				0.40,
+				3.0,
+				GameConfig.CHILL_FREEZE_THRESHOLD,
+				30,
+				1.0,
+				2.0
+			)
+			local killRes: MatchTypes.CombatStepResult = {
+				shots = {},
+				kills = {},
+				goldProcs = {},
+				waveStarted = nil,
+				waveGoldAwarded = 0,
+				wonNow = false,
+				lostNow = false,
+			}
+			CombatLogic.applyTypedDamage(
+				state,
+				doomed,
+				10,
+				"Physical",
+				{ breaksFreeze = true },
+				killRes,
+				makeConstRng(0.1)
+			)
+			check.equal(doomed.hp, 0)
+			check.equal(#killRes.kills, 1)
+			check.equal(state.gold, 9)
 		end
 	)
 
 	test.case(
-		"Stun and Root immobilize enemies and use independent Boss control diminishing-return buckets",
+		"Stun and Root immobilize enemies in stepCombat, expire cleanly, and use independent Boss DR buckets",
 		function()
+			local state = MatchLogic.createInitialState()
+			state.wave = 2
+			state.nextWaveCountdown = 100
 			local normal = makeEnemy(1, 500, 10, { baseSpeed = 10, isBoss = false })
 			local boss = makeEnemy(2, 2000, 10, { baseSpeed = 10, isBoss = true })
+			state.enemies = { normal, boss }
 
 			-- Non-boss always gets full duration
-			check.is_true(math.abs(CombatLogic.applyStun(normal, 2.0) - 2.0) < 1e-4)
-			check.is_true(math.abs(CombatLogic.applyStun(normal, 2.0) - 2.0) < 1e-4)
+			check.is_true(math.abs(CombatLogic.applyStun(normal, 1.0) - 1.0) < 1e-4)
+			check.is_true(math.abs(CombatLogic.applyStun(normal, 1.0) - 1.0) < 1e-4)
+
+			-- Stun immobilizes normal enemy during duration, then expires and movement resumes
+			local startDist = normal.totalDistanceTraveled
+			CombatLogic.stepCombat(state, 0.5, makeConstRng(0.99))
+			check.equal(normal.totalDistanceTraveled, startDist)
+			CombatLogic.stepCombat(state, 0.6, makeConstRng(0.99))
+			check.equal(normal.debuffs.stunTimer, 0)
+			CombatLogic.stepCombat(state, 0.5, makeConstRng(0.99))
+			check.is_true(normal.totalDistanceTraveled > startDist)
 
 			-- Boss Stun diminishes: 1.0 -> 0.6 -> 0.3 -> 0.15
 			check.is_true(math.abs(CombatLogic.applyStun(boss, 2.0) - 2.0) < 1e-4)
