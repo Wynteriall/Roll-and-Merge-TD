@@ -4,7 +4,7 @@
 > **Anti-Drift Rule:** Keep per-unit/enemy/boss grids in [Roster Coverage](./design/content/roster-coverage.md) and deep unresolved debates in [Open Decisions](./design/open-decisions.md). This page tracks roll-up status, missing pillars, code-vs-design drift, and raw ideas.
 > **Core Game Rule (Locked):** **Zero Guesswork & Try-Everything Accessibility** — every term, debuff, enemy/boss mechanic, and formula must be clearly explained in-game (**Field Manual** + tap-to-explain keywords), every unit (owned or locked) must support **Quick Skill Preview** + unrestricted **Testing Sandbox** access, and live/post-match **Combat Telemetry** (`Battle Stats` / `Match Report`) must show multi-role impact ([Codex, Sandbox & Telemetry](./design/core/codex-sandbox-and-telemetry.md)).
 > **Active Ticket Tracks:** [Core Vertical Slice (`01`–`10`)](../.scratch/core-vertical-slice/README.md) · [Sky-Carrier HQ Lobby (`01`–`09`)](../.scratch/lobby-sky-carrier/spec.md)
-> **Last Audited:** `2026-12-08`
+> **Last Audited:** `2026-12-09`
 
 ## Legend
 
@@ -27,8 +27,8 @@
   Strong locked rules; solo match loop runs in `src/` with `Dice`/`Champion` naming, `20`-unit board cap, `10s` Overflow Countdown, and Wave-50 Victory; still missing Boss Chapters, Bounties, and Missions.
 
 - **2. Units, Enemies & Bosses** (`P1–P3`)
-  `Design: Partial · Code: Prototype · Assets: None`
-  `24/24` Defenders drafted, Champions paused at `5/8` concepts, `0` Enemies & `0/8` Bosses designed; code still uses `13` placeholder units (`CommonA`–`ChampionX`).
+  `Design: Partial · Code: Prototype · Assets: Placeholder`
+  `24/24` Defenders drafted (`6/6` Commons wired in `UnitCatalog.luau` with initial Shields, EMP, Wounded, Chill, Relay aura, Collector procs, and Tech Skills), Champions paused at `5/8` concepts, `0` Enemies & `0/8` Bosses designed; Rare/Epic/Legendary/Champion rosters still uncoded.
 
 - **3. Avatar & Classes** (`P1–P2`)
   `Design: Draft · Code: None · Assets: None`
@@ -39,8 +39,8 @@
   2P Co-op/Solo rules drafted; 4P Co-op, Mothership Breach, PvP, and Spectating are early drafts; code is solo-only.
 
 - **5. 3D Lobby & Social / Live-Ops** (`P2–P4`)
-  `Design: Partial · Code: None · Assets: None`
-  Sky-Carrier HQ 3D layout & 9 build tickets plus QoL Benefits / Permanent Gem Pass / Tactical Sandbox AFK Patrol are **Locked**; Clans and Weekly Events remain Draft.
+  `Design: Partial · Code: Built (HQ) · Assets: Placeholder`
+  Sky-Carrier HQ 3D deck, skybox, station interactions, mobile shortcut bar, and solo Lobby ↔ Match launch loop (`LobbyWorldBuilder`, `LobbyService`, `SessionService`) are **Built**; QoL Benefits / Permanent Gem Pass / Tactical Sandbox AFK Patrol are **Locked** (uncoded); Clans and Weekly Events remain Draft.
 
 - **6. Out-of-Match Meta & Economy** (`P3`)
   `Design: Partial · Code: None · Assets: None`
@@ -56,7 +56,7 @@
 
 - **9. Live-Game Tech, Save Data & Release Ops** (`P1–P3`)
   `Design: Partial · Code: Built · Assets: N/A`
-  Strong devkit + persistence foundation (`PlayerProfile` v1 schema/migrations, `ProfileService`, `DataService` Dev/Live separation, per-device `PlayerSettings` sync, `MatchRewards` server crediting, `PerfMonitor`, `WorldAuditCore`, `36` unit tests, release build script); Sub-place Matchmaking, Robux/Compliance rules, and Telemetry are still Missing.
+  Strong devkit + persistence foundation (`PlayerProfile` v1 schema/migrations, `ProfileService`, `DataService` Dev/Live separation, per-device `PlayerSettings` sync, `MatchRewards` server crediting, `SessionService` Lobby ↔ Match transitions, `PerfMonitor`, `WorldAuditCore`, `12` test suites / `57` unit tests, cross-platform verify & release scripts); Sub-place Matchmaking, Robux/Compliance rules, and Telemetry are still Missing.
 
 ---
 
@@ -74,7 +74,7 @@
 - **Numeric Balance Pass** (`P1`) — Wave 1–50 HP/Shield curve, Defender DPS/Energy numbers, and the 2 simulation watch-items in [Open Decisions](./design/open-decisions.md).
 
 ### 3. Prototype Code vs. Design Drift (Tech Debt to Clean Before P1)
-- **Placeholder Content:** `13` dummy units (`CommonA`–`ChampionX`) and `1` dummy recipe; no Damage Types, Shields, Debuffs, or Tech Skills/Energy yet. *(Terminology alignment `Dice`/`DiceGenerator`/`Champion`, `20`-unit board cap, `10s` Overflow Countdown, and Wave-50 Victory are now shipped!)*
+- **Partial Roster & Combat Model:** Real `6`-Common Launch Defenders (`C1_Trooper`–`C6_Coolant`) with initial Shields, EMP bonus, Wounded, Chill, Relay aura, Collector Gold procs, and Tech Skills are wired in `UnitCatalog.luau` + `CombatLogic.luau`, replacing dummy placeholders; still missing full `Burn`/`Stun`/`Root`/`Acid` combat hooks, Rare/Epic/Legendary Defenders (`18` remaining), and real Champion recipes. *(Terminology alignment `Dice`/`DiceGenerator`/`Champion`, `20`-unit board cap, `10s` Overflow Countdown, Wave-50 Victory, and Sky-Carrier HQ Lobby launch loop are shipped!)*
 
 ---
 
@@ -115,15 +115,15 @@
 ## Pillar 2 — Units, Enemies & Bosses
 
 - **World, Factions & Damage Model** · `P1 · Core Match`
-  `Design: Locked · Code: None · Assets: None`
-  Have: Modern tactical vs. alien bugs tone, 4 human factions + `Xeno-Lab`, `Physical / EMP / Elemental` split, HP + Shields, and 6 debuffs (`Wounded`, `Acid`, `Burn`, `Chill/Freeze`, `Stun`, `Root`).
-  Lack: Combat engine support in `CombatLogic.luau` (currently flat HP damage only).
+  `Design: Locked · Code: Prototype · Assets: None`
+  Have: Modern tactical vs. alien bugs tone, 4 human factions + `Xeno-Lab`, `Physical / EMP / Elemental` split, HP + Shields, and 6 debuffs (`Wounded`, `Acid`, `Burn`, `Chill/Freeze`, `Stun`, `Root`); initial Shields, EMP shield multiplier, `Wounded`, and `Chill` running in `CombatLogic.luau`.
+  Lack: Full `Burn`, `Stun`, `Root`, `Acid`, and Freeze combat engine coverage across all rarities.
   Ref: [World & Factions](./design/units-and-meta/world-and-factions.md) · [Unit Roster & Damage](./design/units-and-meta/unit-roster-and-damage.md)
 
-- **Launch Defenders (`24 / 24` Drafted)** · `P1 · Core Match`
-  `Design: Draft · Code: Prototype · Assets: None`
-  Have: All 24 unit sheets (`C1`–`C6`, `R1`–`R6`, `E1`–`E6`, `L1`–`L6`), faction/spec/debuff/boss-counter coverage verified.
-  Lack: Numeric balance pass, Tech Skill / Energy / Aura / Debuff engine in Luau, and 3D unit models.
+- **Launch Defenders (`24 / 24` Drafted · `6 / 24` Wired)** · `P1 · Core Match`
+  `Design: Draft · Code: Prototype · Assets: Placeholder`
+  Have: All 24 unit sheets (`C1`–`C6`, `R1`–`R6`, `E1`–`E6`, `L1`–`L6`) verified; all `6` Common Launch Defenders (`C1_Trooper`–`C6_Coolant`) wired in `UnitCatalog.luau` + `UnitVisualRegistry.luau` with passives and Tech Skills.
+  Lack: Rare/Epic/Legendary (`18`) unit catalog & ability wiring, full numeric balance pass, and production 3D unit models.
   Ref: [Roster Coverage](./design/content/roster-coverage.md)
 
 - **Launch Champions (`0 / 8` Sheets · Paused at Pass 1)** · `P3 · Soft Launch`
@@ -160,7 +160,7 @@
 
 - **2-Player Co-op, Solo Mode & Leaver Protection** · `P2 · Vertical Slice`
   `Design: Locked · Code: Prototype · Assets: None`
-  Have: Separate economies, shared-track help, Solo HP scaling, and disconnect/leaver protection rules; Solo session loop runs in `MatchService.luau`.
+  Have: Separate economies, shared-track help, Solo HP scaling, and disconnect/leaver protection rules; Solo Lobby ↔ Match session launch & return loop runs in `SessionService.luau` + `MatchService.luau`.
   Lack: 2P shared-arena server session, teammate board rendering, ping/quick-comm tools, Solo toggle vs. Mothership Breach final check, and leaver bot/handoff code.
   Ref: [Co-op & Solo](./design/multiplayer/coop-and-solo.md)
 
@@ -187,9 +187,9 @@
 ## Pillar 5 — 3D Lobby & Social / Live-Ops
 
 - **3D Sky-Carrier HQ & Mothership Skybox** · `P2 · Vertical Slice`
-  `Design: Locked · Code: None · Assets: None`
-  Have: Full locked 3-tier layout (`192×184`), Palette A, 15 color-coded modules, Mothership forced-perspective skybox, perf budgets, and 9 build tickets (`01`–`09`).
-  Lack: `LobbyLayoutConfig.luau`, greybox scale pass, production 3D module builds, hybrid mobile HUD shortcut bar, and `WorldAuditCore` QA pass.
+  `Design: Locked · Code: Built · Assets: Placeholder`
+  Have: Full locked 3-tier layout (`192×184`), Palette A, 15 color-coded modules, procedural 3D carrier & Mothership skybox (`LobbyLayoutConfig.luau`, `LobbyWorldBuilder.luau`, `Lobby/*`), station interactions (`LobbyService.luau`, `LobbyInteractionController.luau`), hybrid mobile HUD/shortcut/station/launch UI (`LobbyHud.luau` + stories), and 3 lobby unit test suites.
+  Lack: Production 3D art/material polish, live Meta/Shop/AFK station feature wiring, and final Studio `WorldAuditCore` QA pass.
   Ref: [Lobby & Spectating](./design/lobby-and-liveops/lobby-and-spectating.md) · [Lobby Build Spec](../.scratch/lobby-sky-carrier/spec.md)
 
 - **QoL Benefits (2x Speed/Rewards), Tactical AFK Patrol & Quests** · `P3 · Soft Launch`
@@ -300,7 +300,7 @@
 
 - **Engineering, Perf Audits & CI/Verify Tooling** · `P1 · Core Match`
   `Design: Locked · Code: Built · Assets: N/A`
-  Have: `scripts/verify.ps1`, `scripts/build-release.ps1`, `darklua.release.json`, `PerfMonitor`, `PerfBudget`, `WorldAuditCore`, Blink networking, and offline Lune/frktest unit tests (`7` spec suites, `36` tests).
+  Have: `scripts/verify.ps1`, `scripts/verify.sh`, `scripts/build-release.ps1`, `scripts/build-release.sh`, `darklua.release.json`, `PerfMonitor`, `PerfBudget`, `WorldAuditCore`, Blink networking, and offline Lune/frktest unit tests (`12` spec suites, `57` tests).
   Lack: Automated integration tests for multi-player/combat abilities as P1 systems land.
   Ref: [Coding Standards](../CODING_STANDARDS.md) · [Repo Context](../CONTEXT.md)
 
@@ -311,8 +311,8 @@
   Ref: [Save Schema & Persistence](./design/core/save-schema-and-persistence.md) · [PlayerProfile](../src/shared/Modules/PlayerProfile.luau) · [ProfileService](../src/server/Services/ProfileService.luau)
 
 - **Matchmaking, Sub-Place Teleport & Server Architecture** · `P2 · Vertical Slice`
-  `Design: Missing · Code: None · Assets: N/A`
-  Have: Single-place auto-session on join in `MatchService.luau`.
+  `Design: Missing · Code: Prototype · Assets: N/A`
+  Have: Single-place Sky-Carrier Lobby ↔ Solo Match session transitions in `SessionService.luau` + `SceneMode.luau`.
   Lack: Lobby place vs. Match sub-place topology (`TeleportService` reserved servers, party queue pods, reconnect-to-match token, `MessagingService` for Server Buffs/Leaderboards/Spectating).
 
 - **Security, Anti-Cheat, Telemetry & QA Launch Gate** · `P3 · Soft Launch`
