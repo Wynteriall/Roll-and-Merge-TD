@@ -1,0 +1,158 @@
+--!strict
+
+local frktest = require("../vendor/frktest/frktest")
+local PlayerSettings = require("../../src/shared/Modules/PlayerSettings")
+
+local test = frktest.test
+local check = frktest.assert.check
+
+test.suite("PlayerSettings", function()
+	test.case(
+		"creates valid defaults across all 4 tabs and sanitizes invalid/corrupted saved data safely",
+		function()
+			local defaults = PlayerSettings.createDefault()
+			check.equal(defaults.version, PlayerSettings.SETTINGS_VERSION)
+			check.equal(defaults.hudScale, "Standard")
+			check.equal(defaults.stackVisuals, "Trio3D")
+			check.equal(defaults.colorblindMode, "Off")
+			check.is_true(defaults.shapeBadges)
+			check.equal(defaults.performancePreset, "Quality")
+			check.equal(defaults.safeSellGuard, "LegendaryAndChampion")
+			check.is_true(defaults.confirmLegendaryPeel)
+
+			-- Corrupted or partial tables reconcile cleanly without errors
+			local sanitized = PlayerSettings.sanitize({
+				hudScale = "InvalidHuge",
+				colorblindMode = "Tritanopia",
+				masterVolume = 999,
+				musicVolume = -25,
+				combatSfxVolume = 0 / 0, -- NaN
+				shapeBadges = "not-a-bool",
+				vfxDensity = "Minimal",
+				stackVisuals = "SingleCompact",
+				shadowsAndPostFx = false,
+			})
+			check.equal(sanitized.hudScale, "Standard")
+			check.equal(sanitized.colorblindMode, "Tritanopia")
+			check.equal(sanitized.masterVolume, 100)
+			check.equal(sanitized.musicVolume, 0)
+			check.equal(sanitized.combatSfxVolume, defaults.combatSfxVolume)
+			check.is_true(sanitized.shapeBadges)
+			check.equal(sanitized.performancePreset, "BatterySaver")
+
+			-- Non-table input falls back to defaults
+			local fallback = PlayerSettings.sanitize("corrupt")
+			check.equal(fallback.hudScale, "Standard")
+			check.equal(fallback.performancePreset, "Quality")
+		end
+	)
+
+	test.case(
+		"applies Performance presets cleanly, detects Custom overrides, and resets individual tabs without disturbing others",
+		function()
+			local s = PlayerSettings.createDefault()
+
+			local balanced = PlayerSettings.applyPerformancePreset(s, "Balanced")
+			check.equal(balanced.performancePreset, "Balanced")
+			check.equal(balanced.vfxDensity, "Reduced")
+			check.equal(balanced.stackVisuals, "Trio3D")
+			check.is_false(balanced.shadowsAndPostFx)
+
+			local battery = PlayerSettings.applyPerformancePreset(balanced, "BatterySaver")
+			check.equal(battery.performancePreset, "BatterySaver")
+			check.equal(battery.vfxDensity, "Minimal")
+			check.equal(battery.stackVisuals, "SingleCompact")
+			check.is_false(battery.shadowsAndPostFx)
+
+			-- Manual tweak turns preset into Custom
+			local tweaked = PlayerSettings.clone(battery)
+			tweaked.vfxDensity = "Full"
+			check.equal(PlayerSettings.inferPerformancePreset(tweaked), "Custom")
+
+			-- Resetting Accessibility tab leaves Display & AudioControls edits intact
+			tweaked.hudScale = "Large"
+			tweaked.colorblindMode = "Deuteranopia"
+			tweaked.highContrastText = true
+			tweaked.masterVolume = 40
+
+			local afterAccessReset = PlayerSettings.resetTab(tweaked, "Accessibility")
+			check.equal(afterAccessReset.colorblindMode, "Off")
+			check.is_false(afterAccessReset.highContrastText)
+			check.equal(afterAccessReset.hudScale, "Large")
+			check.equal(afterAccessReset.masterVolume, 40)
+		end
+	)
+
+	test.case(
+		"evaluates colorblind palettes, shape badges, HUD scale, HP bars, range rings, safe-sell guards, and audio channels",
+		function()
+			local s = PlayerSettings.createDefault()
+
+			-- HUD scale multipliers
+			check.equal(PlayerSettings.getHudScaleMultiplier(s), 1.0)
+			s.hudScale = "Compact"
+			check.equal(PlayerSettings.getHudScaleMultiplier(s), 0.9)
+			s.hudScale = "Large"
+			check.equal(PlayerSettings.getHudScaleMultiplier(s), 1.15)
+
+			-- Colorblind palettes remap Champion accent cleanly
+			local offChamp = PlayerSettings.getRarityColor("Champion", "Off")
+			local protChamp = PlayerSettings.getRarityColor("Champion", "Protanopia")
+			check.is_true(
+				offChamp.r ~= protChamp.r or offChamp.g ~= protChamp.g or offChamp.b ~= protChamp.b
+			)
+
+			-- Unit overhead badge formatting obeys mode + shapeBadges
+			check.equal(PlayerSettings.formatUnitBadge(s, "EpicA", "Epic", 3), "[E] EpicA x3")
+			s.unitBadges = "StackOnly"
+			check.equal(PlayerSettings.formatUnitBadge(s, "EpicA", "Epic", 3), "[E] x3")
+			s.shapeBadges = false
+			check.equal(PlayerSettings.formatUnitBadge(s, "EpicA", "Epic", 3), "x3")
+			s.unitBadges = "Off"
+			check.equal(PlayerSettings.formatUnitBadge(s, "EpicA", "Epic", 3), nil)
+
+			-- Safe-sell & Legendary peel confirmation rules
+			check.is_false(PlayerSettings.requiresSellConfirmation(s, "Epic"))
+			check.is_true(PlayerSettings.requiresSellConfirmation(s, "Legendary"))
+			check.is_true(PlayerSettings.requiresSellConfirmation(s, "Champion"))
+			s.safeSellGuard = "EpicPlus"
+			check.is_true(PlayerSettings.requiresSellConfirmation(s, "Epic"))
+			s.safeSellGuard = "Off"
+			check.is_false(PlayerSettings.requiresSellConfirmation(s, "Champion"))
+
+			check.is_true(PlayerSettings.requiresPeelConfirmation(s, "Legendary"))
+			check.is_false(PlayerSettings.requiresPeelConfirmation(s, "Epic"))
+			s.confirmLegendaryPeel = false
+			check.is_false(PlayerSettings.requiresPeelConfirmation(s, "Legendary"))
+
+			-- Enemy HP bar visibility rules
+			s.enemyHealthBars = "DamagedOnly"
+			check.is_false(PlayerSettings.shouldShowEnemyHpBar(s, 100, 100, false))
+			check.is_true(PlayerSettings.shouldShowEnemyHpBar(s, 80, 100, false))
+			s.enemyHealthBars = "BossesOnly"
+			check.is_false(PlayerSettings.shouldShowEnemyHpBar(s, 50, 100, false))
+			check.is_true(PlayerSettings.shouldShowEnemyHpBar(s, 50, 100, true))
+			s.enemyHealthBars = "Off"
+			check.is_false(PlayerSettings.shouldShowEnemyHpBar(s, 50, 100, true))
+
+			-- Range ring modes
+			s.rangeRing = "OnSelect"
+			check.is_true(PlayerSettings.shouldShowRangeRing(s, true, false))
+			check.is_false(PlayerSettings.shouldShowRangeRing(s, false, true))
+			s.rangeRing = "DragAndSelect"
+			check.is_true(PlayerSettings.shouldShowRangeRing(s, false, true))
+			s.rangeRing = "Off"
+			check.is_false(PlayerSettings.shouldShowRangeRing(s, true, true))
+
+			-- Effective audio volumes & mute cascade
+			s.masterVolume = 50
+			s.musicVolume = 80
+			check.is_true(math.abs(PlayerSettings.getEffectiveVolume(s, "Music") - 0.4) < 1e-6)
+			s.musicMuted = true
+			check.equal(PlayerSettings.getEffectiveVolume(s, "Music"), 0)
+			s.musicMuted = false
+			s.masterMuted = true
+			check.equal(PlayerSettings.getEffectiveVolume(s, "AlertSfx"), 0)
+		end
+	)
+end)

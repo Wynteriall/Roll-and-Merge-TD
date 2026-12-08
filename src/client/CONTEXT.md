@@ -5,8 +5,9 @@ Maps to `StarterPlayerScripts/Client`. For Vide HUD components and stories, also
 ## Scope & Boundaries
 
 - **`Controllers/MatchStateController.luau`** is the single network bridge (`Generated/Net/Client`) and owner of client Charm atoms (`matchStateAtom`, selection/drag atoms) and action senders.
-- Visual and input controllers (`ArenaController`, `BoardVisualController`, `GridInputController`, `HudController`) read atoms and call `MatchStateController` methods instead of touching Blink directly.
-- Keep `init.client.luau` as the single explicit startup registry (`MatchStateController` boots first).
+- **`Controllers/SettingsController.luau`** owns client accessibility/display/performance/audio Charm atoms (`settingsAtom`, `settingsOpenAtom`) backed by `src/shared/Modules/PlayerSettings.luau`.
+- Visual and input controllers (`ArenaController`, `BoardVisualController`, `GridInputController`, `HudController`) read atoms and call `MatchStateController` / `SettingsController` methods instead of touching Blink directly.
+- Keep `init.client.luau` as the single explicit startup registry (`MatchStateController` and `SettingsController` boot first).
 
 ## Read Before Editing
 

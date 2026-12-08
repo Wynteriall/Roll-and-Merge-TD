@@ -1,7 +1,7 @@
 --!strict
--- Pure Luau types for the Level 0 Roll & Merge TD match simulation.
+-- Pure Luau types for the Roll & Merge TD match simulation.
 
-export type Rarity = "Common" | "Rare" | "Epic" | "Legendary" | "Mythic"
+export type Rarity = "Common" | "Rare" | "Epic" | "Legendary" | "Champion"
 
 export type UnitId =
 	"CommonA"
@@ -16,13 +16,15 @@ export type UnitId =
 	| "LegendaryA"
 	| "LegendaryB"
 	| "LegendaryC"
-	| "MythicX"
+	| "ChampionX"
 
-export type UpgradeTrack = "StoneGenerator" | "SummonOdds" | "BaseDamage" | "HighTierDamage"
+export type UpgradeTrack = "DiceGenerator" | "SummonOdds" | "BaseDamage" | "HighTierDamage"
 
-export type UpgradeCurrency = "Gold" | "LuckyStones"
+export type UpgradeCurrency = "Gold" | "Dice"
 
-export type MatchStatus = "Active" | "Lost"
+export type MatchStatus = "Active" | "Won" | "Lost"
+
+export type MatchEndReason = "None" | "VictoryWave50" | "OverflowCountdown" | "BossTimer"
 
 export type BoardSide = "Active" | "Dormant"
 
@@ -48,19 +50,20 @@ export type TileState = {
 	attackCooldown: number,
 }
 
-export type MatchReadView = {
-	status: MatchStatus,
-	gold: number,
-	luckyStones: number,
-	upgrades: UpgradeLevels,
-	tiles: { [number]: TileState? },
-}
-
 export type UpgradeLevels = {
-	StoneGenerator: number,
+	DiceGenerator: number,
 	SummonOdds: number,
 	BaseDamage: number,
 	HighTierDamage: number,
+}
+
+export type MatchReadView = {
+	status: MatchStatus,
+	gold: number,
+	dice: number,
+	boardUnitCap: number,
+	upgrades: UpgradeLevels,
+	tiles: { [number]: TileState? },
 }
 
 export type EnemyState = {
@@ -89,19 +92,24 @@ export type CombatStepResult = {
 	kills: { KillEvent },
 	waveStarted: number?,
 	waveGoldAwarded: number,
+	wonNow: boolean,
 	lostNow: boolean,
 }
 
 export type MatchState = {
 	status: MatchStatus,
+	endReason: MatchEndReason,
 	wave: number,
+	elapsedSeconds: number,
 	nextWaveCountdown: number,
+	overflowCountdown: number,
 	pendingWaveSpawns: number,
 	spawnCooldown: number,
 	nextEnemyId: number,
 	gold: number,
-	luckyStones: number,
-	stoneGeneratorProgress: number,
+	dice: number,
+	diceGeneratorProgress: number,
+	boardUnitCap: number,
 	upgrades: UpgradeLevels,
 	tiles: { [number]: TileState? },
 	enemies: { EnemyState },

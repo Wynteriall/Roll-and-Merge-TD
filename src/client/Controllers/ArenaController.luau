@@ -1,5 +1,6 @@
 --!strict
 -- Generates the 3D blockout oval track, active/dormant 6x3 grids, and fixed tactical camera.
+-- Reacts to SettingsController gridContrast preference for accessibility.
 
 local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
@@ -7,6 +8,7 @@ local RunService = game:GetService("RunService")
 local StarterGui = game:GetService("StarterGui")
 local Workspace = game:GetService("Workspace")
 
+local Charm = require("@game/ReplicatedStorage/Packages/Charm")
 local Trove = require("@game/ReplicatedStorage/Packages/Trove")
 local PerfMonitor = require("@game/ReplicatedStorage/Shared/Devkit/PerfMonitor")
 local PerfUtil = require("@game/ReplicatedStorage/Shared/Devkit/PerfUtil")
@@ -14,6 +16,8 @@ local StudioBridge = require("@game/ReplicatedStorage/Shared/Devkit/StudioBridge
 local Theme = require("@game/ReplicatedStorage/Shared/Devkit/Theme")
 local GameConfig = require("@game/ReplicatedStorage/Shared/Modules/GameConfig")
 local TrackGeometry = require("@game/ReplicatedStorage/Shared/Modules/TrackGeometry")
+
+local SettingsController = require("./SettingsController")
 
 local ARENA_FOLDER_NAME = "RollAndMergeArena"
 local ACTIVE_TILE_TAG = "ActiveGridTile"
@@ -25,6 +29,7 @@ ArenaController.ACTIVE_TILE_TAG = ACTIVE_TILE_TAG
 
 local controllerTrove = Trove.new()
 local started = false
+local activeTileOutlines: { SelectionBox } = {}
 
 local function makeStaticPart(
 	name: string,
@@ -53,6 +58,7 @@ local function buildArenaGeometry(): ()
 	if existing ~= nil then
 		existing:Destroy()
 	end
+	table.clear(activeTileOutlines)
 
 	local folder = Instance.new("Folder")
 	folder.Name = ARENA_FOLDER_NAME
@@ -137,6 +143,7 @@ local function buildArenaGeometry(): ()
 		outline.Color3 = Theme.Colors.Border
 		outline.SurfaceTransparency = 1
 		outline.Parent = tilePart
+		table.insert(activeTileOutlines, outline)
 
 		tilePart.Parent = activeFolder
 	end
@@ -161,6 +168,18 @@ local function buildArenaGeometry(): ()
 		)
 		tilePart.Transparency = 0.25
 		tilePart.Parent = dormantFolder
+	end
+end
+
+local function applyGridContrastSetting(): ()
+	local settings = SettingsController.settingsAtom()
+	local isHigh = settings.gridContrast == "HighContrast"
+	local thickness = if isHigh then 0.075 else 0.03
+	local color = if isHigh then Theme.Colors.Accent else Theme.Colors.Border
+	for i = 1, #activeTileOutlines do
+		local outline = activeTileOutlines[i]
+		outline.LineThickness = thickness
+		outline.Color3 = color
 	end
 end
 
@@ -260,6 +279,10 @@ function ArenaController.Start(): ()
 	buildArenaGeometry()
 	disableDefaultPlayerControls()
 	updateTacticalCamera(0)
+
+	controllerTrove:Add(Charm.effect(function()
+		applyGridContrastSetting()
+	end))
 
 	controllerTrove:Connect(
 		RunService.RenderStepped,
