@@ -1,5 +1,6 @@
 --!strict
 -- Client-side match state store (Charm atoms) + Blink network bridge & action senders.
+-- Session-aware: syncs only while SessionController is in "Match" mode and resets on exit.
 
 local RunService = game:GetService("RunService")
 
@@ -12,12 +13,21 @@ local NetTypes = require("@game/ReplicatedStorage/Shared/Generated/Net/Types")
 local GameConfig = require("@game/ReplicatedStorage/Shared/Modules/GameConfig")
 local MatchTypes = require("@game/ReplicatedStorage/Shared/Modules/MatchTypes")
 
+local SessionController = require("./SessionController")
+
 type MatchStatus = MatchTypes.MatchStatus
 type UnitId = MatchTypes.UnitId
 type UpgradeTrack = MatchTypes.UpgradeTrack
 type UpgradeLevels = MatchTypes.UpgradeLevels
+type DamageType = MatchTypes.DamageType
+type AttackShape = MatchTypes.AttackShape
 
-export type ClientTileView = MatchTypes.TileState
+export type ClientTileView = {
+	unitId: UnitId,
+	count: number,
+	units: { MatchTypes.UnitInstanceState },
+	leadEnergyRatio: number,
+}
 
 export type ClientMatchView = {
 	synced: boolean,
@@ -25,11 +35,14 @@ export type ClientMatchView = {
 	wave: number,
 	nextWaveCountdown: number,
 	gold: number,
-	luckyStones: number,
-	stoneGeneratorProgress: number,
+	dice: number,
+	diceGeneratorProgress: number,
 	upgrades: UpgradeLevels,
 	aliveMobs: number,
 	mobCap: number,
+	overflowCountdown: number,
+	boardUnitCount: number,
+	boardUnitCap: number,
 	tiles: { [number]: ClientTileView? },
 }
 
@@ -38,12 +51,22 @@ export type ClientEnemyView = {
 	distance: number,
 	hp: number,
 	maxHp: number,
+	shield: number,
+	maxShield: number,
+	isBoss: boolean,
+	debuffMask: number,
 	receivedAt: number,
 }
 
 export type ClientShotEvent = {
 	tileIndex: number,
 	enemyId: number,
+	damageType: DamageType,
+	shape: AttackShape,
+	isSkill: boolean,
+	isCrit: boolean,
+	radius: number,
+	goldProc: number,
 }
 
 local function createDefaultView(): ClientMatchView
@@ -53,16 +76,19 @@ local function createDefaultView(): ClientMatchView
 		wave = 0,
 		nextWaveCountdown = GameConfig.INITIAL_WAVE_PREP_SECONDS,
 		gold = GameConfig.STARTING_GOLD,
-		luckyStones = GameConfig.STARTING_LUCKY_STONES,
-		stoneGeneratorProgress = 0,
+		dice = GameConfig.STARTING_DICE,
+		diceGeneratorProgress = 0,
 		upgrades = {
-			StoneGenerator = 1,
+			DiceGenerator = 1,
 			SummonOdds = 1,
 			BaseDamage = 1,
 			HighTierDamage = 1,
 		},
 		aliveMobs = 0,
 		mobCap = GameConfig.MOB_CAP,
+		overflowCountdown = 0,
+		boardUnitCount = 0,
+		boardUnitCap = GameConfig.BOARD_UNIT_CAP,
 		tiles = {},
 	}
 end
@@ -76,21 +102,45 @@ MatchStateController.matchStateAtom = Charm.atom(createDefaultView())
 MatchStateController.selectedTileAtom = Charm.atom(nil :: number?)
 MatchStateController.draggingFromTileAtom = Charm.atom(nil :: number?)
 MatchStateController.hoveredDragTargetAtom = Charm.atom(nil :: number?)
+MatchStateController.performanceModeAtom = Charm.atom(false)
 
 MatchStateController.onShotBatch = LemonSignal.new()
 
 local latestEnemies: { ClientEnemyView } = {}
 local latestEnemiesById: { [number]: ClientEnemyView } = {}
 
+local function resetLocalMatchState(): ()
+	latestEnemies = {}
+	latestEnemiesById = {}
+	MatchStateController.selectedTileAtom(nil)
+	MatchStateController.draggingFromTileAtom(nil)
+	MatchStateController.hoveredDragTargetAtom(nil)
+	MatchStateController.matchStateAtom(createDefaultView())
+end
+
 local function applySnapshot(payload: NetTypes.MatchSnapshotPayload): ()
+	if not SessionController.isMatchMode() then
+		return
+	end
+
 	local tiles: { [number]: ClientTileView? } = {}
 	for i = 1, #payload.Tiles do
 		local entry = payload.Tiles[i]
 		local unitId: UnitId = entry.UnitId
+		local unitInstances: { MatchTypes.UnitInstanceState } = {}
+		for u = 1, entry.Count do
+			unitInstances[u] = {
+				attackCooldown = 0,
+				energy = 0,
+				shotCount = 0,
+				level = 1,
+			}
+		end
 		tiles[entry.TileIndex] = {
 			unitId = unitId,
 			count = entry.Count,
-			attackCooldown = 0,
+			units = unitInstances,
+			leadEnergyRatio = entry.LeadEnergyRatio,
 		}
 	end
 
@@ -101,22 +151,24 @@ local function applySnapshot(payload: NetTypes.MatchSnapshotPayload): ()
 		wave = payload.Wave,
 		nextWaveCountdown = payload.NextWaveCountdown,
 		gold = payload.Gold,
-		luckyStones = payload.LuckyStones,
-		stoneGeneratorProgress = payload.StoneGeneratorProgress,
+		dice = payload.Dice,
+		diceGeneratorProgress = payload.DiceGeneratorProgress,
 		upgrades = {
-			StoneGenerator = payload.StoneGenLevel,
+			DiceGenerator = payload.DiceGenLevel,
 			SummonOdds = payload.SummonOddsLevel,
 			BaseDamage = payload.BaseDamageLevel,
 			HighTierDamage = payload.HighTierDamageLevel,
 		},
 		aliveMobs = payload.AliveMobs,
 		mobCap = payload.MobCap,
+		overflowCountdown = payload.OverflowCountdown,
+		boardUnitCount = payload.BoardUnitCount,
+		boardUnitCap = payload.BoardUnitCap,
 		tiles = tiles,
 	}
 
 	MatchStateController.matchStateAtom(nextView)
 
-	-- Auto-clear selection if the selected tile became empty or the match ended
 	local selected = MatchStateController.selectedTileAtom()
 	if selected ~= nil then
 		if status ~= "Active" or tiles[selected] == nil then
@@ -126,6 +178,9 @@ local function applySnapshot(payload: NetTypes.MatchSnapshotPayload): ()
 end
 
 local function applyEnemyFrame(payload: NetTypes.EnemyFramePayload): ()
+	if not SessionController.isMatchMode() then
+		return
+	end
 	local now = os.clock()
 	local count = #payload.Enemies
 	local nextList: { ClientEnemyView } = table.create(count) :: { ClientEnemyView }
@@ -137,6 +192,10 @@ local function applyEnemyFrame(payload: NetTypes.EnemyFramePayload): ()
 			distance = e.Distance,
 			hp = e.Hp,
 			maxHp = e.MaxHp,
+			shield = e.Shield,
+			maxShield = e.MaxShield,
+			isBoss = e.IsBoss,
+			debuffMask = e.DebuffMask,
 			receivedAt = now,
 		}
 		nextList[i] = view
@@ -161,6 +220,12 @@ end
 function MatchStateController.setDragState(fromTile: number?, hoveredTarget: number?): ()
 	MatchStateController.draggingFromTileAtom(fromTile)
 	MatchStateController.hoveredDragTargetAtom(hoveredTarget)
+end
+
+function MatchStateController.togglePerformanceMode(): boolean
+	local nextVal = not MatchStateController.performanceModeAtom()
+	MatchStateController.performanceModeAtom(nextVal)
+	return nextVal
 end
 
 function MatchStateController.summon(): ()
@@ -192,10 +257,6 @@ function MatchStateController.sellTileUnit(tileIndex: number): ()
 	})
 end
 
-function MatchStateController.craftMythic(): ()
-	NetClient.CraftMythic.Fire()
-end
-
 function MatchStateController.purchaseUpgrade(track: UpgradeTrack): ()
 	NetClient.PurchaseUpgrade.Fire({
 		Track = track,
@@ -221,18 +282,36 @@ function MatchStateController.Start(): ()
 	controllerTrove:Add(NetClient.MatchSnapshot.On(applySnapshot))
 	controllerTrove:Add(NetClient.EnemyFrame.On(applyEnemyFrame))
 	controllerTrove:Add(NetClient.ShotBatch.On(function(payload: NetTypes.ShotBatchPayload)
+		if not SessionController.isMatchMode() then
+			return
+		end
 		local shots: { ClientShotEvent } = table.create(#payload.Shots) :: { ClientShotEvent }
 		for i = 1, #payload.Shots do
 			local s = payload.Shots[i]
 			shots[i] = {
 				tileIndex = s.TileIndex,
 				enemyId = s.EnemyId,
+				damageType = s.DamageType,
+				shape = s.Shape,
+				isSkill = s.IsSkill,
+				isCrit = s.IsCrit,
+				radius = s.Radius,
+				goldProc = s.GoldProc,
 			}
 		end
 		MatchStateController.onShotBatch:Fire(shots)
 	end))
 
-	NetClient.RequestInitialSync.Fire()
+	local lastMode = SessionController.sessionAtom().mode
+	controllerTrove:Add(Charm.subscribe(SessionController.sessionAtom, function(session)
+		if session.mode ~= lastMode then
+			lastMode = session.mode
+			resetLocalMatchState()
+			if session.mode == "Match" then
+				NetClient.RequestInitialSync.Fire()
+			end
+		end
+	end))
 end
 
 if __STUDIO_DEV__ ~= false and RunService:IsStudio() then
@@ -243,13 +322,16 @@ if __STUDIO_DEV__ ~= false and RunService:IsStudio() then
 		getSelectedTile = function(): number?
 			return MatchStateController.selectedTileAtom()
 		end,
+		getPerformanceMode = function(): boolean
+			return MatchStateController.performanceModeAtom()
+		end,
+		togglePerformanceMode = MatchStateController.togglePerformanceMode,
 		getEnemies = MatchStateController.getEnemies,
 		summon = MatchStateController.summon,
 		moveOrSwapTile = MatchStateController.moveOrSwapTile,
 		mergeTile = MatchStateController.mergeTile,
 		peelRerollTile = MatchStateController.peelRerollTile,
 		sellTileUnit = MatchStateController.sellTileUnit,
-		craftMythic = MatchStateController.craftMythic,
 		purchaseUpgrade = MatchStateController.purchaseUpgrade,
 		restartMatch = MatchStateController.restartMatch,
 	})

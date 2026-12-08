@@ -18,14 +18,16 @@ type ClientMatchView = MatchStateController.ClientMatchView
 export type MatchHudProps = {
 	matchState: () -> ClientMatchView,
 	selectedTile: () -> number?,
+	performanceMode: () -> boolean,
 	viewportScale: () -> number,
 	onSummon: () -> (),
-	onCraftMythic: () -> (),
 	onMerge: (number) -> (),
 	onPeelReroll: (number) -> (),
 	onSell: (number) -> (),
 	onPurchaseUpgrade: (UpgradeTrack) -> (),
 	onRestart: () -> (),
+	onReturnToLobby: () -> (),
+	onTogglePerformanceMode: () -> (),
 }
 
 local create = Vide.create
@@ -44,6 +46,9 @@ local function MatchHud(props: MatchHudProps): Frame
 
 		TopStatusBar({
 			matchState = props.matchState,
+			performanceMode = props.performanceMode,
+			onTogglePerformanceMode = props.onTogglePerformanceMode,
+			onReturnToLobby = props.onReturnToLobby,
 		}),
 
 		create("Frame")({
@@ -55,7 +60,7 @@ local function MatchHud(props: MatchHudProps): Frame
 			BackgroundTransparency = 1,
 
 			create("UISizeConstraint")({
-				MaxSize = Vector2.new(780, 320),
+				MaxSize = Vector2.new(780, 340),
 			}),
 
 			create("UIListLayout")({
@@ -86,7 +91,6 @@ local function MatchHud(props: MatchHudProps): Frame
 				matchState = props.matchState,
 				upgradesOpen = upgradesOpen,
 				onSummon = props.onSummon,
-				onCraftMythic = props.onCraftMythic,
 				onToggleUpgrades = function()
 					upgradesOpen(not upgradesOpen())
 				end,
@@ -96,6 +100,7 @@ local function MatchHud(props: MatchHudProps): Frame
 		LossOverlay({
 			matchState = props.matchState,
 			onRestart = props.onRestart,
+			onReturnToLobby = props.onReturnToLobby,
 		}),
 	})
 end

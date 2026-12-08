@@ -1,12 +1,14 @@
 --!strict
 --#selene: allow(mixed_table)
--- Selected tile action bar: displays selected unit info + Merge, Peel-Reroll, and Sell buttons.
+-- Selected tile action bar: displays unit identity, faction/damage type, kit & Energy %,
+-- plus Merge (auto-enabled when next rarity unlocks), Peel-Reroll, and Sell buttons.
 
 local Vide = require("@game/ReplicatedStorage/Packages/Vide")
 local Theme = require("@game/ReplicatedStorage/Shared/Devkit/Theme")
 local GameConfig = require("@game/ReplicatedStorage/Shared/Modules/GameConfig")
 local MatchLogic = require("@game/ReplicatedStorage/Shared/Modules/MatchLogic")
 local MatchTypes = require("@game/ReplicatedStorage/Shared/Modules/MatchTypes")
+local UnitCatalog = require("@game/ReplicatedStorage/Shared/Modules/UnitCatalog")
 local MatchStateController = require("../Controllers/MatchStateController")
 local HudHelpers = require("./HudHelpers")
 
@@ -34,7 +36,7 @@ local function makeActionButton(
 	return create("TextButton")({
 		Name = name,
 		LayoutOrder = layoutOrder,
-		Size = UDim2.fromOffset(124, Theme.Touch.MinTargetPx),
+		Size = UDim2.fromOffset(118, Theme.Touch.MinTargetPx),
 		BackgroundColor3 = function()
 			return if enabledFn() then accentColor else Theme.Colors.Surface
 		end,
@@ -87,7 +89,7 @@ local function SelectedTileBar(props: SelectedTileBarProps): Frame
 	return create("Frame")({
 		Name = "SelectedTileBar",
 		LayoutOrder = 1,
-		Size = UDim2.new(1, 0, 0, 68),
+		Size = UDim2.new(1, 0, 0, 76),
 		Visible = function()
 			local idx, tile = getSelectedTileInfo()
 			return idx ~= nil and tile ~= nil and matchState().status == "Active"
@@ -123,10 +125,10 @@ local function SelectedTileBar(props: SelectedTileBarProps): Frame
 		create("TextLabel")({
 			Name = "UnitSummary",
 			LayoutOrder = 1,
-			Size = UDim2.fromOffset(160, Theme.Touch.MinTargetPx),
+			Size = UDim2.fromOffset(220, 60),
 			BackgroundTransparency = 1,
 			Font = Theme.Typography.HeadingFont,
-			TextSize = Theme.Typography.BodySize,
+			TextSize = Theme.Typography.CaptionSize,
 			TextColor3 = Theme.Colors.TextPrimary,
 			TextXAlignment = Enum.TextXAlignment.Left,
 			TextWrapped = true,
@@ -137,7 +139,22 @@ local function SelectedTileBar(props: SelectedTileBarProps): Frame
 				end
 				local unitId: UnitId = tile.unitId
 				local def = GameConfig.getUnitDef(unitId)
-				return string.format("%s x%d\n%s", unitId, tile.count, def.rarity)
+				local kitTag = if def.skillName ~= nil
+					then string.format(
+						"%s (%d%%)",
+						def.skillName,
+						math.floor(tile.leadEnergyRatio * 100 + 0.5)
+					)
+					elseif def.passiveName ~= nil then def.passiveName
+					else def.primarySpec
+				return string.format(
+					"%s x%d · %s\n%s · %s",
+					def.displayName,
+					tile.count,
+					def.damageType,
+					def.faction,
+					kitTag
+				)
 			end,
 		}),
 
@@ -145,6 +162,14 @@ local function SelectedTileBar(props: SelectedTileBarProps): Frame
 			"MergeButton",
 			2,
 			function()
+				local _, tile = getSelectedTileInfo()
+				if tile ~= nil then
+					local def = GameConfig.getUnitDef(tile.unitId)
+					local nextRarity: MatchTypes.Rarity? = GameConfig.NEXT_MERGE_RARITY[def.rarity]
+					if nextRarity ~= nil and not UnitCatalog.hasRarityPool(nextRarity) then
+						return "MERGE\n(Rare Soon)"
+					end
+				end
 				return "MERGE\n(x3 -> Next)"
 			end,
 			function()
@@ -175,7 +200,7 @@ local function SelectedTileBar(props: SelectedTileBarProps): Frame
 				if cost == nil then
 					return "REROLL\n(N/A)"
 				end
-				return string.format("PEEL REROLL\n-%d Stones", cost)
+				return string.format("PEEL REROLL\n-%d Dice", cost)
 			end,
 			function()
 				local idx = selectedTile()
@@ -202,7 +227,7 @@ local function SelectedTileBar(props: SelectedTileBarProps): Frame
 				local unitId: UnitId = tile.unitId
 				local def = GameConfig.getUnitDef(unitId)
 				local refund = GameConfig.SELL_REFUND_BY_RARITY[def.rarity]
-				return string.format("SELL 1\n+%d Stones", refund)
+				return string.format("SELL 1\n+%d Dice", refund)
 			end,
 			function()
 				local idx, tile = getSelectedTileInfo()

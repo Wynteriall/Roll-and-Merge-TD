@@ -148,18 +148,23 @@ local Queue: any = {
     Unreliable = table.create(256)
 }
 
+export type SessionModeEnum = ("Lobby" | "Match")
 export type MatchStatusEnum = ("Active" | "Lost")
-export type UpgradeTrackEnum = ("StoneGenerator" | "SummonOdds" | "BaseDamage" | "HighTierDamage")
-export type UnitIdEnum = ("CommonA" | "CommonB" | "CommonC" | "RareA" | "RareB" | "RareC" | "EpicA" | "EpicB" | "EpicC" | "LegendaryA" | "LegendaryB" | "LegendaryC" | "MythicX")
+export type UpgradeTrackEnum = ("DiceGenerator" | "SummonOdds" | "BaseDamage" | "HighTierDamage")
+export type UnitIdEnum = ("C1_Trooper" | "C2_Marksman" | "C3_Collector" | "C4_Scatter" | "C5_Relay" | "C6_Coolant")
+export type DamageTypeEnum = ("Physical" | "EMP" | "Elemental")
+export type AttackShapeEnum = ("Single" | "Splash" | "MultiTarget" | "Chain" | "Line")
+export type LaunchPadPayload = { PadId: string }
+export type SessionChangedPayload = { Mode: ("Lobby" | "Match"), PadId: string, OriginX: number, OriginY: number, OriginZ: number, Message: string }
 export type MoveOrSwapPayload = { FromTile: number, ToTile: number }
 export type TileIndexPayload = { TileIndex: number }
-export type PurchaseUpgradePayload = { Track: ("StoneGenerator" | "SummonOdds" | "BaseDamage" | "HighTierDamage") }
-export type TileSnapshot = { TileIndex: number, UnitId: ("CommonA" | "CommonB" | "CommonC" | "RareA" | "RareB" | "RareC" | "EpicA" | "EpicB" | "EpicC" | "LegendaryA" | "LegendaryB" | "LegendaryC" | "MythicX"), Count: number }
-export type MatchSnapshotPayload = { Status: ("Active" | "Lost"), Wave: number, NextWaveCountdown: number, Gold: number, LuckyStones: number, StoneGeneratorProgress: number, StoneGenLevel: number, SummonOddsLevel: number, BaseDamageLevel: number, HighTierDamageLevel: number, AliveMobs: number, MobCap: number, Tiles: { { TileIndex: number, UnitId: ("CommonA" | "CommonB" | "CommonC" | "RareA" | "RareB" | "RareC" | "EpicA" | "EpicB" | "EpicC" | "LegendaryA" | "LegendaryB" | "LegendaryC" | "MythicX"), Count: number } } }
-export type EnemySnapshot = { Id: number, Distance: number, Hp: number, MaxHp: number }
-export type EnemyFramePayload = { Enemies: { { Id: number, Distance: number, Hp: number, MaxHp: number } } }
-export type ShotSnapshot = { TileIndex: number, EnemyId: number }
-export type ShotBatchPayload = { Shots: { { TileIndex: number, EnemyId: number } } }
+export type PurchaseUpgradePayload = { Track: ("DiceGenerator" | "SummonOdds" | "BaseDamage" | "HighTierDamage") }
+export type TileSnapshot = { TileIndex: number, UnitId: ("C1_Trooper" | "C2_Marksman" | "C3_Collector" | "C4_Scatter" | "C5_Relay" | "C6_Coolant"), Count: number, LeadEnergyRatio: number }
+export type MatchSnapshotPayload = { Status: ("Active" | "Lost"), Wave: number, NextWaveCountdown: number, Gold: number, Dice: number, DiceGeneratorProgress: number, DiceGenLevel: number, SummonOddsLevel: number, BaseDamageLevel: number, HighTierDamageLevel: number, AliveMobs: number, MobCap: number, OverflowCountdown: number, BoardUnitCount: number, BoardUnitCap: number, Tiles: { { TileIndex: number, UnitId: ("C1_Trooper" | "C2_Marksman" | "C3_Collector" | "C4_Scatter" | "C5_Relay" | "C6_Coolant"), Count: number, LeadEnergyRatio: number } } }
+export type EnemySnapshot = { Id: number, Distance: number, Hp: number, MaxHp: number, Shield: number, MaxShield: number, IsBoss: boolean, DebuffMask: number }
+export type EnemyFramePayload = { Enemies: { { Id: number, Distance: number, Hp: number, MaxHp: number, Shield: number, MaxShield: number, IsBoss: boolean, DebuffMask: number } } }
+export type ShotSnapshot = { TileIndex: number, EnemyId: number, DamageType: ("Physical" | "EMP" | "Elemental"), Shape: ("Single" | "Splash" | "MultiTarget" | "Chain" | "Line"), IsSkill: boolean, IsCrit: boolean, Radius: number, GoldProc: number }
+export type ShotBatchPayload = { Shots: { { TileIndex: number, EnemyId: number, DamageType: ("Physical" | "EMP" | "Elemental"), Shape: ("Single" | "Splash" | "MultiTarget" | "Chain" | "Line"), IsSkill: boolean, IsCrit: boolean, Radius: number, GoldProc: number } } }
 
 
 

@@ -6,6 +6,7 @@ local RunService = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
 local Workspace = game:GetService("Workspace")
 
+local Charm = require("@game/ReplicatedStorage/Packages/Charm")
 local Trove = require("@game/ReplicatedStorage/Packages/Trove")
 local PerfUtil = require("@game/ReplicatedStorage/Shared/Devkit/PerfUtil")
 local StudioBridge = require("@game/ReplicatedStorage/Shared/Devkit/StudioBridge")
@@ -13,6 +14,7 @@ local GameConfig = require("@game/ReplicatedStorage/Shared/Modules/GameConfig")
 
 local ArenaController = require("./ArenaController")
 local MatchStateController = require("./MatchStateController")
+local SessionController = require("./SessionController")
 
 local DRAG_THRESHOLD_PX = 14
 local RAYCAST_LENGTH = 250
@@ -71,6 +73,9 @@ local function isPointerBeginInput(input: InputObject): boolean
 end
 
 local function onInputBegan(input: InputObject, gameProcessedEvent: boolean): ()
+	if not SessionController.isMatchMode() then
+		return
+	end
 	if gameProcessedEvent then
 		return
 	end
@@ -98,6 +103,9 @@ local function onInputBegan(input: InputObject, gameProcessedEvent: boolean): ()
 end
 
 local function onInputChanged(input: InputObject, _gameProcessedEvent: boolean): ()
+	if not SessionController.isMatchMode() then
+		return
+	end
 	if not pointerActive then
 		return
 	end
@@ -137,6 +145,9 @@ local function onInputChanged(input: InputObject, _gameProcessedEvent: boolean):
 end
 
 local function onInputEnded(input: InputObject, _gameProcessedEvent: boolean): ()
+	if not SessionController.isMatchMode() then
+		return
+	end
 	if not pointerActive then
 		return
 	end
@@ -200,6 +211,19 @@ function GridInputController.Start(): ()
 	controllerTrove:Connect(
 		CollectionService:GetInstanceRemovedSignal(ArenaController.ACTIVE_TILE_TAG),
 		refreshTileFilter
+	)
+
+	controllerTrove:Add(
+		Charm.subscribe(
+			SessionController.sessionAtom,
+			function(session: SessionController.ClientSessionView)
+				if session.mode == "Match" then
+					refreshTileFilter()
+				else
+					resetPointerState()
+				end
+			end
+		)
 	)
 
 	controllerTrove:Connect(UserInputService.InputBegan, onInputBegan)

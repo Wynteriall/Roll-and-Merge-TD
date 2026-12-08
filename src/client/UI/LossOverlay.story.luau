@@ -20,6 +20,7 @@ return {
 		return LossOverlay({
 			matchState = stateDerived,
 			onRestart = function() end,
+			onReturnToLobby = function() end,
 		})
 	end,
 }

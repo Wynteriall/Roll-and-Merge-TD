@@ -3,10 +3,12 @@
 
 local GameConfig = require("./GameConfig")
 local MatchTypes = require("./MatchTypes")
+local UnitCatalog = require("./UnitCatalog")
 
 type Rarity = MatchTypes.Rarity
 type UnitId = MatchTypes.UnitId
 type UpgradeTrack = MatchTypes.UpgradeTrack
+type UnitInstanceState = MatchTypes.UnitInstanceState
 type TileState = MatchTypes.TileState
 type MatchReadView = MatchTypes.MatchReadView
 type MatchState = MatchTypes.MatchState
@@ -14,6 +16,13 @@ type ActionResult = MatchTypes.ActionResult
 type RngFn = MatchTypes.RngFn
 
 local MatchLogic = {}
+
+local SUMMONABLE_RARITIES: { Rarity } = {
+	"Common",
+	"Rare",
+	"Epic",
+	"Legendary",
+}
 
 local function fail(reason: string): ActionResult
 	return {
@@ -41,26 +50,58 @@ local function sampleRandom01(rng: RngFn?): number
 	return value
 end
 
+local function getRarityWeight(weights: GameConfig.SummonWeightRow, rarity: Rarity): number
+	if rarity == "Common" then
+		return weights.Common
+	elseif rarity == "Rare" then
+		return weights.Rare
+	elseif rarity == "Epic" then
+		return weights.Epic
+	elseif rarity == "Legendary" then
+		return weights.Legendary
+	end
+	return 0
+end
+
 local function rollRarity(summonOddsLevel: number, rng: RngFn?): Rarity
 	local weights = GameConfig.getSummonWeights(summonOddsLevel)
-	local total = weights.Common + weights.Rare + weights.Epic + weights.Legendary
-	local roll = sampleRandom01(rng) * total
-	if roll < weights.Common then
+	local activeRarities: { Rarity } = {}
+	local activeWeights: { number } = {}
+	local total = 0
+
+	for i = 1, #SUMMONABLE_RARITIES do
+		local rarity: Rarity = SUMMONABLE_RARITIES[i]
+		if UnitCatalog.hasRarityPool(rarity) then
+			local w = getRarityWeight(weights, rarity)
+			if w > 0 then
+				table.insert(activeRarities, rarity)
+				table.insert(activeWeights, w)
+				total += w
+			end
+		end
+	end
+
+	if #activeRarities == 0 then
 		return "Common"
 	end
-	roll -= weights.Common
-	if roll < weights.Rare then
-		return "Rare"
+	if #activeRarities == 1 then
+		return activeRarities[1]
 	end
-	roll -= weights.Rare
-	if roll < weights.Epic then
-		return "Epic"
+
+	local roll = sampleRandom01(rng) * total
+	for i = 1, #activeRarities do
+		local w = activeWeights[i]
+		if roll < w then
+			return activeRarities[i]
+		end
+		roll -= w
 	end
-	return "Legendary"
+
+	return activeRarities[#activeRarities]
 end
 
 local function rollUnitInRarity(rarity: Rarity, rng: RngFn?): UnitId
-	local pool = GameConfig.UNITS_BY_RARITY[rarity]
+	local pool = UnitCatalog.getIdsByRarity(rarity)
 	local idx = math.clamp(math.floor(sampleRandom01(rng) * #pool) + 1, 1, #pool)
 	return pool[idx]
 end
@@ -85,12 +126,27 @@ local function findEmptyTile(tiles: { [number]: TileState? }): number?
 	return nil
 end
 
-local function placeUnitAutoStack(state: MatchState, unitId: UnitId): number?
+function MatchLogic.createUnitInstance(level: number?): UnitInstanceState
+	return {
+		attackCooldown = 0,
+		energy = 0,
+		shotCount = 0,
+		level = level or 1,
+	}
+end
+
+local function placeUnitAutoStack(
+	state: MatchState,
+	unitId: UnitId,
+	unitInst: UnitInstanceState?
+): number?
+	local inst = if unitInst ~= nil then unitInst else MatchLogic.createUnitInstance()
 	local stackIdx = findStackableTile(state, unitId)
 	if stackIdx ~= nil then
 		local existing = state.tiles[stackIdx]
 		if existing ~= nil then
-			existing.count += 1
+			table.insert(existing.units, inst)
+			existing.count = #existing.units
 			return stackIdx
 		end
 	end
@@ -99,7 +155,7 @@ local function placeUnitAutoStack(state: MatchState, unitId: UnitId): number?
 		state.tiles[emptyIdx] = {
 			unitId = unitId,
 			count = 1,
-			attackCooldown = 0,
+			units = { inst },
 		}
 		return emptyIdx
 	end
@@ -113,18 +169,23 @@ function MatchLogic.createInitialState(): MatchState
 		wave = 0,
 		nextWaveCountdown = GameConfig.INITIAL_WAVE_PREP_SECONDS,
 		pendingWaveSpawns = 0,
+		spawnedInWave = 0,
 		spawnCooldown = 0,
 		nextEnemyId = 1,
+		nextZoneId = 1,
 		gold = GameConfig.STARTING_GOLD,
-		luckyStones = GameConfig.STARTING_LUCKY_STONES,
-		stoneGeneratorProgress = 0,
+		dice = GameConfig.STARTING_DICE,
+		diceGeneratorProgress = 0,
+		overflowCountdown = 0,
 		upgrades = {
-			StoneGenerator = 1,
+			DiceGenerator = 1,
 			SummonOdds = 1,
 			BaseDamage = 1,
 			HighTierDamage = 1,
 		},
 		tiles = tiles,
+		tileSurges = {},
+		trackZones = {},
 		enemies = {},
 	}
 end
@@ -133,20 +194,31 @@ function MatchLogic.resetMatchState(): MatchState
 	return MatchLogic.createInitialState()
 end
 
-function MatchLogic.tickStoneGenerator(state: MatchState, dt: number): number
+function MatchLogic.tickDiceGenerator(state: MatchState, dt: number): number
 	if state.status ~= "Active" or dt <= 0 then
 		return 0
 	end
-	local rate = GameConfig.getStoneGeneratorRate(state.upgrades.StoneGenerator)
-	local nextProgress = state.stoneGeneratorProgress + dt * rate
+	local rate = GameConfig.getDiceGeneratorRate(state.upgrades.DiceGenerator)
+	local nextProgress = state.diceGeneratorProgress + dt * rate
 	local gained = math.floor(nextProgress)
 	if gained > 0 then
-		state.luckyStones += gained
-		state.stoneGeneratorProgress = nextProgress - gained
+		state.dice += gained
+		state.diceGeneratorProgress = nextProgress - gained
 	else
-		state.stoneGeneratorProgress = nextProgress
+		state.diceGeneratorProgress = nextProgress
 	end
 	return gained
+end
+
+function MatchLogic.getTotalBoardUnits(state: MatchReadView): number
+	local total = 0
+	for i = 1, GameConfig.GRID_SIZE do
+		local tile = state.tiles[i]
+		if tile ~= nil then
+			total += tile.count
+		end
+	end
+	return total
 end
 
 function MatchLogic.isBoardFull(state: MatchReadView): boolean
@@ -154,6 +226,9 @@ function MatchLogic.isBoardFull(state: MatchReadView): boolean
 end
 
 function MatchLogic.hasAnySummonSlot(state: MatchReadView): boolean
+	if MatchLogic.getTotalBoardUnits(state) >= GameConfig.BOARD_UNIT_CAP then
+		return false
+	end
 	if not MatchLogic.isBoardFull(state) then
 		return true
 	end
@@ -162,7 +237,11 @@ function MatchLogic.hasAnySummonSlot(state: MatchReadView): boolean
 		if tile ~= nil then
 			local unitId: UnitId = tile.unitId
 			local def = GameConfig.getUnitDef(unitId)
-			if def.rarity ~= "Mythic" and tile.count < def.maxStack then
+			if
+				def.rarity ~= "Champion"
+				and UnitCatalog.hasRarityPool(def.rarity)
+				and tile.count < def.maxStack
+			then
 				return true
 			end
 		end
@@ -174,7 +253,7 @@ function MatchLogic.canSummon(state: MatchReadView): boolean
 	if state.status ~= "Active" then
 		return false
 	end
-	if state.luckyStones < GameConfig.SUMMON_COST then
+	if state.dice < GameConfig.SUMMON_COST then
 		return false
 	end
 	return MatchLogic.hasAnySummonSlot(state)
@@ -184,8 +263,11 @@ function MatchLogic.summon(state: MatchState, rng: RngFn?): ActionResult
 	if state.status ~= "Active" then
 		return fail("MatchNotActive")
 	end
-	if state.luckyStones < GameConfig.SUMMON_COST then
-		return fail("InsufficientLuckyStones")
+	if state.dice < GameConfig.SUMMON_COST then
+		return fail("InsufficientDice")
+	end
+	if MatchLogic.getTotalBoardUnits(state) >= GameConfig.BOARD_UNIT_CAP then
+		return fail("BoardUnitCapReached")
 	end
 	if not MatchLogic.hasAnySummonSlot(state) then
 		return fail("BoardFull")
@@ -198,7 +280,7 @@ function MatchLogic.summon(state: MatchState, rng: RngFn?): ActionResult
 		return fail("NoSlotForRolledUnit")
 	end
 
-	state.luckyStones -= GameConfig.SUMMON_COST
+	state.dice -= GameConfig.SUMMON_COST
 	return succeed(placedIdx, unitId)
 end
 
@@ -233,8 +315,14 @@ function MatchLogic.moveOrSwapTile(state: MatchState, fromIdx: number, toIdx: nu
 	if toTile.unitId == fromTile.unitId and toTile.count < maxStack then
 		local space = maxStack - toTile.count
 		local transfer = math.min(space, fromTile.count)
-		toTile.count += transfer
-		fromTile.count -= transfer
+		for _ = 1, transfer do
+			local movedInst = table.remove(fromTile.units)
+			if movedInst ~= nil then
+				table.insert(toTile.units, movedInst)
+			end
+		end
+		toTile.count = #toTile.units
+		fromTile.count = #fromTile.units
 		if fromTile.count <= 0 then
 			state.tiles[fromIdx] = nil
 		end
@@ -256,7 +344,11 @@ function MatchLogic.canMergeTile(state: MatchReadView, tileIdx: number): boolean
 	end
 	local unitId: UnitId = tile.unitId
 	local def = GameConfig.getUnitDef(unitId)
-	return GameConfig.getNextMergeRarity(def.rarity) ~= nil
+	local nextRarity: Rarity? = GameConfig.getNextMergeRarity(def.rarity)
+	if nextRarity == nil then
+		return false
+	end
+	return UnitCatalog.hasRarityPool(nextRarity)
 end
 
 function MatchLogic.mergeTile(state: MatchState, tileIdx: number, rng: RngFn?): ActionResult
@@ -274,9 +366,9 @@ function MatchLogic.mergeTile(state: MatchState, tileIdx: number, rng: RngFn?): 
 		return fail("RequiresFullStackOf3")
 	end
 	local def = GameConfig.getUnitDef(tile.unitId)
-	local nextRarity: Rarity? = GameConfig.NEXT_MERGE_RARITY[def.rarity]
-	if nextRarity == nil then
-		return fail("CannotMergeRarity")
+	local nextRarity: Rarity? = GameConfig.getNextMergeRarity(def.rarity)
+	if nextRarity == nil or not UnitCatalog.hasRarityPool(nextRarity) then
+		return fail("Next rarity not unlocked yet")
 	end
 
 	-- Consume all 3 units before auto-stack check
@@ -287,7 +379,8 @@ function MatchLogic.mergeTile(state: MatchState, tileIdx: number, rng: RngFn?): 
 	if stackIdx ~= nil then
 		local existing = state.tiles[stackIdx]
 		if existing ~= nil then
-			existing.count += 1
+			table.insert(existing.units, MatchLogic.createUnitInstance())
+			existing.count = #existing.units
 			return succeed(stackIdx, rolledUnit)
 		end
 	end
@@ -295,7 +388,7 @@ function MatchLogic.mergeTile(state: MatchState, tileIdx: number, rng: RngFn?): 
 	state.tiles[tileIdx] = {
 		unitId = rolledUnit,
 		count = 1,
-		attackCooldown = 0,
+		units = { MatchLogic.createUnitInstance() },
 	}
 	return succeed(tileIdx, rolledUnit)
 end
@@ -305,7 +398,7 @@ local function rollDifferentUnitInRarity(
 	excludeUnitId: UnitId,
 	rng: RngFn?
 ): UnitId?
-	local pool = GameConfig.UNITS_BY_RARITY[rarity]
+	local pool = UnitCatalog.getIdsByRarity(rarity)
 	local candidates: { UnitId } = {}
 	for _, candidate in ipairs(pool) do
 		if candidate ~= excludeUnitId then
@@ -330,7 +423,10 @@ function MatchLogic.canPeelRerollTile(state: MatchReadView, tileIdx: number): bo
 	local unitId: UnitId = tile.unitId
 	local def = GameConfig.getUnitDef(unitId)
 	local cost = GameConfig.PEEL_REROLL_COST_BY_RARITY[def.rarity]
-	if cost == nil or state.luckyStones < cost then
+	if cost == nil or state.dice < cost then
+		return false
+	end
+	if #UnitCatalog.getIdsByRarity(def.rarity) < 2 then
 		return false
 	end
 	if tile.count >= 2 and MatchLogic.isBoardFull(state) then
@@ -355,8 +451,8 @@ function MatchLogic.peelRerollTile(state: MatchState, tileIdx: number, rng: RngF
 	if cost == nil then
 		return fail("CannotRerollRarity")
 	end
-	if state.luckyStones < cost then
-		return fail("InsufficientLuckyStones")
+	if state.dice < cost then
+		return fail("InsufficientDice")
 	end
 	if tile.count >= 2 and MatchLogic.isBoardFull(state) then
 		return fail("BoardFullForPeel")
@@ -368,15 +464,17 @@ function MatchLogic.peelRerollTile(state: MatchState, tileIdx: number, rng: RngF
 	end
 	local chosenUnit: UnitId = nextUnit
 
-	state.luckyStones -= cost
+	state.dice -= cost
 
 	if tile.count == 1 then
 		tile.unitId = chosenUnit
-		tile.attackCooldown = 0
+		tile.units = { MatchLogic.createUnitInstance() }
+		tile.count = 1
 		return succeed(tileIdx, chosenUnit)
 	end
 
-	tile.count -= 1
+	table.remove(tile.units)
+	tile.count = #tile.units
 	local placedIdx = placeUnitAutoStack(state, chosenUnit)
 	return succeed(placedIdx, chosenUnit)
 end
@@ -396,90 +494,19 @@ function MatchLogic.sellTileUnit(state: MatchState, tileIdx: number): ActionResu
 	local unitId: UnitId = tile.unitId
 	local def = GameConfig.getUnitDef(unitId)
 	local refund = GameConfig.SELL_REFUND_BY_RARITY[def.rarity]
-	state.luckyStones += refund
+	state.dice += refund
 
-	tile.count -= 1
+	table.remove(tile.units)
+	tile.count = #tile.units
 	if tile.count <= 0 then
 		state.tiles[tileIdx] = nil
 	end
 	return succeed(tileIdx, unitId)
 end
 
-local function findUnitTile(tiles: { [number]: TileState? }, targetUnitId: UnitId): number?
-	for i = 1, GameConfig.GRID_SIZE do
-		local tile = tiles[i]
-		if tile ~= nil and tile.unitId == targetUnitId and tile.count >= 1 then
-			return i
-		end
-	end
-	return nil
-end
-
-function MatchLogic.getMythicRecipeStatus(state: MatchReadView): { [UnitId]: boolean }
-	local present: { [UnitId]: boolean } = {}
-	local recipe = GameConfig.getMythicRecipe()
-	for i = 1, #recipe do
-		local ingredient: UnitId = recipe[i]
-		present[ingredient] = findUnitTile(state.tiles, ingredient) ~= nil
-	end
-	return present
-end
-
-function MatchLogic.canCraftMythic(state: MatchReadView): boolean
-	if state.status ~= "Active" then
-		return false
-	end
-	local recipe = GameConfig.getMythicRecipe()
-	for i = 1, #recipe do
-		local ingredient: UnitId = recipe[i]
-		if findUnitTile(state.tiles, ingredient) == nil then
-			return false
-		end
-	end
-	return true
-end
-
-function MatchLogic.craftMythic(state: MatchState): ActionResult
-	if state.status ~= "Active" then
-		return fail("MatchNotActive")
-	end
-
-	local recipe = GameConfig.getMythicRecipe()
-	local ingredientTiles: { number } = table.create(#recipe) :: { number }
-	for i = 1, #recipe do
-		local ingredient: UnitId = recipe[i]
-		local foundIdx = findUnitTile(state.tiles, ingredient)
-		if foundIdx == nil then
-			return fail("MissingRecipeIngredients")
-		end
-		ingredientTiles[i] = foundIdx
-	end
-
-	-- Recipe[1] is LegendaryA: MythicX replaces that tile while other ingredients peel 1 copy
-	local spawnTileIdx = ingredientTiles[1]
-	for i = 2, #ingredientTiles do
-		local idx = ingredientTiles[i]
-		local tile = state.tiles[idx]
-		if tile ~= nil then
-			tile.count -= 1
-			if tile.count <= 0 then
-				state.tiles[idx] = nil
-			end
-		end
-	end
-
-	local mythicUnit: UnitId = GameConfig.getMythicResultUnit()
-	state.tiles[spawnTileIdx] = {
-		unitId = mythicUnit,
-		count = 1,
-		attackCooldown = 0,
-	}
-	return succeed(spawnTileIdx, mythicUnit)
-end
-
 function MatchLogic.getUpgradeLevel(state: MatchReadView, track: UpgradeTrack): number?
-	if track == "StoneGenerator" then
-		return state.upgrades.StoneGenerator
+	if track == "DiceGenerator" then
+		return state.upgrades.DiceGenerator
 	elseif track == "SummonOdds" then
 		return state.upgrades.SummonOdds
 	elseif track == "BaseDamage" then
@@ -491,8 +518,8 @@ function MatchLogic.getUpgradeLevel(state: MatchReadView, track: UpgradeTrack): 
 end
 
 local function setUpgradeLevel(state: MatchState, track: UpgradeTrack, level: number): ()
-	if track == "StoneGenerator" then
-		state.upgrades.StoneGenerator = level
+	if track == "DiceGenerator" then
+		state.upgrades.DiceGenerator = level
 	elseif track == "SummonOdds" then
 		state.upgrades.SummonOdds = level
 	elseif track == "BaseDamage" then
@@ -518,7 +545,7 @@ function MatchLogic.canPurchaseUpgrade(state: MatchReadView, track: UpgradeTrack
 	if currency == "Gold" then
 		return state.gold >= cost
 	end
-	return state.luckyStones >= cost
+	return state.dice >= cost
 end
 
 function MatchLogic.purchaseUpgrade(state: MatchState, track: UpgradeTrack): ActionResult
@@ -541,10 +568,10 @@ function MatchLogic.purchaseUpgrade(state: MatchState, track: UpgradeTrack): Act
 		end
 		state.gold -= cost
 	else
-		if state.luckyStones < cost then
-			return fail("InsufficientLuckyStones")
+		if state.dice < cost then
+			return fail("InsufficientDice")
 		end
-		state.luckyStones -= cost
+		state.dice -= cost
 	end
 
 	setUpgradeLevel(state, track, currentLevel + 1)

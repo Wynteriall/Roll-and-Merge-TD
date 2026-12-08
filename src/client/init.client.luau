@@ -16,23 +16,20 @@ local LobbyHudController = require("@self/Controllers/LobbyHudController")
 local LobbyInteractionController = require("@self/Controllers/LobbyInteractionController")
 local LobbyVisualController = require("@self/Controllers/LobbyVisualController")
 local MatchStateController = require("@self/Controllers/MatchStateController")
-local SceneMode = require("@game/ReplicatedStorage/Shared/Modules/SceneMode")
+local SessionController = require("@self/Controllers/SessionController")
 
--- Register game-specific Controllers from ./Controllers/ here in startup order.
--- Archived match controllers stay unwired while SceneMode.ACTIVE == "Lobby".
-local modules: { { name: string, mod: any } } = {}
-
-if SceneMode.isLobby() then
-	table.insert(modules, { name = "LobbyVisualController", mod = LobbyVisualController })
-	table.insert(modules, { name = "LobbyInteractionController", mod = LobbyInteractionController })
-	table.insert(modules, { name = "LobbyHudController", mod = LobbyHudController })
-else
-	table.insert(modules, { name = "MatchStateController", mod = MatchStateController })
-	table.insert(modules, { name = "ArenaController", mod = ArenaController })
-	table.insert(modules, { name = "BoardVisualController", mod = BoardVisualController })
-	table.insert(modules, { name = "GridInputController", mod = GridInputController })
-	table.insert(modules, { name = "HudController", mod = HudController })
-end
+-- Register game-specific Controllers from ./Controllers/ here in explicit startup order.
+local modules: { { name: string, mod: any } } = {
+	{ name = "SessionController", mod = SessionController },
+	{ name = "MatchStateController", mod = MatchStateController },
+	{ name = "LobbyVisualController", mod = LobbyVisualController },
+	{ name = "LobbyInteractionController", mod = LobbyInteractionController },
+	{ name = "LobbyHudController", mod = LobbyHudController },
+	{ name = "ArenaController", mod = ArenaController },
+	{ name = "BoardVisualController", mod = BoardVisualController },
+	{ name = "GridInputController", mod = GridInputController },
+	{ name = "HudController", mod = HudController },
+}
 
 if __STUDIO_DEV__ ~= false and RunService:IsStudio() then
 	table.insert(modules, { name = "PerfController", mod = PerfController })

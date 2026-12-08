@@ -23,6 +23,7 @@ local serviceTrove = Trove.new()
 local initialized = false
 local started = false
 local worldFolder: Folder? = nil
+local sessionService: any = nil
 local launchSignal = LemonSignal.new()
 
 local function getSpawnCFrame(): CFrame
@@ -33,11 +34,42 @@ local function getSpawnCFrame(): CFrame
 	return CFrame.lookAt(Vector3.new(x, y + 3.5, z), Vector3.new(x, y + 3.5, 0))
 end
 
-local function onCharacterAdded(character: Model): ()
+local function isPlayerInLobby(player: Player): boolean
+	if sessionService == nil or type(sessionService.isPlayerInLobby) ~= "function" then
+		return true
+	end
+	return sessionService.isPlayerInLobby(player) == true
+end
+
+function LobbyService.spawnPlayerAtHQ(player: Player): ()
+	local character = player.Character
+	if character == nil then
+		return
+	end
+
+	local humanoid = character:FindFirstChildOfClass("Humanoid")
+	if humanoid ~= nil then
+		humanoid.WalkSpeed = 16
+		humanoid.JumpPower = 50
+		humanoid.AutoRotate = true
+	end
+
+	local rootPart = character:FindFirstChild("HumanoidRootPart")
+	if rootPart ~= nil and rootPart:IsA("BasePart") then
+		rootPart.Anchored = false
+	end
+
+	character:PivotTo(getSpawnCFrame())
+end
+
+local function onCharacterAdded(player: Player, character: Model): ()
+	if not isPlayerInLobby(player) then
+		return
+	end
 	local rootPart = character:WaitForChild("HumanoidRootPart", 5)
 	if rootPart ~= nil and rootPart:IsA("BasePart") then
 		task.defer(function()
-			if character.Parent ~= nil then
+			if character.Parent ~= nil and isPlayerInLobby(player) then
 				character:PivotTo(getSpawnCFrame())
 			end
 		end)
@@ -45,9 +77,11 @@ local function onCharacterAdded(character: Model): ()
 end
 
 local function onPlayerAdded(player: Player): ()
-	serviceTrove:Connect(player.CharacterAdded, onCharacterAdded)
+	serviceTrove:Connect(player.CharacterAdded, function(character: Model)
+		onCharacterAdded(player, character)
+	end)
 	if player.Character ~= nil then
-		onCharacterAdded(player.Character)
+		onCharacterAdded(player, player.Character)
 	end
 end
 
@@ -103,12 +137,13 @@ function LobbyService.getInteractableSummary(): {
 	}
 end
 
-function LobbyService.Init(_registry: { [string]: any }): ()
+function LobbyService.Init(registry: { [string]: any }): ()
 	if initialized then
 		return
 	end
 	initialized = true
 	debug.setmemorycategory("LobbyService")
+	sessionService = registry.SessionService
 
 	if __STUDIO_DEV__ ~= false and RunService:IsStudio() then
 		StudioBridge.expose("LobbyService", {

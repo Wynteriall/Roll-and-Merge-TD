@@ -1,26 +1,34 @@
 --!strict
--- Pure Luau types for the Level 0 Roll & Merge TD match simulation.
+-- Pure Luau types for Roll & Merge TD match simulation, 6-Common vertical slice, and Lobby/Match sessions.
 
-export type Rarity = "Common" | "Rare" | "Epic" | "Legendary" | "Mythic"
+export type SessionMode = "Lobby" | "Match"
+export type LaunchModeId = "mothership_breach" | "coop_2p" | "coop_4p" | "pvp_arena"
+
+export type Rarity = "Common" | "Rare" | "Epic" | "Legendary" | "Champion"
+export type Faction = "Vanguard" | "Syndicate" | "FieldOps" | "Catalyst" | "XenoLab"
+export type DamageType = "Physical" | "EMP" | "Elemental"
+export type AttackShape = "Single" | "Splash" | "MultiTarget" | "Chain" | "Line"
+export type TargetingMode = "First" | "BossPriority" | "Strongest"
+export type Specialization =
+	"SingleDPS"
+	| "SplashDPS"
+	| "BossKiller"
+	| "Control"
+	| "Shred"
+	| "Support"
+	| "Economy"
 
 export type UnitId =
-	"CommonA"
-	| "CommonB"
-	| "CommonC"
-	| "RareA"
-	| "RareB"
-	| "RareC"
-	| "EpicA"
-	| "EpicB"
-	| "EpicC"
-	| "LegendaryA"
-	| "LegendaryB"
-	| "LegendaryC"
-	| "MythicX"
+	"C1_Trooper"
+	| "C2_Marksman"
+	| "C3_Collector"
+	| "C4_Scatter"
+	| "C5_Relay"
+	| "C6_Coolant"
 
-export type UpgradeTrack = "StoneGenerator" | "SummonOdds" | "BaseDamage" | "HighTierDamage"
+export type UpgradeTrack = "DiceGenerator" | "SummonOdds" | "BaseDamage" | "HighTierDamage"
 
-export type UpgradeCurrency = "Gold" | "LuckyStones"
+export type UpgradeCurrency = "Gold" | "Dice"
 
 export type MatchStatus = "Active" | "Lost"
 
@@ -34,42 +42,107 @@ export type RgbColor = {
 
 export type UnitDefinition = {
 	id: UnitId,
+	displayName: string,
+	faction: Faction,
 	rarity: Rarity,
+	primarySpec: Specialization,
+	secondarySpec: Specialization?,
+	damageType: DamageType,
 	maxStack: number,
 	damage: number,
 	attackRate: number,
 	range: number,
+	shape: AttackShape,
+	targeting: TargetingMode,
+	splashRadius: number,
+	critChance: number,
+	critMult: number,
+	bossDamageMult: number,
+	empShieldMult: number,
+	passiveName: string?,
+	passiveSummary: string,
+	skillName: string?,
+	skillSummary: string,
+	energyCost: number,
+	energyOnHit: number,
+	energyPerSec: number,
+	visualAssetId: string?,
 	color: RgbColor,
+	accentColor: RgbColor,
+	poseStyle: string,
+	lv6Hook: string,
+	lv12Hook: string,
+}
+
+export type UnitInstanceState = {
+	attackCooldown: number,
+	energy: number,
+	shotCount: number,
+	level: number,
 }
 
 export type TileState = {
 	unitId: UnitId,
 	count: number,
-	attackCooldown: number,
+	units: { UnitInstanceState },
+}
+
+export type TileSurgeState = {
+	remaining: number,
+	attackSpeedBonus: number,
+}
+
+export type TrackZoneState = {
+	id: number,
+	kind: "FrostPocket",
+	x: number,
+	z: number,
+	radius: number,
+	remaining: number,
+	slowPercent: number,
+	slowDuration: number,
+}
+
+export type UpgradeLevels = {
+	DiceGenerator: number,
+	SummonOdds: number,
+	BaseDamage: number,
+	HighTierDamage: number,
 }
 
 export type MatchReadView = {
 	status: MatchStatus,
 	gold: number,
-	luckyStones: number,
+	dice: number,
 	upgrades: UpgradeLevels,
 	tiles: { [number]: TileState? },
 }
 
-export type UpgradeLevels = {
-	StoneGenerator: number,
-	SummonOdds: number,
-	BaseDamage: number,
-	HighTierDamage: number,
+export type EnemyDebuffState = {
+	woundedStacks: number,
+	woundedTimer: number,
+	chillSlow: number,
+	chillTimer: number,
+	freezeTimer: number,
+	acidStacks: number,
+	acidTimer: number,
+	burnDps: number,
+	burnTimer: number,
+	stunTimer: number,
+	rootTimer: number,
 }
 
 export type EnemyState = {
 	id: number,
 	hp: number,
 	maxHp: number,
-	speed: number,
+	shield: number,
+	maxShield: number,
+	baseSpeed: number,
 	totalDistanceTraveled: number,
 	killGold: number,
+	isBoss: boolean,
+	debuffs: EnemyDebuffState,
 }
 
 export type ShotEvent = {
@@ -77,6 +150,14 @@ export type ShotEvent = {
 	enemyId: number,
 	damage: number,
 	unitId: UnitId,
+	damageType: DamageType,
+	shape: AttackShape,
+	isSkill: boolean,
+	isCrit: boolean,
+	targetX: number,
+	targetZ: number,
+	radius: number,
+	goldProc: number,
 }
 
 export type KillEvent = {
@@ -84,9 +165,16 @@ export type KillEvent = {
 	goldAwarded: number,
 }
 
+export type GoldProcEvent = {
+	tileIndex: number,
+	enemyId: number,
+	amount: number,
+}
+
 export type CombatStepResult = {
 	shots: { ShotEvent },
 	kills: { KillEvent },
+	goldProcs: { GoldProcEvent },
 	waveStarted: number?,
 	waveGoldAwarded: number,
 	lostNow: boolean,
@@ -97,13 +185,18 @@ export type MatchState = {
 	wave: number,
 	nextWaveCountdown: number,
 	pendingWaveSpawns: number,
+	spawnedInWave: number,
 	spawnCooldown: number,
 	nextEnemyId: number,
+	nextZoneId: number,
 	gold: number,
-	luckyStones: number,
-	stoneGeneratorProgress: number,
+	dice: number,
+	diceGeneratorProgress: number,
+	overflowCountdown: number,
 	upgrades: UpgradeLevels,
 	tiles: { [number]: TileState? },
+	tileSurges: { [number]: TileSurgeState? },
+	trackZones: { TrackZoneState },
 	enemies: { EnemyState },
 }
 
@@ -116,4 +209,16 @@ export type ActionResult = {
 
 export type RngFn = () -> number
 
-return {}
+local MatchTypes = {}
+
+MatchTypes.DebuffFlags = table.freeze({
+	WOUNDED = 1,
+	ACID = 2,
+	BURN = 4,
+	CHILL = 8,
+	FREEZE = 16,
+	STUN = 32,
+	ROOT = 64,
+})
+
+return table.freeze(MatchTypes)

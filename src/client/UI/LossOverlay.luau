@@ -1,6 +1,6 @@
 --!strict
 --#selene: allow(mixed_table)
--- Loss & Restart overlay displayed when the Mob Cap is reached.
+-- Loss & Restart / Return-to-HQ overlay displayed when the 10s Mob Cap Overflow expires.
 
 local Vide = require("@game/ReplicatedStorage/Packages/Vide")
 local Theme = require("@game/ReplicatedStorage/Shared/Devkit/Theme")
@@ -11,6 +11,7 @@ type ClientMatchView = MatchStateController.ClientMatchView
 export type LossOverlayProps = {
 	matchState: () -> ClientMatchView,
 	onRestart: () -> (),
+	onReturnToLobby: () -> (),
 }
 
 local create = Vide.create
@@ -34,7 +35,7 @@ local function LossOverlay(props: LossOverlayProps): Frame
 			Name = "Card",
 			AnchorPoint = Vector2.new(0.5, 0.5),
 			Position = UDim2.fromScale(0.5, 0.5),
-			Size = UDim2.fromOffset(340, 210),
+			Size = UDim2.fromOffset(360, 256),
 			BackgroundColor3 = Theme.Colors.Surface,
 			BorderSizePixel = 0,
 
@@ -58,7 +59,7 @@ local function LossOverlay(props: LossOverlayProps): Frame
 				FillDirection = Enum.FillDirection.Vertical,
 				HorizontalAlignment = Enum.HorizontalAlignment.Center,
 				VerticalAlignment = Enum.VerticalAlignment.Center,
-				Padding = UDim.new(0, Theme.Spacing.Md),
+				Padding = UDim.new(0, Theme.Spacing.Sm),
 				SortOrder = Enum.SortOrder.LayoutOrder,
 			}),
 
@@ -70,7 +71,7 @@ local function LossOverlay(props: LossOverlayProps): Frame
 				Font = Theme.Typography.HeadingFont,
 				TextSize = Theme.Typography.TitleSize,
 				TextColor3 = Theme.Colors.Danger,
-				Text = "DEFEAT - MOB CAP REACHED",
+				Text = "DEFEAT - MOB CAP OVERFLOW",
 			}),
 
 			create("TextLabel")({
@@ -95,7 +96,7 @@ local function LossOverlay(props: LossOverlayProps): Frame
 			create("TextButton")({
 				Name = "RestartButton",
 				LayoutOrder = 3,
-				Size = UDim2.new(0.8, 0, 0, Theme.Touch.MinTargetPx),
+				Size = UDim2.new(0.86, 0, 0, Theme.Touch.MinTargetPx),
 				BackgroundColor3 = Theme.Colors.Accent,
 				BorderSizePixel = 0,
 				Font = Theme.Typography.HeadingFont,
@@ -108,6 +109,30 @@ local function LossOverlay(props: LossOverlayProps): Frame
 
 				create("UICorner")({
 					CornerRadius = Theme.Radii.Medium,
+				}),
+			}),
+
+			create("TextButton")({
+				Name = "ReturnToHqButton",
+				LayoutOrder = 4,
+				Size = UDim2.new(0.86, 0, 0, Theme.Touch.MinTargetPx),
+				BackgroundColor3 = Theme.Colors.SurfaceHover,
+				BorderSizePixel = 0,
+				Font = Theme.Typography.HeadingFont,
+				TextSize = Theme.Typography.BodySize,
+				TextColor3 = Theme.Colors.TextPrimary,
+				Text = "RETURN TO HQ",
+				Activated = function()
+					props.onReturnToLobby()
+				end,
+
+				create("UICorner")({
+					CornerRadius = Theme.Radii.Medium,
+				}),
+
+				create("UIStroke")({
+					Color = Theme.Colors.Border,
+					Thickness = 1,
 				}),
 			}),
 		}),

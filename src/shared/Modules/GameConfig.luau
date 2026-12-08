@@ -1,13 +1,15 @@
 --!strict
--- Centralized placeholder balance numbers, unit definitions, upgrade curves,
--- and wave/combat constants for the Level 0 Roll & Merge TD MVP.
+-- Centralized balance constants, upgrade curves, wave/enemy scaling, and combat tuning
+-- for the 6-Common Launch Defenders vertical slice of Roll & Merge TD.
 
 local MatchTypes = require("./MatchTypes")
+local UnitCatalog = require("./UnitCatalog")
 
 type Rarity = MatchTypes.Rarity
 type UnitId = MatchTypes.UnitId
 type UpgradeTrack = MatchTypes.UpgradeTrack
 type UpgradeCurrency = MatchTypes.UpgradeCurrency
+type UpgradeLevels = MatchTypes.UpgradeLevels
 type UnitDefinition = MatchTypes.UnitDefinition
 
 export type SummonWeightRow = {
@@ -22,69 +24,99 @@ local GameConfig = {}
 GameConfig.GRID_COLS = 6
 GameConfig.GRID_ROWS = 3
 GameConfig.GRID_SIZE = GameConfig.GRID_COLS * GameConfig.GRID_ROWS
+GameConfig.BOARD_UNIT_CAP = 20
 
-GameConfig.STARTING_LUCKY_STONES = 40
+GameConfig.STARTING_DICE = 40
 GameConfig.STARTING_GOLD = 0
 GameConfig.SUMMON_COST = 10
-
 GameConfig.MAX_UPGRADE_LEVEL = 10
 
+-- Wave and enemy constants
 GameConfig.INITIAL_WAVE_PREP_SECONDS = 3
 GameConfig.WAVE_INTERVAL_SECONDS = 10
 GameConfig.ENEMIES_PER_WAVE = 10
 GameConfig.ENEMY_SPAWN_INTERVAL_SECONDS = 0.5
 GameConfig.MOB_CAP = 60
+GameConfig.MOB_CAP_OVERFLOW_SECONDS = 10
 
 GameConfig.WAVE_SPAWN_GOLD_BASE = 20
 GameConfig.WAVE_SPAWN_GOLD_PER_WAVE = 5
 GameConfig.KILL_GOLD_BASE = 3
 GameConfig.KILL_GOLD_PER_WAVE = 0.5
-GameConfig.ENEMY_BASE_HP = 45
-GameConfig.ENEMY_HP_GROWTH = 1.22
+GameConfig.ENEMY_BASE_HP = 36
+GameConfig.ENEMY_HP_GROWTH = 1.19
 GameConfig.ENEMY_BASE_SPEED = 14
+GameConfig.SHIELD_START_WAVE = 3
+GameConfig.SHIELD_HP_RATIO = 0.45
+GameConfig.BOSS_WAVE_INTERVAL = 5
+GameConfig.BOSS_HP_MULT = 3.2
+GameConfig.BOSS_SHIELD_RATIO = 0.6
+
+-- Combat constants
+GameConfig.EMP_SHIELD_BONUS_DEFAULT = 2.0
+GameConfig.WOUNDED_PHYSICAL_AMP_PER_STACK = 0.15
+GameConfig.WOUNDED_MAX_STACKS = 3
+GameConfig.WOUNDED_BASE_DURATION = 4.0
+GameConfig.WOUNDED_BURST_DURATION = 8.0
+GameConfig.ACID_ALL_AMP_PER_STACK = 0.12
+GameConfig.RELAY_ADJACENT_AS_BONUS = 0.12
+GameConfig.RELAY_SURGE_AS_BONUS = 0.35
+GameConfig.RELAY_SURGE_DURATION = 4.0
+GameConfig.MAX_ATTACK_SPEED_BONUS = 1.5
+GameConfig.COLLECTOR_PROC_CHANCE = 0.28
+GameConfig.COLLECTOR_PROC_GOLD = 3
+GameConfig.COOLANT_CHILL_SLOW = 0.22
+GameConfig.COOLANT_CHILL_DURATION = 3.0
+GameConfig.FROST_POCKET_SLOW = 0.40
+GameConfig.FROST_POCKET_SLOW_DURATION = 2.5
+GameConfig.FROST_POCKET_ZONE_DURATION = 3.5
+GameConfig.FROST_POCKET_RADIUS = 6.5
+GameConfig.BREACH_SALVO_RADIUS = 8.5
+GameConfig.TEMPO_OVERCLOCK_RADIUS = 6.0
 
 local RARITY_ORDER: { Rarity } = {
 	"Common",
 	"Rare",
 	"Epic",
 	"Legendary",
-	"Mythic",
+	"Champion",
 }
+table.freeze(RARITY_ORDER)
 GameConfig.RARITY_ORDER = RARITY_ORDER
 
-local RARITY_COLORS: { [Rarity]: MatchTypes.RgbColor } = {
-	Common = { r = 170, g = 180, b = 195 },
-	Rare = { r = 74, g = 158, b = 255 },
-	Epic = { r = 178, g = 92, b = 245 },
-	Legendary = { r = 248, g = 186, b = 52 },
-	Mythic = { r = 242, g = 76, b = 108 },
-}
+local RARITY_COLORS: { [Rarity]: MatchTypes.RgbColor } = table.freeze({
+	Common = table.freeze({ r = 170, g = 180, b = 195 }),
+	Rare = table.freeze({ r = 74, g = 158, b = 255 }),
+	Epic = table.freeze({ r = 178, g = 92, b = 245 }),
+	Legendary = table.freeze({ r = 248, g = 186, b = 52 }),
+	Champion = table.freeze({ r = 242, g = 76, b = 108 }),
+})
 GameConfig.RARITY_COLORS = RARITY_COLORS
 
-local MAX_STACK_BY_RARITY: { [Rarity]: number } = {
+local MAX_STACK_BY_RARITY: { [Rarity]: number } = table.freeze({
 	Common = 3,
 	Rare = 3,
 	Epic = 3,
 	Legendary = 1,
-	Mythic = 1,
-}
+	Champion = 1,
+})
 GameConfig.MAX_STACK_BY_RARITY = MAX_STACK_BY_RARITY
 
-local SELL_REFUND_BY_RARITY: { [Rarity]: number } = {
+local SELL_REFUND_BY_RARITY: { [Rarity]: number } = table.freeze({
 	Common = 2,
 	Rare = 4,
 	Epic = 6,
 	Legendary = 8,
-	Mythic = 10,
-}
+	Champion = 10,
+})
 GameConfig.SELL_REFUND_BY_RARITY = SELL_REFUND_BY_RARITY
 
-local PEEL_REROLL_COST_BY_RARITY: { [Rarity]: number } = {
+local PEEL_REROLL_COST_BY_RARITY: { [Rarity]: number } = table.freeze({
 	Common = 3,
 	Rare = 5,
 	Epic = 8,
 	Legendary = 12,
-}
+})
 GameConfig.PEEL_REROLL_COST_BY_RARITY = PEEL_REROLL_COST_BY_RARITY
 
 local NEXT_MERGE_RARITY: { [Rarity]: Rarity? } = {
@@ -92,167 +124,28 @@ local NEXT_MERGE_RARITY: { [Rarity]: Rarity? } = {
 	Rare = "Epic",
 	Epic = "Legendary",
 }
+table.freeze(NEXT_MERGE_RARITY)
 GameConfig.NEXT_MERGE_RARITY = NEXT_MERGE_RARITY
 
-local UNITS_BY_RARITY: { [Rarity]: { UnitId } } = {
-	Common = { "CommonA", "CommonB", "CommonC" },
-	Rare = { "RareA", "RareB", "RareC" },
-	Epic = { "EpicA", "EpicB", "EpicC" },
-	Legendary = { "LegendaryA", "LegendaryB", "LegendaryC" },
-	Mythic = { "MythicX" },
-}
-GameConfig.UNITS_BY_RARITY = UNITS_BY_RARITY
-
-local MYTHIC_RESULT_UNIT: UnitId = "MythicX"
-GameConfig.MYTHIC_RESULT_UNIT = MYTHIC_RESULT_UNIT
-
-local MYTHIC_RECIPE: { UnitId } = {
-	"LegendaryA",
-	"EpicA",
-	"CommonA",
-}
-GameConfig.MYTHIC_RECIPE = MYTHIC_RECIPE
-
-local UNITS: { [UnitId]: UnitDefinition } = {
-	CommonA = {
-		id = "CommonA",
-		rarity = "Common",
-		maxStack = 3,
-		damage = 10,
-		attackRate = 1.0,
-		range = 18,
-		color = { r = 178, g = 190, b = 205 },
-	},
-	CommonB = {
-		id = "CommonB",
-		rarity = "Common",
-		maxStack = 3,
-		damage = 8,
-		attackRate = 1.25,
-		range = 20,
-		color = { r = 148, g = 165, b = 185 },
-	},
-	CommonC = {
-		id = "CommonC",
-		rarity = "Common",
-		maxStack = 3,
-		damage = 12,
-		attackRate = 0.85,
-		range = 16,
-		color = { r = 200, g = 205, b = 185 },
-	},
-	RareA = {
-		id = "RareA",
-		rarity = "Rare",
-		maxStack = 3,
-		damage = 24,
-		attackRate = 1.1,
-		range = 20,
-		color = { r = 68, g = 152, b = 250 },
-	},
-	RareB = {
-		id = "RareB",
-		rarity = "Rare",
-		maxStack = 3,
-		damage = 20,
-		attackRate = 1.35,
-		range = 22,
-		color = { r = 52, g = 196, b = 235 },
-	},
-	RareC = {
-		id = "RareC",
-		rarity = "Rare",
-		maxStack = 3,
-		damage = 28,
-		attackRate = 0.95,
-		range = 18,
-		color = { r = 84, g = 118, b = 245 },
-	},
-	EpicA = {
-		id = "EpicA",
-		rarity = "Epic",
-		maxStack = 3,
-		damage = 58,
-		attackRate = 1.2,
-		range = 22,
-		color = { r = 176, g = 88, b = 245 },
-	},
-	EpicB = {
-		id = "EpicB",
-		rarity = "Epic",
-		maxStack = 3,
-		damage = 48,
-		attackRate = 1.45,
-		range = 24,
-		color = { r = 212, g = 84, b = 220 },
-	},
-	EpicC = {
-		id = "EpicC",
-		rarity = "Epic",
-		maxStack = 3,
-		damage = 68,
-		attackRate = 1.0,
-		range = 20,
-		color = { r = 132, g = 86, b = 240 },
-	},
-	LegendaryA = {
-		id = "LegendaryA",
-		rarity = "Legendary",
-		maxStack = 1,
-		damage = 150,
-		attackRate = 1.35,
-		range = 25,
-		color = { r = 248, g = 186, b = 52 },
-	},
-	LegendaryB = {
-		id = "LegendaryB",
-		rarity = "Legendary",
-		maxStack = 1,
-		damage = 130,
-		attackRate = 1.6,
-		range = 27,
-		color = { r = 252, g = 142, b = 46 },
-	},
-	LegendaryC = {
-		id = "LegendaryC",
-		rarity = "Legendary",
-		maxStack = 1,
-		damage = 175,
-		attackRate = 1.15,
-		range = 23,
-		color = { r = 245, g = 222, b = 78 },
-	},
-	MythicX = {
-		id = "MythicX",
-		rarity = "Mythic",
-		maxStack = 1,
-		damage = 420,
-		attackRate = 1.6,
-		range = 30,
-		color = { r = 242, g = 66, b = 104 },
-	},
-}
-GameConfig.UNITS = UNITS
-
-local UPGRADE_CURRENCY: { [UpgradeTrack]: UpgradeCurrency } = {
-	StoneGenerator = "Gold",
-	SummonOdds = "Gold",
-	BaseDamage = "Gold",
-	HighTierDamage = "LuckyStones",
-}
+local UPGRADE_CURRENCY: { [UpgradeTrack]: UpgradeCurrency } = table.freeze({
+	DiceGenerator = "Gold" :: UpgradeCurrency,
+	SummonOdds = "Gold" :: UpgradeCurrency,
+	BaseDamage = "Gold" :: UpgradeCurrency,
+	HighTierDamage = "Dice" :: UpgradeCurrency,
+})
 GameConfig.UPGRADE_CURRENCY = UPGRADE_CURRENCY
 
 -- Costs indexed by current level (1..9 -> cost to reach level + 1).
-local UPGRADE_COSTS: { [UpgradeTrack]: { number } } = {
-	StoneGenerator = { 30, 50, 80, 120, 170, 230, 300, 390, 500 },
-	SummonOdds = { 40, 70, 110, 160, 220, 300, 400, 520, 660 },
-	BaseDamage = { 25, 45, 70, 100, 140, 190, 250, 320, 400 },
-	HighTierDamage = { 15, 25, 40, 60, 85, 115, 150, 190, 240 },
-}
+local UPGRADE_COSTS: { [UpgradeTrack]: { number } } = table.freeze({
+	DiceGenerator = table.freeze({ 30, 50, 80, 120, 170, 230, 300, 390, 500 }),
+	SummonOdds = table.freeze({ 40, 70, 110, 160, 220, 300, 400, 520, 660 }),
+	BaseDamage = table.freeze({ 25, 45, 70, 100, 140, 190, 250, 320, 400 }),
+	HighTierDamage = table.freeze({ 15, 25, 40, 60, 85, 115, 150, 190, 240 }),
+})
 GameConfig.UPGRADE_COSTS = UPGRADE_COSTS
 
--- Stones per second indexed by StoneGenerator level (1..10).
-GameConfig.STONE_GENERATOR_RATES = {
+-- Dice per second indexed by DiceGenerator level (1..10).
+GameConfig.DICE_GENERATOR_RATES = table.freeze({
 	0.5,
 	0.7,
 	0.9,
@@ -263,44 +156,44 @@ GameConfig.STONE_GENERATOR_RATES = {
 	2.4,
 	2.8,
 	3.3,
-}
+})
 
 -- Pull rarity weights indexed by SummonOdds level (1..10). Each row sums to 100.
-GameConfig.SUMMON_ODDS_WEIGHTS = {
-	{ Common = 75.0, Rare = 20.0, Epic = 4.5, Legendary = 0.5 },
-	{ Common = 68.0, Rare = 24.0, Epic = 7.0, Legendary = 1.0 },
-	{ Common = 61.0, Rare = 27.0, Epic = 10.0, Legendary = 2.0 },
-	{ Common = 54.0, Rare = 30.0, Epic = 13.0, Legendary = 3.0 },
-	{ Common = 47.0, Rare = 32.0, Epic = 16.5, Legendary = 4.5 },
-	{ Common = 40.0, Rare = 34.0, Epic = 20.0, Legendary = 6.0 },
-	{ Common = 34.0, Rare = 35.0, Epic = 23.0, Legendary = 8.0 },
-	{ Common = 28.0, Rare = 35.0, Epic = 26.0, Legendary = 11.0 },
-	{ Common = 22.0, Rare = 34.0, Epic = 29.0, Legendary = 15.0 },
-	{ Common = 16.0, Rare = 32.0, Epic = 32.0, Legendary = 20.0 },
-} :: { SummonWeightRow }
+GameConfig.SUMMON_ODDS_WEIGHTS = table.freeze({
+	table.freeze({ Common = 75.0, Rare = 20.0, Epic = 4.5, Legendary = 0.5 }),
+	table.freeze({ Common = 68.0, Rare = 24.0, Epic = 7.0, Legendary = 1.0 }),
+	table.freeze({ Common = 61.0, Rare = 27.0, Epic = 10.0, Legendary = 2.0 }),
+	table.freeze({ Common = 54.0, Rare = 30.0, Epic = 13.0, Legendary = 3.0 }),
+	table.freeze({ Common = 47.0, Rare = 32.0, Epic = 16.5, Legendary = 4.5 }),
+	table.freeze({ Common = 40.0, Rare = 34.0, Epic = 20.0, Legendary = 6.0 }),
+	table.freeze({ Common = 34.0, Rare = 35.0, Epic = 23.0, Legendary = 8.0 }),
+	table.freeze({ Common = 28.0, Rare = 35.0, Epic = 26.0, Legendary = 11.0 }),
+	table.freeze({ Common = 22.0, Rare = 34.0, Epic = 29.0, Legendary = 15.0 }),
+	table.freeze({ Common = 16.0, Rare = 32.0, Epic = 32.0, Legendary = 20.0 }),
+}) :: { SummonWeightRow }
 
 GameConfig.BASE_DAMAGE_STEP = 0.25
 GameConfig.HIGH_TIER_DAMAGE_STEP = 0.30
 
 function GameConfig.getUnitDef(unitId: UnitId): UnitDefinition
-	return GameConfig.UNITS[unitId]
-end
-
-function GameConfig.getMythicRecipe(): { UnitId }
-	return MYTHIC_RECIPE
-end
-
-function GameConfig.getMythicResultUnit(): UnitId
-	return MYTHIC_RESULT_UNIT
+	return UnitCatalog.get(unitId)
 end
 
 function GameConfig.getNextMergeRarity(rarity: Rarity): Rarity?
 	return NEXT_MERGE_RARITY[rarity]
 end
 
-function GameConfig.getStoneGeneratorRate(level: number): number
+function GameConfig.getUpgradeCost(track: UpgradeTrack, currentLevel: number): number?
+	if currentLevel >= GameConfig.MAX_UPGRADE_LEVEL or currentLevel < 1 then
+		return nil
+	end
+	local costs = GameConfig.UPGRADE_COSTS[track]
+	return costs[math.floor(currentLevel)]
+end
+
+function GameConfig.getDiceGeneratorRate(level: number): number
 	local clamped = math.clamp(math.floor(level), 1, GameConfig.MAX_UPGRADE_LEVEL)
-	return GameConfig.STONE_GENERATOR_RATES[clamped]
+	return GameConfig.DICE_GENERATOR_RATES[clamped]
 end
 
 function GameConfig.getSummonWeights(level: number): SummonWeightRow
@@ -318,23 +211,11 @@ function GameConfig.getHighTierDamageMultiplier(level: number): number
 	return 1 + (clamped - 1) * GameConfig.HIGH_TIER_DAMAGE_STEP
 end
 
-function GameConfig.getDamageMultiplierForRarity(
-	rarity: Rarity,
-	baseLevel: number,
-	highTierLevel: number
-): number
-	if rarity == "Legendary" or rarity == "Mythic" then
-		return GameConfig.getHighTierDamageMultiplier(highTierLevel)
+function GameConfig.getDamageMultiplierForRarity(rarity: Rarity, upgrades: UpgradeLevels): number
+	if rarity == "Legendary" or rarity == "Champion" then
+		return GameConfig.getHighTierDamageMultiplier(upgrades.HighTierDamage)
 	end
-	return GameConfig.getBaseDamageMultiplier(baseLevel)
-end
-
-function GameConfig.getUpgradeCost(track: UpgradeTrack, currentLevel: number): number?
-	if currentLevel >= GameConfig.MAX_UPGRADE_LEVEL or currentLevel < 1 then
-		return nil
-	end
-	local costs = GameConfig.UPGRADE_COSTS[track]
-	return costs[math.floor(currentLevel)]
+	return GameConfig.getBaseDamageMultiplier(upgrades.BaseDamage)
 end
 
 function GameConfig.getWaveEnemyHp(wave: number): number
@@ -352,6 +233,4 @@ function GameConfig.getEnemyKillGold(wave: number): number
 	return math.floor(GameConfig.KILL_GOLD_BASE + (clampedWave - 1) * GameConfig.KILL_GOLD_PER_WAVE)
 end
 
-table.freeze(GameConfig)
-
-return GameConfig
+return table.freeze(GameConfig)

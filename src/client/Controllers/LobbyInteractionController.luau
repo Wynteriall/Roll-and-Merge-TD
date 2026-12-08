@@ -16,6 +16,8 @@ local LobbyBuildKit = require("@game/ReplicatedStorage/Shared/Modules/Lobby/Lobb
 local LobbyInteractionCatalog =
 	require("@game/ReplicatedStorage/Shared/Modules/LobbyInteractionCatalog")
 
+local SessionController = require("./SessionController")
+
 export type LobbyInteractionView = LobbyInteractionCatalog.LobbyInteractionView
 export type LaunchPadEventKind = "enter" | "leave" | "launch"
 export type LaunchPadCallback = (padId: string, event: LaunchPadEventKind) -> ()
@@ -265,6 +267,7 @@ function LobbyInteractionController.triggerLaunchStub(padIdOverride: string?): (
 	local nextView = LobbyInteractionCatalog.triggerLaunchStub(current)
 	stateAtom(nextView)
 	fireLaunchCallbacks(targetPadId, "launch")
+	SessionController.requestLaunch(targetPadId)
 end
 
 function LobbyInteractionController.registerLaunchPadCallback(cb: LaunchPadCallback): () -> ()
@@ -368,10 +371,44 @@ function LobbyInteractionController.Start(): ()
 		untrackStationPrompt
 	)
 
+	controllerTrove:Add(
+		Charm.subscribe(
+			SessionController.sessionAtom,
+			function(session: SessionController.ClientSessionView)
+				if session.mode == "Match" then
+					LobbyInteractionController.closeStation()
+					if activePadIdCached ~= nil then
+						local prevPad = activePadIdCached
+						activePadIdCached = nil
+						setPadVisualReady(prevPad, false)
+						stateAtom(LobbyInteractionCatalog.leaveLaunchPad(stateAtom(), prevPad))
+					end
+					return
+				end
+
+				if session.lastMessage ~= nil and session.lastMessage ~= "" then
+					local prev = stateAtom()
+					local nextStatus = if prev.padStatus == "Queued"
+						then (if prev.activePadId ~= nil then "Ready" else "Idle")
+						else prev.padStatus
+					stateAtom(table.freeze({
+						activeStationId = prev.activeStationId,
+						activePadId = prev.activePadId,
+						padStatus = nextStatus :: LobbyInteractionCatalog.PadReadyStatus,
+						lastStubMessage = session.lastMessage,
+					}))
+				end
+			end
+		)
+	)
+
 	pollAccum = 0
 	controllerTrove:Connect(
 		RunService.Heartbeat,
 		PerfMonitor.wrapDt("LobbyPadOverlap", function(dt: number)
+			if SessionController.sessionAtom().mode ~= "Lobby" then
+				return
+			end
 			pollAccum += dt
 			if pollAccum < PAD_POLL_INTERVAL_SEC then
 				return

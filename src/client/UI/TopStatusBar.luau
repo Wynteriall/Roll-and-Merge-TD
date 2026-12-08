@@ -1,6 +1,7 @@
 --!strict
 --#selene: allow(mixed_table)
--- Top HUD bar: Wave & countdown, Alive Mobs / Cap, Gold, Lucky Stones + Stone Generator fill bar.
+-- Top HUD bar: Wave & countdown, Alive Mobs / Cap (+10s Overflow warning), Board Cap, Gold, Dice,
+-- Performance Mode toggle, and Return-to-HQ button.
 
 local Vide = require("@game/ReplicatedStorage/Packages/Vide")
 local Theme = require("@game/ReplicatedStorage/Shared/Devkit/Theme")
@@ -10,6 +11,9 @@ type ClientMatchView = MatchStateController.ClientMatchView
 
 export type TopStatusBarProps = {
 	matchState: () -> ClientMatchView,
+	performanceMode: () -> boolean,
+	onTogglePerformanceMode: () -> (),
+	onReturnToLobby: () -> (),
 }
 
 local create = Vide.create
@@ -25,7 +29,7 @@ local function makeStatCard(
 	return create("Frame")({
 		Name = name,
 		LayoutOrder = layoutOrder,
-		Size = UDim2.fromOffset(148, 56),
+		Size = UDim2.fromOffset(124, 56),
 		Active = true,
 		BackgroundColor3 = Theme.Colors.Surface,
 		BorderSizePixel = 0,
@@ -111,6 +115,43 @@ local function makeStatCard(
 	})
 end
 
+local function makeUtilityButton(
+	name: string,
+	layoutOrder: number,
+	textFn: () -> string,
+	bgColorFn: () -> Color3,
+	textColorFn: () -> Color3,
+	onActivated: () -> ()
+): TextButton
+	return create("TextButton")({
+		Name = name,
+		LayoutOrder = layoutOrder,
+		Size = UDim2.fromOffset(64, 56),
+		Active = true,
+		BackgroundColor3 = bgColorFn,
+		BorderSizePixel = 0,
+		Font = Theme.Typography.HeadingFont,
+		TextSize = Theme.Typography.CaptionSize,
+		TextColor3 = textColorFn,
+		TextWrapped = true,
+		Text = textFn,
+		Activated = onActivated,
+
+		create("UISizeConstraint")({
+			MinSize = Vector2.new(Theme.Touch.MinTargetPx, Theme.Touch.MinTargetPx),
+		}),
+
+		create("UICorner")({
+			CornerRadius = Theme.Radii.Medium,
+		}),
+
+		create("UIStroke")({
+			Color = Theme.Colors.Border,
+			Thickness = 1,
+		}),
+	})
+end
+
 local function TopStatusBar(props: TopStatusBarProps): Frame
 	local matchState = props.matchState
 
@@ -122,7 +163,7 @@ local function TopStatusBar(props: TopStatusBarProps): Frame
 		BackgroundTransparency = 1,
 
 		create("UISizeConstraint")({
-			MaxSize = Vector2.new(780, 72),
+			MaxSize = Vector2.new(860, 72),
 		}),
 
 		create("UIListLayout")({
@@ -140,9 +181,15 @@ local function TopStatusBar(props: TopStatusBarProps): Frame
 
 		makeStatCard("MobCard", 2, "MOBS", function()
 			local s = matchState()
+			if s.overflowCountdown > 0 then
+				return string.format("OVERFLOW %.1fs!", s.overflowCountdown)
+			end
 			return string.format("%d / %d", s.aliveMobs, s.mobCap)
 		end, function()
 			local s = matchState()
+			if s.overflowCountdown > 0 then
+				return Theme.Colors.Danger
+			end
 			local ratio = if s.mobCap > 0 then s.aliveMobs / s.mobCap else 0
 			if ratio >= 0.85 then
 				return Theme.Colors.Danger
@@ -152,19 +199,47 @@ local function TopStatusBar(props: TopStatusBarProps): Frame
 			return Theme.Colors.TextPrimary
 		end, nil),
 
-		makeStatCard("GoldCard", 3, "GOLD", function()
+		makeStatCard("UnitsCard", 3, "UNITS", function()
+			local s = matchState()
+			return string.format("%d / %d", s.boardUnitCount, s.boardUnitCap)
+		end, function()
+			local s = matchState()
+			return if s.boardUnitCount >= s.boardUnitCap
+				then Theme.Colors.Warning
+				else Theme.Colors.TextPrimary
+		end, nil),
+
+		makeStatCard("GoldCard", 4, "GOLD", function()
 			return tostring(matchState().gold)
 		end, function()
 			return Theme.Colors.Warning
 		end, nil),
 
-		makeStatCard("StoneCard", 4, "LUCKY STONES", function()
-			return tostring(matchState().luckyStones)
+		makeStatCard("DiceCard", 5, "DICE", function()
+			return tostring(matchState().dice)
 		end, function()
 			return Theme.Colors.Accent
 		end, function()
-			return matchState().stoneGeneratorProgress
+			return matchState().diceGeneratorProgress
 		end),
+
+		makeUtilityButton("PerfModeButton", 6, function()
+			return if props.performanceMode() then "PERF\nON" else "3D\nRIGS"
+		end, function()
+			return if props.performanceMode() then Theme.Colors.Accent else Theme.Colors.Surface
+		end, function()
+			return if props.performanceMode()
+				then Theme.Colors.Background
+				else Theme.Colors.TextPrimary
+		end, props.onTogglePerformanceMode),
+
+		makeUtilityButton("ReturnHqButton", 7, function()
+			return "HQ"
+		end, function()
+			return Theme.Colors.SurfaceHover
+		end, function()
+			return Theme.Colors.TextPrimary
+		end, props.onReturnToLobby),
 	})
 end
 

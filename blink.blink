@@ -4,32 +4,57 @@ option TypesOutput = "src/shared/Generated/Net/Types.luau"
 option Casing = Pascal
 option WriteValidations = true
 
+enum SessionModeEnum = {
+    Lobby,
+    Match,
+}
+
 enum MatchStatusEnum = {
     Active,
     Lost,
 }
 
 enum UpgradeTrackEnum = {
-    StoneGenerator,
+    DiceGenerator,
     SummonOdds,
     BaseDamage,
     HighTierDamage,
 }
 
 enum UnitIdEnum = {
-    CommonA,
-    CommonB,
-    CommonC,
-    RareA,
-    RareB,
-    RareC,
-    EpicA,
-    EpicB,
-    EpicC,
-    LegendaryA,
-    LegendaryB,
-    LegendaryC,
-    MythicX,
+    C1_Trooper,
+    C2_Marksman,
+    C3_Collector,
+    C4_Scatter,
+    C5_Relay,
+    C6_Coolant,
+}
+
+enum DamageTypeEnum = {
+    Physical,
+    EMP,
+    Elemental,
+}
+
+enum AttackShapeEnum = {
+    Single,
+    Splash,
+    MultiTarget,
+    Chain,
+    Line,
+}
+
+struct LaunchPadPayload {
+    PadId: string,
+}
+
+struct SessionChangedPayload {
+    Mode: SessionModeEnum,
+    PadId: string,
+    OriginX: f32,
+    OriginY: f32,
+    OriginZ: f32,
+    Message: string,
 }
 
 struct MoveOrSwapPayload {
@@ -49,6 +74,7 @@ struct TileSnapshot {
     TileIndex: u8,
     UnitId: UnitIdEnum,
     Count: u8,
+    LeadEnergyRatio: f32,
 }
 
 struct MatchSnapshotPayload {
@@ -56,14 +82,17 @@ struct MatchSnapshotPayload {
     Wave: u16,
     NextWaveCountdown: f32,
     Gold: u32,
-    LuckyStones: u32,
-    StoneGeneratorProgress: f32,
-    StoneGenLevel: u8,
+    Dice: u32,
+    DiceGeneratorProgress: f32,
+    DiceGenLevel: u8,
     SummonOddsLevel: u8,
     BaseDamageLevel: u8,
     HighTierDamageLevel: u8,
     AliveMobs: u16,
     MobCap: u16,
+    OverflowCountdown: f32,
+    BoardUnitCount: u8,
+    BoardUnitCap: u8,
     Tiles: TileSnapshot[],
 }
 
@@ -72,6 +101,10 @@ struct EnemySnapshot {
     Distance: f32,
     Hp: f32,
     MaxHp: f32,
+    Shield: f32,
+    MaxShield: f32,
+    IsBoss: boolean,
+    DebuffMask: u8,
 }
 
 struct EnemyFramePayload {
@@ -81,10 +114,36 @@ struct EnemyFramePayload {
 struct ShotSnapshot {
     TileIndex: u8,
     EnemyId: u32,
+    DamageType: DamageTypeEnum,
+    Shape: AttackShapeEnum,
+    IsSkill: boolean,
+    IsCrit: boolean,
+    Radius: f32,
+    GoldProc: u16,
 }
 
 struct ShotBatchPayload {
     Shots: ShotSnapshot[],
+}
+
+event LaunchFromPad {
+    From: Client,
+    Type: Reliable,
+    Call: SingleSync,
+    Data: LaunchPadPayload,
+}
+
+event ReturnToLobby {
+    From: Client,
+    Type: Reliable,
+    Call: SingleSync,
+}
+
+event SessionChanged {
+    From: Server,
+    Type: Reliable,
+    Call: SingleSync,
+    Data: SessionChangedPayload,
 }
 
 event RequestInitialSync {
@@ -125,12 +184,6 @@ event SellTileUnit {
     Type: Reliable,
     Call: SingleSync,
     Data: TileIndexPayload,
-}
-
-event CraftMythic {
-    From: Client,
-    Type: Reliable,
-    Call: SingleSync,
 }
 
 event PurchaseUpgrade {

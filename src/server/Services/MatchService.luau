@@ -1,5 +1,6 @@
 --!strict
 -- Server-authoritative Solo match runner backed by MatchLogic, CombatLogic, and Blink.
+-- Started/stopped per player by SessionService when launching from or returning to the Sky-Carrier Lobby.
 
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
@@ -37,6 +38,21 @@ local serviceTrove = Trove.new()
 local sessions: { [Player]: PlayerSession } = {}
 local started = false
 
+local function computeLeadEnergyRatio(tile: MatchTypes.TileState): number
+	local def = GameConfig.getUnitDef(tile.unitId)
+	if def.energyCost <= 0 or #tile.units == 0 then
+		return 0
+	end
+	local maxEnergy = 0
+	for i = 1, #tile.units do
+		local e = tile.units[i].energy
+		if e > maxEnergy then
+			maxEnergy = e
+		end
+	end
+	return math.clamp(maxEnergy / def.energyCost, 0, 1)
+end
+
 local function buildSnapshotPayload(state: MatchState): NetTypes.MatchSnapshotPayload
 	local tileList: { NetTypes.TileSnapshot } = {}
 	for tileIdx = 1, GameConfig.GRID_SIZE do
@@ -47,6 +63,7 @@ local function buildSnapshotPayload(state: MatchState): NetTypes.MatchSnapshotPa
 				TileIndex = tileIdx,
 				UnitId = unitId,
 				Count = tile.count,
+				LeadEnergyRatio = computeLeadEnergyRatio(tile),
 			})
 		end
 	end
@@ -56,14 +73,17 @@ local function buildSnapshotPayload(state: MatchState): NetTypes.MatchSnapshotPa
 		Wave = state.wave,
 		NextWaveCountdown = math.max(0, state.nextWaveCountdown),
 		Gold = math.max(0, math.floor(state.gold)),
-		LuckyStones = math.max(0, math.floor(state.luckyStones)),
-		StoneGeneratorProgress = math.clamp(state.stoneGeneratorProgress, 0, 0.9999),
-		StoneGenLevel = state.upgrades.StoneGenerator,
+		Dice = math.max(0, math.floor(state.dice)),
+		DiceGeneratorProgress = math.clamp(state.diceGeneratorProgress, 0, 0.9999),
+		DiceGenLevel = state.upgrades.DiceGenerator,
 		SummonOddsLevel = state.upgrades.SummonOdds,
 		BaseDamageLevel = state.upgrades.BaseDamage,
 		HighTierDamageLevel = state.upgrades.HighTierDamage,
 		AliveMobs = #state.enemies,
 		MobCap = GameConfig.MOB_CAP,
+		OverflowCountdown = math.max(0, state.overflowCountdown),
+		BoardUnitCount = MatchLogic.getTotalBoardUnits(state),
+		BoardUnitCap = GameConfig.BOARD_UNIT_CAP,
 		Tiles = tileList,
 	}
 end
@@ -78,6 +98,10 @@ local function buildEnemyFramePayload(state: MatchState): NetTypes.EnemyFramePay
 			Distance = enemy.totalDistanceTraveled,
 			Hp = math.max(0, enemy.hp),
 			MaxHp = enemy.maxHp,
+			Shield = math.max(0, enemy.shield),
+			MaxShield = enemy.maxShield,
+			IsBoss = enemy.isBoss,
+			DebuffMask = CombatLogic.computeDebuffMask(enemy.debuffs),
 		}
 	end
 	return {
@@ -96,11 +120,11 @@ local function sendEnemyFrame(session: PlayerSession): ()
 	NetServer.EnemyFrame.Fire(session.player, buildEnemyFramePayload(session.state))
 end
 
-local function createSession(player: Player): PlayerSession
-	local existing = sessions[player]
-	if existing ~= nil then
-		return existing
-	end
+local function removeSession(player: Player): ()
+	sessions[player] = nil
+end
+
+function MatchService.startMatchForPlayer(player: Player): ()
 	local randomGen = Random.new()
 	local session: PlayerSession = {
 		player = player,
@@ -115,11 +139,58 @@ local function createSession(player: Player): PlayerSession
 	sessions[player] = session
 	sendSnapshot(session)
 	sendEnemyFrame(session)
-	return session
 end
 
-local function removeSession(player: Player): ()
-	sessions[player] = nil
+function MatchService.stopMatchForPlayer(player: Player): ()
+	removeSession(player)
+end
+
+local function stepSession(session: PlayerSession, dt: number): ()
+	local state = session.state
+	if state.status ~= "Active" then
+		return
+	end
+
+	local gainedDice = MatchLogic.tickDiceGenerator(state, dt)
+	local step = CombatLogic.stepCombat(state, dt, session.rng)
+
+	if #step.shots > 0 then
+		local shotPayloads: { NetTypes.ShotSnapshot } =
+			table.create(#step.shots) :: { NetTypes.ShotSnapshot }
+		for i = 1, #step.shots do
+			local shot = step.shots[i]
+			shotPayloads[i] = {
+				TileIndex = shot.tileIndex,
+				EnemyId = shot.enemyId,
+				DamageType = shot.damageType,
+				Shape = shot.shape,
+				IsSkill = shot.isSkill,
+				IsCrit = shot.isCrit,
+				Radius = shot.radius,
+				GoldProc = math.max(0, math.floor(shot.goldProc)),
+			}
+		end
+		NetServer.ShotBatch.Fire(session.player, { Shots = shotPayloads })
+	end
+
+	session.snapshotAccum += dt
+	local stateChanged = gainedDice > 0
+		or step.waveStarted ~= nil
+		or #step.kills > 0
+		or #step.goldProcs > 0
+		or step.lostNow
+		or #state.enemies ~= session.lastEnemyCount
+
+	if stateChanged or session.snapshotAccum >= SNAPSHOT_SYNC_INTERVAL then
+		sendSnapshot(session)
+	end
+
+	session.enemyAccum += dt
+	local hasEnemies = #state.enemies > 0
+	local countChanged = #state.enemies ~= session.lastEnemyCount
+	if (hasEnemies and session.enemyAccum >= ENEMY_SYNC_INTERVAL) or countChanged then
+		sendEnemyFrame(session)
+	end
 end
 
 local function onHeartbeat(rawDt: number): ()
@@ -129,42 +200,7 @@ local function onHeartbeat(rawDt: number): ()
 	end
 
 	for _, session in pairs(sessions) do
-		local state = session.state
-		if state.status == "Active" then
-			local gainedStones = MatchLogic.tickStoneGenerator(state, dt)
-			local step = CombatLogic.stepCombat(state, dt)
-
-			if #step.shots > 0 then
-				local shotPayloads: { NetTypes.ShotSnapshot } =
-					table.create(#step.shots) :: { NetTypes.ShotSnapshot }
-				for i = 1, #step.shots do
-					local shot = step.shots[i]
-					shotPayloads[i] = {
-						TileIndex = shot.tileIndex,
-						EnemyId = shot.enemyId,
-					}
-				end
-				NetServer.ShotBatch.Fire(session.player, { Shots = shotPayloads })
-			end
-
-			session.snapshotAccum += dt
-			local stateChanged = gainedStones > 0
-				or step.waveStarted ~= nil
-				or #step.kills > 0
-				or step.lostNow
-				or #state.enemies ~= session.lastEnemyCount
-
-			if stateChanged or session.snapshotAccum >= SNAPSHOT_SYNC_INTERVAL then
-				sendSnapshot(session)
-			end
-
-			session.enemyAccum += dt
-			local hasEnemies = #state.enemies > 0
-			local countChanged = #state.enemies ~= session.lastEnemyCount
-			if (hasEnemies and session.enemyAccum >= ENEMY_SYNC_INTERVAL) or countChanged then
-				sendEnemyFrame(session)
-			end
-		end
+		stepSession(session, dt)
 	end
 end
 
@@ -178,20 +214,15 @@ function MatchService.Start(): ()
 	end
 	started = true
 
-	serviceTrove:Connect(Players.PlayerAdded, function(player: Player)
-		createSession(player)
-	end)
-
 	serviceTrove:Connect(Players.PlayerRemoving, function(player: Player)
 		removeSession(player)
 	end)
 
-	for _, player in ipairs(Players:GetPlayers()) do
-		createSession(player)
-	end
-
 	serviceTrove:Add(NetServer.RequestInitialSync.On(function(player: Player)
-		local session = createSession(player)
+		local session = sessions[player]
+		if session == nil then
+			return
+		end
 		sendSnapshot(session)
 		sendEnemyFrame(session)
 	end))
@@ -248,12 +279,6 @@ function MatchService.Start(): ()
 		end)
 	)
 
-	serviceTrove:Add(NetServer.CraftMythic.On(function(player: Player)
-		runPlayerAction(player, function(session: PlayerSession)
-			return MatchLogic.craftMythic(session.state)
-		end)
-	end))
-
 	serviceTrove:Add(
 		NetServer.PurchaseUpgrade.On(
 			function(player: Player, payload: NetTypes.PurchaseUpgradePayload)
@@ -287,6 +312,32 @@ end
 function MatchService.getSessionState(player: Player): MatchState?
 	local session = sessions[player]
 	return if session ~= nil then session.state else nil
+end
+
+function MatchService.getSessionSummary(player: Player): { [string]: any }?
+	local session = sessions[player]
+	if session == nil then
+		return nil
+	end
+	local state = session.state
+	return {
+		status = state.status,
+		wave = state.wave,
+		gold = state.gold,
+		dice = state.dice,
+		boardUnits = MatchLogic.getTotalBoardUnits(state),
+		aliveMobs = #state.enemies,
+		overflowCountdown = state.overflowCountdown,
+	}
+end
+
+function MatchService.stepForTest(player: Player, dt: number): boolean
+	local session = sessions[player]
+	if session == nil then
+		return false
+	end
+	stepSession(session, dt)
+	return true
 end
 
 if __STUDIO_DEV__ ~= false and RunService:IsStudio() then

@@ -5,6 +5,7 @@ local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 local Workspace = game:GetService("Workspace")
 
+local Charm = require("@game/ReplicatedStorage/Packages/Charm")
 local Trove = require("@game/ReplicatedStorage/Packages/Trove")
 local Vide = require("@game/ReplicatedStorage/Packages/Vide")
 local VideCharm = require("@game/ReplicatedStorage/Packages/VideCharm")
@@ -13,6 +14,7 @@ local Theme = require("@game/ReplicatedStorage/Shared/Devkit/Theme")
 
 local LobbyHud = require("../UI/LobbyHud")
 local LobbyInteractionController = require("./LobbyInteractionController")
+local SessionController = require("./SessionController")
 
 local HUD_GUI_NAME = "SkyCarrierLobbyHud"
 
@@ -82,9 +84,19 @@ function LobbyHudController.Start(): ()
 	screenGui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
 	screenGui.ResetOnSpawn = false
 	screenGui.DisplayOrder = 10
+	screenGui.Enabled = SessionController.sessionAtom().mode == "Lobby"
 	screenGui.Parent = playerGui
 	controllerTrove:Add(screenGui)
 	mountedGui = screenGui
+
+	controllerTrove:Add(
+		Charm.subscribe(
+			SessionController.sessionAtom,
+			function(session: SessionController.ClientSessionView)
+				screenGui.Enabled = session.mode == "Lobby"
+			end
+		)
+	)
 
 	local scaleSource = Vide.source(computeCurrentScale())
 	local cameraTrove = controllerTrove:Extend()

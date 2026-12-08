@@ -7,6 +7,7 @@ local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 local Workspace = game:GetService("Workspace")
 
+local Charm = require("@game/ReplicatedStorage/Packages/Charm")
 local Trove = require("@game/ReplicatedStorage/Packages/Trove")
 local PerfBudget = require("@game/ReplicatedStorage/Shared/Devkit/PerfBudget")
 local PerfMonitor = require("@game/ReplicatedStorage/Shared/Devkit/PerfMonitor")
@@ -14,6 +15,8 @@ local StudioBridge = require("@game/ReplicatedStorage/Shared/Devkit/StudioBridge
 local LobbyLayoutConfig = require("@game/ReplicatedStorage/Shared/Modules/LobbyLayoutConfig")
 local LobbyStationCatalog = require("@game/ReplicatedStorage/Shared/Modules/LobbyStationCatalog")
 local LobbyWorldBuilder = require("@game/ReplicatedStorage/Shared/Modules/LobbyWorldBuilder")
+
+local SessionController = require("./SessionController")
 
 type CloudDrifter = LobbyWorldBuilder.CloudDrifter
 
@@ -106,6 +109,9 @@ function LobbyVisualController.Start(): ()
 	controllerTrove:Connect(
 		RunService.Heartbeat,
 		PerfMonitor.wrapDt("LobbyCloudDrift", function(dt: number)
+			if SessionController.sessionAtom().mode == "Match" then
+				return
+			end
 			driftElapsed += dt
 			for i = 1, #cloudDrifters do
 				local d = cloudDrifters[i]
@@ -122,10 +128,41 @@ function LobbyVisualController.Start(): ()
 		end)
 	)
 
+	local function applySessionMode(
+		session: SessionController.ClientSessionView,
+		prevSession: SessionController.ClientSessionView?
+	): ()
+		if session.mode == "Match" then
+			if visualsFolder ~= nil then
+				visualsFolder.Parent = nil
+			end
+			return
+		end
+
+		if visualsFolder ~= nil and visualsFolder.Parent ~= Workspace then
+			visualsFolder.Parent = Workspace
+		end
+
+		if prevSession ~= nil and prevSession.mode == "Match" then
+			LobbyWorldBuilder.applyTwilightLighting(Lighting)
+			local player = Players.LocalPlayer
+			if player ~= nil and player.Character ~= nil then
+				alignEntryCameraNorth(player.Character)
+			end
+		end
+	end
+
+	applySessionMode(SessionController.sessionAtom(), nil)
+	controllerTrove:Add(Charm.subscribe(SessionController.sessionAtom, applySessionMode))
+
 	local localPlayer = Players.LocalPlayer
 	if localPlayer ~= nil then
-		controllerTrove:Connect(localPlayer.CharacterAdded, alignEntryCameraNorth)
-		if localPlayer.Character ~= nil then
+		controllerTrove:Connect(localPlayer.CharacterAdded, function(character: Model)
+			if SessionController.sessionAtom().mode == "Lobby" then
+				alignEntryCameraNorth(character)
+			end
+		end)
+		if localPlayer.Character ~= nil and SessionController.sessionAtom().mode == "Lobby" then
 			alignEntryCameraNorth(localPlayer.Character)
 		end
 	end

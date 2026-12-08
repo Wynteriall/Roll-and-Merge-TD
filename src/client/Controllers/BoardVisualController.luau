@@ -1,5 +1,7 @@
 --!strict
--- Renders placeholder 3D units, tile selection/drag highlights, range rings, pooled enemies, and shot FX.
+-- Renders modular 3D unit mini-rigs (via UnitVisualRegistry), tile selection/drag highlights,
+-- range rings, pooled enemies (HP + Shield + Debuffs), and pooled Damage-Type / AoE / Gold VFX.
+-- Session-aware: builds and tears down cleanly inside matchTrove only while in "Match" mode.
 
 local RunService = game:GetService("RunService")
 local Workspace = game:GetService("Workspace")
@@ -13,17 +15,27 @@ local GameConfig = require("@game/ReplicatedStorage/Shared/Modules/GameConfig")
 local MatchTypes = require("@game/ReplicatedStorage/Shared/Modules/MatchTypes")
 local TrackGeometry = require("@game/ReplicatedStorage/Shared/Modules/TrackGeometry")
 
+local UnitVisualRegistry = require("../Visuals/UnitVisualRegistry")
 local MatchStateController = require("./MatchStateController")
+local SessionController = require("./SessionController")
 
 type UnitId = MatchTypes.UnitId
+type DamageType = MatchTypes.DamageType
 type RgbColor = MatchTypes.RgbColor
 type ClientMatchView = MatchStateController.ClientMatchView
 type ClientShotEvent = MatchStateController.ClientShotEvent
 
 type UnitSlotVisual = {
-	part: Part,
+	anchor: Part,
+	rigFolder: Folder?,
 	billboard: BillboardGui,
 	label: TextLabel,
+	energyBg: Frame,
+	energyFill: Frame,
+	renderedUnitId: UnitId?,
+	renderedCount: number,
+	renderedPerfMode: boolean,
+	renderedDragging: boolean,
 	visible: boolean,
 }
 
@@ -31,6 +43,9 @@ type EnemyPoolSlot = {
 	part: Part,
 	billboard: BillboardGui,
 	hpFill: Frame,
+	shieldBg: Frame,
+	shieldFill: Frame,
+	debuffLabel: TextLabel,
 	active: boolean,
 }
 
@@ -40,21 +55,47 @@ type ShotPoolSlot = {
 	active: boolean,
 }
 
+type RingPoolSlot = {
+	part: Part,
+	startedAt: number,
+	duration: number,
+	maxDiameter: number,
+	center: Vector3,
+	active: boolean,
+}
+
 local VISUAL_FOLDER_NAME = "RollAndMergeVisuals"
-local HIDDEN_CFRAME = CFrame.new(0, -200, 0)
-local SHOT_POOL_SIZE = 32
-local SHOT_DURATION_SECONDS = 0.12
+local HIDDEN_CFRAME = CFrame.new(0, -240, 0)
+local SHOT_POOL_SIZE = 40
+local RING_POOL_SIZE = 16
+local SHOT_DURATION_SECONDS = 0.14
+local RING_DURATION_SECONDS = 0.28
 local MAX_EXTRAPOLATION_SECONDS = 0.15
+
+local DAMAGE_TYPE_COLORS: { [DamageType]: Color3 } = {
+	Physical = Color3.fromRGB(251, 191, 36),
+	EMP = Color3.fromRGB(56, 189, 248),
+	Elemental = Color3.fromRGB(103, 232, 249),
+}
+local SHIELD_COLOR = Color3.fromRGB(56, 189, 248)
+local BOSS_COLOR = Color3.fromRGB(239, 68, 68)
+local GOLD_PROC_COLOR = Color3.fromRGB(250, 204, 21)
 
 local BoardVisualController = {}
 
 local controllerTrove = Trove.new()
+local matchTrove = controllerTrove:Extend()
 local started = false
+local visualsActive = false
+local activeOrigin = Vector3.zero
 
+local visualsRoot: Folder? = nil
 local unitSlots: { [number]: UnitSlotVisual } = {}
 local enemyPool: { EnemyPoolSlot } = {}
 local shotPool: { ShotPoolSlot } = {}
+local ringPool: { RingPoolSlot } = {}
 local nextShotSlot = 1
+local nextRingSlot = 1
 
 local selectionHighlight: Part? = nil
 local dragTargetHighlight: Part? = nil
@@ -71,6 +112,7 @@ local function makeVisualPart(name: string, size: Vector3, material: Enum.Materi
 	part.CanCollide = false
 	part.CanTouch = false
 	part.CanQuery = false
+	part.CastShadow = false
 	part.Material = material
 	part.TopSurface = Enum.SurfaceType.Smooth
 	part.BottomSurface = Enum.SurfaceType.Smooth
@@ -80,49 +122,83 @@ local function makeVisualPart(name: string, size: Vector3, material: Enum.Materi
 end
 
 local function createUnitSlots(parent: Instance): ()
+	unitSlots = {}
 	for tileIdx = 1, GameConfig.GRID_SIZE do
-		local part = makeVisualPart(
-			string.format("UnitVisual_%02d", tileIdx),
-			Vector3.new(2.2, 2.2, 2.2),
+		local anchor = makeVisualPart(
+			string.format("UnitAnchor_%02d", tileIdx),
+			Vector3.new(0.2, 0.2, 0.2),
 			Enum.Material.SmoothPlastic
 		)
-		part.Parent = parent
+		anchor.Transparency = 1
+		anchor.Parent = parent
 
 		local billboard = Instance.new("BillboardGui")
 		billboard.Name = "UnitBadge"
-		billboard.Adornee = part
+		billboard.Adornee = anchor
 		billboard.Size = UDim2.fromOffset(104, 34)
-		billboard.StudsOffset = Vector3.new(0, 2.2, 0)
+		billboard.StudsOffset = Vector3.new(0, 3.0, 0)
+		billboard.MaxDistance = 85
 		billboard.AlwaysOnTop = true
 		billboard.Enabled = false
-		billboard.Parent = part
+		billboard.Parent = anchor
+
+		local container = Instance.new("Frame")
+		container.Name = "Container"
+		container.Size = UDim2.fromScale(1, 1)
+		container.BackgroundColor3 = Theme.Colors.Background
+		container.BackgroundTransparency = 0.2
+		container.BorderSizePixel = 0
+		container.Parent = billboard
+
+		local corner = Instance.new("UICorner")
+		corner.CornerRadius = Theme.Radii.Small
+		corner.Parent = container
 
 		local label = Instance.new("TextLabel")
 		label.Name = "BadgeText"
-		label.Size = UDim2.fromScale(1, 1)
-		label.BackgroundColor3 = Theme.Colors.Background
-		label.BackgroundTransparency = 0.2
-		label.BorderSizePixel = 0
+		label.Size = UDim2.new(1, -4, 0, 22)
+		label.Position = UDim2.fromOffset(2, 1)
+		label.BackgroundTransparency = 1
 		label.Font = Theme.Typography.HeadingFont
 		label.TextScaled = true
 		label.TextColor3 = Theme.Colors.TextPrimary
 		label.Text = ""
-		label.Parent = billboard
+		label.Parent = container
 
-		local corner = Instance.new("UICorner")
-		corner.CornerRadius = Theme.Radii.Small
-		corner.Parent = label
+		local energyBg = Instance.new("Frame")
+		energyBg.Name = "EnergyBg"
+		energyBg.Size = UDim2.new(1, -8, 0, 5)
+		energyBg.Position = UDim2.new(0, 4, 1, -7)
+		energyBg.BackgroundColor3 = Theme.Colors.Surface
+		energyBg.BorderSizePixel = 0
+		energyBg.Visible = false
+		energyBg.Parent = container
+
+		local energyFill = Instance.new("Frame")
+		energyFill.Name = "EnergyFill"
+		energyFill.Size = UDim2.fromScale(0, 1)
+		energyFill.BackgroundColor3 = Theme.Colors.Accent
+		energyFill.BorderSizePixel = 0
+		energyFill.Parent = energyBg
 
 		unitSlots[tileIdx] = {
-			part = part,
+			anchor = anchor,
+			rigFolder = nil,
 			billboard = billboard,
 			label = label,
+			energyBg = energyBg,
+			energyFill = energyFill,
+			renderedUnitId = nil,
+			renderedCount = 0,
+			renderedPerfMode = false,
+			renderedDragging = false,
 			visible = false,
 		}
 	end
 end
 
 local function createEnemyPool(parent: Instance): ()
+	enemyPool = {}
 	for i = 1, GameConfig.MOB_CAP do
 		local part = makeVisualPart(
 			string.format("EnemyVisual_%02d", i),
@@ -133,38 +209,72 @@ local function createEnemyPool(parent: Instance): ()
 		part.Parent = parent
 
 		local billboard = Instance.new("BillboardGui")
-		billboard.Name = "HpBar"
+		billboard.Name = "EnemyStatus"
 		billboard.Adornee = part
-		billboard.Size = UDim2.fromOffset(48, 8)
-		billboard.StudsOffset = Vector3.new(0, 1.8, 0)
+		billboard.Size = UDim2.fromOffset(62, 24)
+		billboard.StudsOffset = Vector3.new(0, 2.1, 0)
+		billboard.MaxDistance = 85
 		billboard.AlwaysOnTop = true
 		billboard.Enabled = false
 		billboard.Parent = part
 
-		local bg = Instance.new("Frame")
-		bg.Name = "Bg"
-		bg.Size = UDim2.fromScale(1, 1)
-		bg.BackgroundColor3 = Theme.Colors.Background
-		bg.BorderSizePixel = 0
-		bg.Parent = billboard
+		local debuffLabel = Instance.new("TextLabel")
+		debuffLabel.Name = "Debuffs"
+		debuffLabel.Size = UDim2.new(1, 0, 0, 10)
+		debuffLabel.Position = UDim2.fromOffset(0, 0)
+		debuffLabel.BackgroundTransparency = 1
+		debuffLabel.Font = Theme.Typography.HeadingFont
+		debuffLabel.TextSize = 9
+		debuffLabel.TextColor3 = Color3.fromRGB(103, 232, 249)
+		debuffLabel.Text = ""
+		debuffLabel.Parent = billboard
 
-		local fill = Instance.new("Frame")
-		fill.Name = "Fill"
-		fill.Size = UDim2.fromScale(1, 1)
-		fill.BackgroundColor3 = Theme.Colors.Success
-		fill.BorderSizePixel = 0
-		fill.Parent = bg
+		local shieldBg = Instance.new("Frame")
+		shieldBg.Name = "ShieldBg"
+		shieldBg.Size = UDim2.new(1, 0, 0, 4)
+		shieldBg.Position = UDim2.fromOffset(0, 11)
+		shieldBg.BackgroundColor3 = Theme.Colors.Background
+		shieldBg.BorderSizePixel = 0
+		shieldBg.Visible = false
+		shieldBg.Parent = billboard
+
+		local shieldFill = Instance.new("Frame")
+		shieldFill.Name = "ShieldFill"
+		shieldFill.Size = UDim2.fromScale(1, 1)
+		shieldFill.BackgroundColor3 = SHIELD_COLOR
+		shieldFill.BorderSizePixel = 0
+		shieldFill.Parent = shieldBg
+
+		local hpBg = Instance.new("Frame")
+		hpBg.Name = "HpBg"
+		hpBg.Size = UDim2.new(1, 0, 0, 6)
+		hpBg.Position = UDim2.fromOffset(0, 16)
+		hpBg.BackgroundColor3 = Theme.Colors.Background
+		hpBg.BorderSizePixel = 0
+		hpBg.Parent = billboard
+
+		local hpFill = Instance.new("Frame")
+		hpFill.Name = "HpFill"
+		hpFill.Size = UDim2.fromScale(1, 1)
+		hpFill.BackgroundColor3 = Theme.Colors.Success
+		hpFill.BorderSizePixel = 0
+		hpFill.Parent = hpBg
 
 		enemyPool[i] = {
 			part = part,
 			billboard = billboard,
-			hpFill = fill,
+			hpFill = hpFill,
+			shieldBg = shieldBg,
+			shieldFill = shieldFill,
+			debuffLabel = debuffLabel,
 			active = false,
 		}
 	end
 end
 
-local function createShotPool(parent: Instance): ()
+local function createShotAndRingPools(parent: Instance): ()
+	shotPool = {}
+	nextShotSlot = 1
 	for i = 1, SHOT_POOL_SIZE do
 		local part = makeVisualPart(
 			string.format("ShotBeam_%02d", i),
@@ -177,6 +287,28 @@ local function createShotPool(parent: Instance): ()
 		shotPool[i] = {
 			part = part,
 			expiresAt = 0,
+			active = false,
+		}
+	end
+
+	ringPool = {}
+	nextRingSlot = 1
+	for i = 1, RING_POOL_SIZE do
+		local part = makeVisualPart(
+			string.format("AoeRing_%02d", i),
+			Vector3.new(0.12, 4, 4),
+			Enum.Material.Neon
+		)
+		part.Shape = Enum.PartType.Cylinder
+		part.Transparency = 0.55
+		part.Parent = parent
+
+		ringPool[i] = {
+			part = part,
+			startedAt = 0,
+			duration = RING_DURATION_SECONDS,
+			maxDiameter = 8,
+			center = Vector3.zero,
 			active = false,
 		}
 	end
@@ -211,21 +343,55 @@ local function createIndicators(parent: Instance): ()
 	rangeRingPart = ring
 end
 
-local function getUnitBlockHeight(rarity: MatchTypes.Rarity, count: number): number
-	local baseHeight = if rarity == "Mythic"
-		then 3.4
-		elseif rarity == "Legendary" then 2.9
-		elseif rarity == "Epic" then 2.4
-		elseif rarity == "Rare" then 2.0
-		else 1.6
-	return baseHeight + (count - 1) * 0.4
+local function formatDebuffText(mask: number): string
+	if mask == 0 then
+		return ""
+	end
+	local flags = MatchTypes.DebuffFlags
+	local tags: { string } = {}
+	if bit32.band(mask, flags.WOUNDED) ~= 0 then
+		table.insert(tags, "WND")
+	end
+	if bit32.band(mask, flags.FREEZE) ~= 0 then
+		table.insert(tags, "FRZ")
+	elseif bit32.band(mask, flags.CHILL) ~= 0 then
+		table.insert(tags, "CHL")
+	end
+	if bit32.band(mask, flags.ACID) ~= 0 then
+		table.insert(tags, "ACD")
+	end
+	if bit32.band(mask, flags.BURN) ~= 0 then
+		table.insert(tags, "BRN")
+	end
+	if bit32.band(mask, flags.STUN) ~= 0 then
+		table.insert(tags, "STN")
+	end
+	if bit32.band(mask, flags.ROOT) ~= 0 then
+		table.insert(tags, "ROT")
+	end
+	return table.concat(tags, " ")
+end
+
+local function clearUnitSlotRig(slot: UnitSlotVisual): ()
+	if slot.rigFolder ~= nil then
+		slot.rigFolder:Destroy()
+		slot.rigFolder = nil
+	end
+	slot.renderedUnitId = nil
+	slot.renderedCount = 0
 end
 
 local function refreshBoardAndIndicators(): ()
+	if not visualsActive or visualsRoot == nil then
+		return
+	end
+
 	local state: ClientMatchView = MatchStateController.matchStateAtom()
 	local selectedTile = MatchStateController.selectedTileAtom()
 	local draggingFrom = MatchStateController.draggingFromTileAtom()
 	local hoveredTarget = MatchStateController.hoveredDragTargetAtom()
+	local perfMode = MatchStateController.performanceModeAtom()
+	local origin = activeOrigin
 
 	for tileIdx = 1, GameConfig.GRID_SIZE do
 		local slot = unitSlots[tileIdx]
@@ -235,36 +401,60 @@ local function refreshBoardAndIndicators(): ()
 				local unitId: UnitId = tile.unitId
 				local def = GameConfig.getUnitDef(unitId)
 				local pos = TrackGeometry.getTilePosition("Active", tileIdx)
-				local height = getUnitBlockHeight(def.rarity, tile.count)
-				local width = if def.rarity == "Mythic" or def.rarity == "Legendary"
-					then 2.6
-					else 1.9 + (tile.count - 1) * 0.28
+				local tileWorldPos = origin + Vector3.new(pos.x, pos.y + 0.2, pos.z)
+				local isDragging = draggingFrom == tileIdx
 
-				slot.part.Size = Vector3.new(width, height, width)
-				slot.part.Color = toColor3(def.color)
-				slot.part.Transparency = if draggingFrom == tileIdx then 0.45 else 0
-				slot.part.CFrame = CFrame.new(pos.x, pos.y + 0.2 + height * 0.5, pos.z)
-				slot.label.Text = string.format("%s x%d", unitId, tile.count)
+				if
+					slot.renderedUnitId ~= unitId
+					or slot.renderedCount ~= tile.count
+					or slot.renderedPerfMode ~= perfMode
+					or slot.renderedDragging ~= isDragging
+				then
+					clearUnitSlotRig(slot)
+					slot.rigFolder = UnitVisualRegistry.buildTileUnits(
+						unitId,
+						tile.count,
+						tileWorldPos,
+						perfMode,
+						isDragging,
+						visualsRoot
+					)
+					slot.renderedUnitId = unitId
+					slot.renderedCount = tile.count
+					slot.renderedPerfMode = perfMode
+					slot.renderedDragging = isDragging
+				end
+
+				slot.anchor.CFrame = CFrame.new(tileWorldPos)
+				slot.label.Text = string.format("%s x%d", def.displayName, tile.count)
 				slot.label.TextColor3 = toColor3(GameConfig.RARITY_COLORS[def.rarity])
-				slot.billboard.StudsOffset = Vector3.new(0, height * 0.5 + 1.2, 0)
+
+				if def.energyCost > 0 then
+					slot.energyBg.Visible = true
+					slot.energyFill.Size =
+						UDim2.fromScale(math.clamp(tile.leadEnergyRatio, 0, 1), 1)
+				else
+					slot.energyBg.Visible = false
+				end
+
 				slot.billboard.Enabled = true
 				slot.visible = true
 			elseif slot.visible then
-				slot.part.CFrame = HIDDEN_CFRAME
+				clearUnitSlotRig(slot)
+				slot.anchor.CFrame = HIDDEN_CFRAME
 				slot.billboard.Enabled = false
 				slot.visible = false
 			end
 		end
 	end
 
-	-- Selection highlight & range ring
 	local selPart = selectionHighlight
 	local ringPart = rangeRingPart
 	local highlightIdx = if draggingFrom ~= nil then draggingFrom else selectedTile
 	if selPart ~= nil then
 		if highlightIdx ~= nil then
 			local pos = TrackGeometry.getTilePosition("Active", highlightIdx)
-			selPart.CFrame = CFrame.new(pos.x, pos.y + 0.24, pos.z)
+			selPart.CFrame = CFrame.new(origin + Vector3.new(pos.x, pos.y + 0.24, pos.z))
 		else
 			selPart.CFrame = HIDDEN_CFRAME
 		end
@@ -279,31 +469,51 @@ local function refreshBoardAndIndicators(): ()
 			local pos = TrackGeometry.getTilePosition("Active", rangeTileIdx)
 			local diameter = def.range * 2
 			ringPart.Size = Vector3.new(0.12, diameter, diameter)
-			ringPart.CFrame = CFrame.new(pos.x, pos.y + 0.26, pos.z)
+			ringPart.CFrame = CFrame.new(origin + Vector3.new(pos.x, pos.y + 0.26, pos.z))
 				* CFrame.Angles(0, 0, math.pi * 0.5)
 		else
 			ringPart.CFrame = HIDDEN_CFRAME
 		end
 	end
 
-	-- Drag destination highlight
 	local dragPart = dragTargetHighlight
 	if dragPart ~= nil then
 		if draggingFrom ~= nil and hoveredTarget ~= nil and hoveredTarget ~= draggingFrom then
 			local pos = TrackGeometry.getTilePosition("Active", hoveredTarget)
-			dragPart.CFrame = CFrame.new(pos.x, pos.y + 0.28, pos.z)
+			dragPart.CFrame = CFrame.new(origin + Vector3.new(pos.x, pos.y + 0.28, pos.z))
 		else
 			dragPart.CFrame = HIDDEN_CFRAME
 		end
 	end
 end
 
+local function spawnAoeRing(center: Vector3, radius: number, color: Color3): ()
+	if #ringPool == 0 then
+		return
+	end
+	local slot = ringPool[nextRingSlot]
+	nextRingSlot = (nextRingSlot % #ringPool) + 1
+	slot.startedAt = os.clock()
+	slot.duration = RING_DURATION_SECONDS
+	slot.maxDiameter = math.max(2.5, radius * 2)
+	slot.center = center
+	slot.part.Color = color
+	slot.part.Transparency = 0.45
+	slot.part.Size = Vector3.new(0.14, 1.5, 1.5)
+	slot.part.CFrame = CFrame.new(center) * CFrame.Angles(0, 0, math.pi * 0.5)
+	slot.active = true
+end
+
 local function spawnShotBeam(shot: ClientShotEvent): ()
+	if not visualsActive or #shotPool == 0 then
+		return
+	end
 	local enemy = MatchStateController.getEnemyById(shot.enemyId)
 	if enemy == nil then
 		return
 	end
 
+	local origin = activeOrigin
 	local tilePos = TrackGeometry.getTilePosition("Active", shot.tileIndex)
 	local now = os.clock()
 	local state = MatchStateController.matchStateAtom()
@@ -313,8 +523,8 @@ local function spawnShotBeam(shot: ClientShotEvent): ()
 	local targetSample =
 		TrackGeometry.sampleTrackPosition(enemy.distance + extrap * GameConfig.ENEMY_BASE_SPEED)
 
-	local fromVec = Vector3.new(tilePos.x, tilePos.y + 2.0, tilePos.z)
-	local toVec = Vector3.new(targetSample.x, targetSample.y + 1.2, targetSample.z)
+	local fromVec = origin + Vector3.new(tilePos.x, tilePos.y + 1.8, tilePos.z)
+	local toVec = origin + Vector3.new(targetSample.x, targetSample.y + 1.2, targetSample.z)
 	local delta = toVec - fromVec
 	local dist = delta.Magnitude
 	if dist < 0.05 then
@@ -322,53 +532,79 @@ local function spawnShotBeam(shot: ClientShotEvent): ()
 	end
 
 	local slot = shotPool[nextShotSlot]
-	nextShotSlot = (nextShotSlot % SHOT_POOL_SIZE) + 1
+	nextShotSlot = (nextShotSlot % #shotPool) + 1
 
-	local tile = state.tiles[shot.tileIndex]
-	if tile ~= nil then
-		local unitId: UnitId = tile.unitId
-		slot.part.Color = toColor3(GameConfig.getUnitDef(unitId).color)
-	else
-		slot.part.Color = Theme.Colors.Warning
+	local beamColor = DAMAGE_TYPE_COLORS[shot.damageType] or Theme.Colors.Warning
+	local thickness = if shot.isSkill then 0.42 elseif shot.isCrit then 0.32 else 0.2
+	slot.part.Color = beamColor
+	slot.part.Size = Vector3.new(thickness, thickness, dist)
+	slot.part.CFrame = CFrame.lookAt(fromVec:Lerp(toVec, 0.5), toVec)
+	slot.expiresAt = now
+		+ (if shot.isSkill then SHOT_DURATION_SECONDS * 1.4 else SHOT_DURATION_SECONDS)
+	slot.active = true
+
+	if shot.radius > 0 then
+		spawnAoeRing(
+			origin + Vector3.new(targetSample.x, targetSample.y + 0.35, targetSample.z),
+			shot.radius,
+			beamColor
+		)
 	end
 
-	slot.part.Size = Vector3.new(0.24, 0.24, dist)
-	slot.part.CFrame = CFrame.lookAt((fromVec + toVec) * 0.5, toVec)
-	slot.expiresAt = now + SHOT_DURATION_SECONDS
-	slot.active = true
+	if shot.goldProc > 0 then
+		spawnAoeRing(
+			origin + Vector3.new(targetSample.x, targetSample.y + 0.5, targetSample.z),
+			2.0,
+			GOLD_PROC_COLOR
+		)
+	end
 end
 
 local function onRenderStepped(_dt: number): ()
+	if not visualsActive then
+		return
+	end
+
 	local now = os.clock()
 	local state = MatchStateController.matchStateAtom()
 	local isActive = state.status == "Active"
 	local enemies = MatchStateController.getEnemies()
-	local count = math.min(#enemies, GameConfig.MOB_CAP)
+	local enemyCount = math.min(#enemies, #enemyPool)
+	local origin = activeOrigin
 
-	for i = 1, count do
+	for i = 1, enemyCount do
 		local enemy = enemies[i]
 		local slot = enemyPool[i]
 		local extrap = if isActive
 			then math.min(now - enemy.receivedAt, MAX_EXTRAPOLATION_SECONDS)
 			else 0
-		local renderDist = enemy.distance + extrap * GameConfig.ENEMY_BASE_SPEED
-		local sample = TrackGeometry.sampleTrackPosition(renderDist)
+		local sample =
+			TrackGeometry.sampleTrackPosition(enemy.distance + extrap * GameConfig.ENEMY_BASE_SPEED)
 
-		slot.part.CFrame = CFrame.new(sample.x, sample.y + 1.25, sample.z)
-			* CFrame.Angles(0, sample.yaw, 0)
-		local hpRatio = if enemy.maxHp > 0 then math.clamp(enemy.hp / enemy.maxHp, 0, 1) else 0
-		slot.hpFill.Size = UDim2.fromScale(hpRatio, 1)
-		slot.hpFill.BackgroundColor3 = if hpRatio > 0.5
-			then Theme.Colors.Success
-			elseif hpRatio > 0.25 then Theme.Colors.Warning
-			else Theme.Colors.Danger
-		if not slot.active then
-			slot.billboard.Enabled = true
-			slot.active = true
+		local sizeScalar = if enemy.isBoss then 2.8 else 2.1
+		slot.part.Size = Vector3.new(sizeScalar, sizeScalar, sizeScalar)
+		slot.part.Color = if enemy.isBoss then BOSS_COLOR else Theme.Colors.Danger
+		slot.part.CFrame = CFrame.new(
+			origin + Vector3.new(sample.x, sample.y + sizeScalar * 0.52, sample.z)
+		) * CFrame.Angles(0, sample.yaw, 0)
+
+		local ratio = if enemy.maxHp > 0 then math.clamp(enemy.hp / enemy.maxHp, 0, 1) else 0
+		slot.hpFill.Size = UDim2.fromScale(ratio, 1)
+
+		if enemy.maxShield > 0 and enemy.shield > 0 then
+			slot.shieldBg.Visible = true
+			slot.shieldFill.Size =
+				UDim2.fromScale(math.clamp(enemy.shield / enemy.maxShield, 0, 1), 1)
+		else
+			slot.shieldBg.Visible = false
 		end
+
+		slot.debuffLabel.Text = formatDebuffText(enemy.debuffMask)
+		slot.billboard.Enabled = true
+		slot.active = true
 	end
 
-	for i = count + 1, GameConfig.MOB_CAP do
+	for i = enemyCount + 1, #enemyPool do
 		local slot = enemyPool[i]
 		if slot.active then
 			slot.part.CFrame = HIDDEN_CFRAME
@@ -377,13 +613,70 @@ local function onRenderStepped(_dt: number): ()
 		end
 	end
 
-	for i = 1, SHOT_POOL_SIZE do
+	for i = 1, #shotPool do
 		local shotSlot = shotPool[i]
 		if shotSlot.active and now >= shotSlot.expiresAt then
 			shotSlot.part.CFrame = HIDDEN_CFRAME
 			shotSlot.active = false
 		end
 	end
+
+	for i = 1, #ringPool do
+		local rSlot = ringPool[i]
+		if rSlot.active then
+			local alpha = (now - rSlot.startedAt) / rSlot.duration
+			if alpha >= 1 then
+				rSlot.part.CFrame = HIDDEN_CFRAME
+				rSlot.active = false
+			else
+				local diam = 1.2 + (rSlot.maxDiameter - 1.2) * alpha
+				rSlot.part.Size = Vector3.new(0.14, diam, diam)
+				rSlot.part.Transparency = 0.4 + 0.58 * alpha
+			end
+		end
+	end
+end
+
+local function enterMatchVisuals(origin: Vector3): ()
+	matchTrove:Clean()
+	activeOrigin = origin
+
+	local existing = Workspace:FindFirstChild(VISUAL_FOLDER_NAME)
+	if existing ~= nil then
+		existing:Destroy()
+	end
+
+	local folder = Instance.new("Folder")
+	folder.Name = VISUAL_FOLDER_NAME
+	folder.Parent = Workspace
+	matchTrove:Add(folder)
+	visualsRoot = folder
+
+	createUnitSlots(folder)
+	createEnemyPool(folder)
+	createShotAndRingPools(folder)
+	createIndicators(folder)
+
+	visualsActive = true
+	refreshBoardAndIndicators()
+
+	matchTrove:Connect(
+		RunService.RenderStepped,
+		PerfMonitor.wrapDt("BoardVisualController.Render", onRenderStepped)
+	)
+end
+
+local function exitMatchVisuals(): ()
+	visualsActive = false
+	visualsRoot = nil
+	unitSlots = {}
+	enemyPool = {}
+	shotPool = {}
+	ringPool = {}
+	selectionHighlight = nil
+	dragTargetHighlight = nil
+	rangeRingPart = nil
+	matchTrove:Clean()
 end
 
 function BoardVisualController.Init(_registry: { [string]: any }): ()
@@ -396,24 +689,21 @@ function BoardVisualController.Start(): ()
 	end
 	started = true
 
-	local existing = Workspace:FindFirstChild(VISUAL_FOLDER_NAME)
-	if existing ~= nil then
-		existing:Destroy()
-	end
-
-	local folder = Instance.new("Folder")
-	folder.Name = VISUAL_FOLDER_NAME
-	folder.Parent = Workspace
-	controllerTrove:Add(folder)
-
-	createUnitSlots(folder)
-	createEnemyPool(folder)
-	createShotPool(folder)
-	createIndicators(folder)
-
-	controllerTrove:Add(Charm.effect(function()
-		refreshBoardAndIndicators()
-	end))
+	controllerTrove:Add(
+		Charm.subscribe(MatchStateController.matchStateAtom, refreshBoardAndIndicators)
+	)
+	controllerTrove:Add(
+		Charm.subscribe(MatchStateController.selectedTileAtom, refreshBoardAndIndicators)
+	)
+	controllerTrove:Add(
+		Charm.subscribe(MatchStateController.draggingFromTileAtom, refreshBoardAndIndicators)
+	)
+	controllerTrove:Add(
+		Charm.subscribe(MatchStateController.hoveredDragTargetAtom, refreshBoardAndIndicators)
+	)
+	controllerTrove:Add(
+		Charm.subscribe(MatchStateController.performanceModeAtom, refreshBoardAndIndicators)
+	)
 
 	controllerTrove:Add(
 		MatchStateController.onShotBatch:Connect(function(shots: { ClientShotEvent })
@@ -423,10 +713,31 @@ function BoardVisualController.Start(): ()
 		end)
 	)
 
-	controllerTrove:Connect(
-		RunService.RenderStepped,
-		PerfMonitor.wrapDt("BoardVisualController.Render", onRenderStepped)
-	)
+	local function syncSession(): ()
+		local session = SessionController.sessionAtom()
+		if session.mode == "Match" then
+			enterMatchVisuals(session.arenaOrigin)
+		else
+			exitMatchVisuals()
+		end
+	end
+
+	controllerTrove:Add(Charm.subscribe(SessionController.sessionAtom, syncSession))
+	syncSession()
+end
+
+function BoardVisualController.getVisualSummary(): { [string]: any }
+	local renderedCount = 0
+	for _, slot in pairs(unitSlots) do
+		if slot.visible then
+			renderedCount += 1
+		end
+	end
+	return {
+		active = visualsActive,
+		renderedUnitTiles = renderedCount,
+		performanceMode = MatchStateController.performanceModeAtom(),
+	}
 end
 
 if __STUDIO_DEV__ ~= false and RunService:IsStudio() then

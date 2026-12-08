@@ -1,6 +1,6 @@
 --!strict
 --#selene: allow(mixed_table)
--- Bottom primary controls: Summon, Craft Mythic, and Upgrades toggle.
+-- Bottom primary controls: Summon (Dice), Champions status slot, and Upgrades toggle.
 
 local Vide = require("@game/ReplicatedStorage/Packages/Vide")
 local Theme = require("@game/ReplicatedStorage/Shared/Devkit/Theme")
@@ -15,7 +15,6 @@ export type BottomControlsBarProps = {
 	matchState: () -> ClientMatchView,
 	upgradesOpen: () -> boolean,
 	onSummon: () -> (),
-	onCraftMythic: () -> (),
 	onToggleUpgrades: () -> (),
 }
 
@@ -26,10 +25,6 @@ local function BottomControlsBar(props: BottomControlsBarProps): Frame
 
 	local function summonEnabled(): boolean
 		return MatchLogic.canSummon(HudHelpers.asReadView(matchState()))
-	end
-
-	local function mythicEnabled(): boolean
-		return MatchLogic.canCraftMythic(HudHelpers.asReadView(matchState()))
 	end
 
 	return create("Frame")({
@@ -67,7 +62,7 @@ local function BottomControlsBar(props: BottomControlsBarProps): Frame
 		create("TextButton")({
 			Name = "SummonButton",
 			LayoutOrder = 1,
-			Size = UDim2.fromOffset(180, Theme.Touch.MinTargetPx),
+			Size = UDim2.fromOffset(200, Theme.Touch.MinTargetPx),
 			BackgroundColor3 = function()
 				return if summonEnabled() then Theme.Colors.Accent else Theme.Colors.SurfaceHover
 			end,
@@ -83,11 +78,15 @@ local function BottomControlsBar(props: BottomControlsBarProps): Frame
 			end,
 			TextWrapped = true,
 			Text = function()
-				local readView = HudHelpers.asReadView(matchState())
+				local s = matchState()
+				if s.boardUnitCount >= s.boardUnitCap then
+					return string.format("SUMMON\n(Cap %d/%d)", s.boardUnitCount, s.boardUnitCap)
+				end
+				local readView = HudHelpers.asReadView(s)
 				if not MatchLogic.hasAnySummonSlot(readView) then
 					return "SUMMON\n(Board Full)"
 				end
-				return string.format("SUMMON\n%d Stones", GameConfig.SUMMON_COST)
+				return string.format("SUMMON\n%d Dice", GameConfig.SUMMON_COST)
 			end,
 			Activated = function()
 				if summonEnabled() then
@@ -110,38 +109,18 @@ local function BottomControlsBar(props: BottomControlsBarProps): Frame
 		}),
 
 		create("TextButton")({
-			Name = "CraftMythicButton",
+			Name = "ChampionsSoonButton",
 			LayoutOrder = 2,
-			Size = UDim2.fromOffset(200, Theme.Touch.MinTargetPx),
-			BackgroundColor3 = function()
-				return if mythicEnabled() then Theme.Colors.Success else Theme.Colors.SurfaceHover
-			end,
+			Size = UDim2.fromOffset(180, Theme.Touch.MinTargetPx),
+			BackgroundColor3 = Theme.Colors.SurfaceHover,
 			BorderSizePixel = 0,
-			AutoButtonColor = mythicEnabled,
+			AutoButtonColor = false,
 			Active = true,
 			Font = Theme.Typography.HeadingFont,
 			TextSize = Theme.Typography.CaptionSize,
-			TextColor3 = function()
-				return if mythicEnabled()
-					then Theme.Colors.Background
-					else Theme.Colors.TextSecondary
-			end,
+			TextColor3 = Theme.Colors.TextSecondary,
 			TextWrapped = true,
-			Text = function()
-				local flags = HudHelpers.getMythicRecipeFlags(matchState())
-				if flags.canCraft then
-					return "CRAFT MYTHIC X\nREADY!"
-				end
-				local legMark = if flags.hasLegendaryA then "[OK]" else "[--]"
-				local epicMark = if flags.hasEpicA then "[OK]" else "[--]"
-				local comMark = if flags.hasCommonA then "[OK]" else "[--]"
-				return string.format("MYTHIC X\nLegA%s EpiA%s ComA%s", legMark, epicMark, comMark)
-			end,
-			Activated = function()
-				if mythicEnabled() then
-					props.onCraftMythic()
-				end
-			end,
+			Text = "CHAMPIONS\n(Coming Soon)",
 
 			create("UIFlexItem")({
 				FlexMode = Enum.UIFlexMode.Fill,
@@ -160,7 +139,7 @@ local function BottomControlsBar(props: BottomControlsBarProps): Frame
 		create("TextButton")({
 			Name = "UpgradesToggleButton",
 			LayoutOrder = 3,
-			Size = UDim2.fromOffset(140, Theme.Touch.MinTargetPx),
+			Size = UDim2.fromOffset(148, Theme.Touch.MinTargetPx),
 			BackgroundColor3 = function()
 				return if props.upgradesOpen()
 					then Theme.Colors.Warning

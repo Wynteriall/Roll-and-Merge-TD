@@ -7,6 +7,7 @@ local RunService = game:GetService("RunService")
 local StarterGui = game:GetService("StarterGui")
 local Workspace = game:GetService("Workspace")
 
+local Charm = require("@game/ReplicatedStorage/Packages/Charm")
 local Trove = require("@game/ReplicatedStorage/Packages/Trove")
 local PerfMonitor = require("@game/ReplicatedStorage/Shared/Devkit/PerfMonitor")
 local PerfUtil = require("@game/ReplicatedStorage/Shared/Devkit/PerfUtil")
@@ -14,6 +15,8 @@ local StudioBridge = require("@game/ReplicatedStorage/Shared/Devkit/StudioBridge
 local Theme = require("@game/ReplicatedStorage/Shared/Devkit/Theme")
 local GameConfig = require("@game/ReplicatedStorage/Shared/Modules/GameConfig")
 local TrackGeometry = require("@game/ReplicatedStorage/Shared/Modules/TrackGeometry")
+
+local SessionController = require("./SessionController")
 
 local ARENA_FOLDER_NAME = "RollAndMergeArena"
 local ACTIVE_TILE_TAG = "ActiveGridTile"
@@ -24,7 +27,10 @@ local ArenaController = {}
 ArenaController.ACTIVE_TILE_TAG = ACTIVE_TILE_TAG
 
 local controllerTrove = Trove.new()
+local matchTrove = controllerTrove:Extend()
 local started = false
+local isMatchActive = false
+local currentArenaOrigin = Vector3.zero
 
 local function makeStaticPart(
 	name: string,
@@ -39,6 +45,7 @@ local function makeStaticPart(
 	part.CanCollide = false
 	part.CanTouch = false
 	part.CanQuery = canQuery
+	part.CastShadow = false
 	part.Material = Enum.Material.SmoothPlastic
 	part.TopSurface = Enum.SurfaceType.Smooth
 	part.BottomSurface = Enum.SurfaceType.Smooth
@@ -48,7 +55,7 @@ local function makeStaticPart(
 	return part
 end
 
-local function buildArenaGeometry(): ()
+local function buildArenaGeometry(arenaOrigin: Vector3): ()
 	local existing = Workspace:FindFirstChild(ARENA_FOLDER_NAME)
 	if existing ~= nil then
 		existing:Destroy()
@@ -57,7 +64,7 @@ local function buildArenaGeometry(): ()
 	local folder = Instance.new("Folder")
 	folder.Name = ARENA_FOLDER_NAME
 	folder.Parent = Workspace
-	controllerTrove:Add(folder)
+	matchTrove:Add(folder)
 
 	-- Base arena floor slab (elevated slightly above Y=0 to avoid Z-fighting any default Baseplate)
 	local floorWidth = (TrackGeometry.TRACK_HALF_X + TrackGeometry.TRACK_WIDTH) * 2 + 12
@@ -65,7 +72,7 @@ local function buildArenaGeometry(): ()
 	local floorPart = makeStaticPart(
 		"ArenaFloor",
 		Vector3.new(floorWidth, 0.2, floorDepth),
-		CFrame.new(0, 0.15, 0),
+		CFrame.new(arenaOrigin + Vector3.new(0, 0.15, 0)),
 		Theme.Colors.Background,
 		false
 	)
@@ -76,7 +83,7 @@ local function buildArenaGeometry(): ()
 	local divider = makeStaticPart(
 		"MidlineDivider",
 		Vector3.new(dividerWidth, 0.16, 0.4),
-		CFrame.new(0, 0.33, 0),
+		CFrame.new(arenaOrigin + Vector3.new(0, 0.33, 0)),
 		Theme.Colors.Border,
 		false
 	)
@@ -95,8 +102,8 @@ local function buildArenaGeometry(): ()
 		local d1 = (i + 1) * segStep
 		local p0 = TrackGeometry.sampleTrackPosition(d0)
 		local p1 = TrackGeometry.sampleTrackPosition(d1)
-		local v0 = Vector3.new(p0.x, TrackGeometry.TRACK_Y + 0.1, p0.z)
-		local v1 = Vector3.new(p1.x, TrackGeometry.TRACK_Y + 0.1, p1.z)
+		local v0 = arenaOrigin + Vector3.new(p0.x, TrackGeometry.TRACK_Y + 0.1, p0.z)
+		local v1 = arenaOrigin + Vector3.new(p1.x, TrackGeometry.TRACK_Y + 0.1, p1.z)
 		local delta = v1 - v0
 		local segLen = delta.Magnitude + 0.65
 		local mid = (v0 + v1) * 0.5
@@ -123,11 +130,12 @@ local function buildArenaGeometry(): ()
 		local tilePart = makeStaticPart(
 			string.format("ActiveTile_%02d", tileIdx),
 			Vector3.new(TrackGeometry.TILE_SIZE, 0.4, TrackGeometry.TILE_SIZE),
-			CFrame.new(pos.x, pos.y, pos.z),
+			CFrame.new(arenaOrigin + Vector3.new(pos.x, pos.y, pos.z)),
 			tileColor,
 			true
 		)
 		PerfUtil.setAttributeIfChanged(tilePart, "TileIndex", tileIdx)
+		PerfUtil.setAttributeIfChanged(tilePart, "IsInteractable", true)
 		CollectionService:AddTag(tilePart, ACTIVE_TILE_TAG)
 
 		local outline = Instance.new("SelectionBox")
@@ -155,23 +163,22 @@ local function buildArenaGeometry(): ()
 		local tilePart = makeStaticPart(
 			string.format("DormantTile_%02d", tileIdx),
 			Vector3.new(TrackGeometry.TILE_SIZE, 0.3, TrackGeometry.TILE_SIZE),
-			CFrame.new(pos.x, pos.y - 0.05, pos.z),
+			CFrame.new(arenaOrigin + Vector3.new(pos.x, pos.y - 0.05, pos.z)),
 			tileColor,
 			false
 		)
-		tilePart.Transparency = 0.25
 		tilePart.Parent = dormantFolder
 	end
 end
 
-local function computeTacticalCameraCFrame(viewportSize: Vector2): CFrame
+local function computeTacticalCameraCFrame(viewportSize: Vector2, arenaOrigin: Vector3): CFrame
 	local aspect = if viewportSize.Y > 0 then viewportSize.X / viewportSize.Y else 16 / 9
 	-- Pull camera further back on narrower/portrait screens so both grids + oval track stay framed
 	local zoomScale = if aspect < 1.35
 		then math.clamp(1.35 / math.max(aspect, 0.5), 1.0, 1.85)
 		else 1.0
-	local eye = Vector3.new(0, 52 * zoomScale, 26 * zoomScale)
-	local lookTarget = Vector3.new(0, 0, 1.5)
+	local eye = arenaOrigin + Vector3.new(0, 52 * zoomScale, 26 * zoomScale)
+	local lookTarget = arenaOrigin + Vector3.new(0, 0, 1.5)
 	return CFrame.lookAt(eye, lookTarget)
 end
 
@@ -186,13 +193,13 @@ local function updateTacticalCamera(_dt: number): ()
 	if math.abs(camera.FieldOfView - 48) > 0.1 then
 		camera.FieldOfView = 48
 	end
-	local targetCf = computeTacticalCameraCFrame(camera.ViewportSize)
+	local targetCf = computeTacticalCameraCFrame(camera.ViewportSize, currentArenaOrigin)
 	if (camera.CFrame.Position - targetCf.Position).Magnitude > 0.05 then
 		camera.CFrame = targetCf
 	end
 end
 
-local function suppressCharacterMovement(character: Model): ()
+local function suppressCharacterMovement(character: Model, arenaOrigin: Vector3): ()
 	local humanoid = character:FindFirstChildOfClass("Humanoid")
 	if humanoid ~= nil then
 		humanoid.WalkSpeed = 0
@@ -202,11 +209,39 @@ local function suppressCharacterMovement(character: Model): ()
 	local hrp = character:FindFirstChild("HumanoidRootPart")
 	if hrp ~= nil and hrp:IsA("BasePart") then
 		hrp.Anchored = true
-		hrp.CFrame = CFrame.new(0, -40, 0)
+		hrp.CFrame = CFrame.new(arenaOrigin + Vector3.new(0, -40, 0))
 	end
 end
 
-local function disableDefaultPlayerControls(): ()
+local function setPlayerControlsEnabled(enabled: boolean): ()
+	local localPlayer = Players.LocalPlayer
+	if localPlayer == nil then
+		return
+	end
+	local playerScripts = localPlayer:FindFirstChild("PlayerScripts")
+		or localPlayer:WaitForChild("PlayerScripts", 5)
+	if playerScripts == nil then
+		return
+	end
+	local playerModule = playerScripts:FindFirstChild("PlayerModule")
+	if playerModule ~= nil and playerModule:IsA("ModuleScript") then
+		pcall(function()
+			local loaded = (require :: any)(playerModule)
+			if type(loaded) == "table" and type(loaded.GetControls) == "function" then
+				local controls = loaded:GetControls()
+				if controls ~= nil then
+					if enabled and type(controls.Enable) == "function" then
+						controls:Enable()
+					elseif not enabled and type(controls.Disable) == "function" then
+						controls:Disable()
+					end
+				end
+			end
+		end)
+	end
+end
+
+local function disableDefaultPlayerControls(arenaOrigin: Vector3): ()
 	pcall(function()
 		StarterGui:SetCoreGuiEnabled(Enum.CoreGuiType.Backpack, false)
 		StarterGui:SetCoreGuiEnabled(Enum.CoreGuiType.Health, false)
@@ -218,33 +253,77 @@ local function disableDefaultPlayerControls(): ()
 		return
 	end
 
-	controllerTrove:Add(task.spawn(function()
-		local playerScripts = localPlayer:WaitForChild("PlayerScripts", 5)
-		if playerScripts == nil then
-			return
-		end
-		local playerModule = playerScripts:FindFirstChild("PlayerModule")
-		if playerModule ~= nil and playerModule:IsA("ModuleScript") then
-			pcall(function()
-				local loaded = (require :: any)(playerModule)
-				if type(loaded) == "table" and type(loaded.GetControls) == "function" then
-					local controls = loaded:GetControls()
-					if controls ~= nil and type(controls.Disable) == "function" then
-						controls:Disable()
-					end
-				end
-			end)
-		end
+	matchTrove:Add(task.spawn(function()
+		setPlayerControlsEnabled(false)
 	end))
 
 	if localPlayer.Character ~= nil then
-		suppressCharacterMovement(localPlayer.Character)
+		suppressCharacterMovement(localPlayer.Character, arenaOrigin)
 	end
-	controllerTrove:Connect(localPlayer.CharacterAdded, function(character: Model)
-		controllerTrove:Add(task.defer(function()
-			suppressCharacterMovement(character)
+	matchTrove:Connect(localPlayer.CharacterAdded, function(character: Model)
+		matchTrove:Add(task.defer(function()
+			suppressCharacterMovement(character, arenaOrigin)
 		end))
 	end)
+end
+
+local function restoreLobbyCharacterAndCamera(): ()
+	setPlayerControlsEnabled(true)
+
+	local localPlayer = Players.LocalPlayer
+	local character = if localPlayer ~= nil then localPlayer.Character else nil
+	if character ~= nil then
+		local humanoid = character:FindFirstChildOfClass("Humanoid")
+		if humanoid ~= nil then
+			humanoid.WalkSpeed = 16
+			humanoid.JumpPower = 50
+			humanoid.AutoRotate = true
+		end
+		local hrp = character:FindFirstChild("HumanoidRootPart")
+		if hrp ~= nil and hrp:IsA("BasePart") then
+			hrp.Anchored = false
+		end
+	end
+
+	local camera = Workspace.CurrentCamera
+	if camera ~= nil then
+		camera.CameraType = Enum.CameraType.Custom
+		camera.FieldOfView = 70
+	end
+end
+
+local function enterMatch(arenaOrigin: Vector3): ()
+	matchTrove:Clean()
+	isMatchActive = true
+	currentArenaOrigin = arenaOrigin
+
+	buildArenaGeometry(arenaOrigin)
+	disableDefaultPlayerControls(arenaOrigin)
+	updateTacticalCamera(0)
+
+	matchTrove:Connect(
+		RunService.RenderStepped,
+		PerfMonitor.wrapDt("ArenaController.Camera", updateTacticalCamera)
+	)
+end
+
+local function exitMatch(): ()
+	if not isMatchActive then
+		return
+	end
+	isMatchActive = false
+	matchTrove:Clean()
+	restoreLobbyCharacterAndCamera()
+end
+
+local function applySession(session: SessionController.ClientSessionView): ()
+	if session.mode == "Match" then
+		if not isMatchActive or currentArenaOrigin ~= session.arenaOrigin then
+			enterMatch(session.arenaOrigin)
+		end
+	else
+		exitMatch()
+	end
 end
 
 function ArenaController.Init(_registry: { [string]: any }): ()
@@ -257,14 +336,8 @@ function ArenaController.Start(): ()
 	end
 	started = true
 
-	buildArenaGeometry()
-	disableDefaultPlayerControls()
-	updateTacticalCamera(0)
-
-	controllerTrove:Connect(
-		RunService.RenderStepped,
-		PerfMonitor.wrapDt("ArenaController.Camera", updateTacticalCamera)
-	)
+	applySession(SessionController.sessionAtom())
+	controllerTrove:Add(Charm.subscribe(SessionController.sessionAtom, applySession))
 end
 
 if __STUDIO_DEV__ ~= false and RunService:IsStudio() then
