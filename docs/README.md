@@ -52,7 +52,7 @@ This directory organizes the game documentation into three top-level entry point
 - **Lobby & Live-Ops *(Draft Notes)***
   - [3D Lobby, Mothership Skybox & Live Spectating *(Draft)*](./design/lobby-and-liveops/lobby-and-spectating.md)
   - [Clans & Rotating Weekly Events *(Draft)*](./design/lobby-and-liveops/clans-and-events.md)
-  - [QoL Benefits, AFK Unit Farm & Quests *(Draft)*](./design/lobby-and-liveops/retention-and-benefits.md)
+  - [QoL Benefits, Tactical AFK Patrol & Quests](./design/lobby-and-liveops/retention-and-benefits.md)
 - **Planning**
   - [Progress & Gap Tracker](./PROGRESS.md)
   - [Open Decisions](./design/open-decisions.md)

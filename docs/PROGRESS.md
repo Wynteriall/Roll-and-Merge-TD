@@ -39,7 +39,7 @@
 
 - **5. 3D Lobby & Social / Live-Ops** (`P2–P4`)
   `Design: Partial · Code: None · Assets: None`
-  Sky-Carrier HQ 3D layout & 9 build tickets are **Locked**; Clans, Weekly Events, Quests, AFK Patrol, and 2x Benefits are Draft.
+  Sky-Carrier HQ 3D layout & 9 build tickets plus QoL Benefits / Permanent Gem Pass / Tactical Sandbox AFK Patrol are **Locked**; Clans and Weekly Events remain Draft.
 
 - **6. Out-of-Match Meta & Economy** (`P3`)
   `Design: Partial · Code: None · Assets: None`
@@ -194,10 +194,10 @@
   Lack: `LobbyLayoutConfig.luau`, greybox scale pass, production 3D module builds, hybrid mobile HUD shortcut bar, and `WorldAuditCore` QA pass.
   Ref: [Lobby & Spectating](./design/lobby-and-liveops/lobby-and-spectating.md) · [Lobby Build Spec](../.scratch/lobby-sky-carrier/spec.md)
 
-- **QoL Benefits (2x Speed/Rewards), AFK Patrol & Quests** · `P3 · Soft Launch`
-  `Design: Draft · Code: None · Assets: None`
-  Have: Weekend free 2x / Premium all-week / weekday free charges concept, Unit-scaled AFK Lobby Gold Patrol, and Daily/Weekly Quests outline.
-  Lack: Premium definition (Roblox Premium vs. VIP Pass), Co-op 2x speed voting/sharing rules, offline vs. live AFK bay mechanics, and quest catalog.
+- **QoL Benefits (2x Speed/Rewards), Tactical AFK Patrol & Quests** · `P3 · Soft Launch`
+  `Design: Locked · Code: None · Assets: None`
+  Have: Locked free weekends + `3` weekday combined 2x tickets, Co-op opt-in 2x Speed vote (`1x` PvP), Roblox Premium + Permanent Gems-only Coalition Pass, owned-units `6×3` Tactical Sandbox AFK Patrol with level-grown Rarity Slot Limits (`24h` offline cap; Gold/Scrolls/Dust/XP), richer Quick Patrol (free + Rewarded Video Ad + pass perks, zero Gem buys), and Quick Patrol Event Quests.
+  Lack: Profile-Level slot unlock table, Coalition Pass Gem price, Calibration payout curve, concrete Daily/Weekly Quest catalog, and implementation.
   Ref: [Retention & Benefits](./design/lobby-and-liveops/retention-and-benefits.md)
 
 - **Clans, Clan Expeditions & Rotating Weekly Events** · `P4 · Live-Ops`

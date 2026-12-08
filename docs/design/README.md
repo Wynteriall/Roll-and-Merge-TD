@@ -35,7 +35,7 @@ This directory contains the adapted game design for *Roll and Merge TD* on Roblo
 ### Lobby & Live-Ops
 - [3D Lobby — Floating Sky-Carrier HQ & Live Spectating](./lobby-and-liveops/lobby-and-spectating.md) — Locked symmetrical 3-tier Sky-Carrier hub above the clouds, Palette A (Cyan HQ ↔ Ember Mothership), 15 modules, and live spectating notes.
 - [Clans & Rotating Weekly Events *(Draft)*](./lobby-and-liveops/clans-and-events.md) — *Survivor.io*-inspired Clans, Clan Shop, Clan vs. Clan Expeditions, and weekly ticket/chest events.
-- [QoL Benefits, AFK Unit Farm & Quests *(Draft)*](./lobby-and-liveops/retention-and-benefits.md) — 2x Speed & 2x Rewards (free weekends, all-week Premium, limited weekday free uses), Unit-scaled AFK gold farm, and Daily/Weekly Quests.
+- [QoL Benefits, Tactical AFK Patrol & Quests](./lobby-and-liveops/retention-and-benefits.md) — Locked 2x Speed/Rewards rules, Roblox Premium + Permanent Gem-only Coalition Pass, owned-units `6×3` Tactical Sandbox AFK Patrol (`24h` cap + Quick Patrol), and Event Quest integration.
 
 ### Planning
 - [Open Decisions](./open-decisions.md) — Unresolved design questions slated for upcoming sessions.

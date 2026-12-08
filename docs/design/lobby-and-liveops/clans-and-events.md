@@ -13,7 +13,7 @@ Inspired by *Survivor.io*'s social clan loop and rotating weekly event cadence (
 ## Rotating Weekly Events
 
 - **Weekly Rotation:** A fresh themed event each week to keep the grind varied and encourage players to queue matches across modes.
-- **Gameplay → Tickets & Chests:** Playing matches and completing event tasks awards **Event Tickets** (or event currency) and drives **Chest Opens** / milestone tracks, echoing *Survivor.io*'s weekly event rhythm.
+- **Gameplay → Tickets & Chests:** Playing matches and completing event tasks—including **"Claim Quick Patrol"** Event Quests from [QoL Benefits, Tactical AFK Patrol & Quests](./retention-and-benefits.md)—awards **Event Tickets** (or event currency) and drives **Chest Opens** / milestone tracks, echoing *Survivor.io*'s weekly event rhythm.
 - **Anti-P2W Guardrail:** Adapt the engagement and reward cadence without importing pay-walled stat cliffs (aligned with [Remix Opportunities & Traps to Avoid](../../reference/meta-and-analysis/remix-opportunities.md)).
 
 ## Cross-References
