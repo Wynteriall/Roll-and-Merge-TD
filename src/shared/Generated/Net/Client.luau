@@ -162,19 +162,46 @@ local SerdesEvent = "?"
 local SerdesThread: thread?
 Queue.Reliable[9] = table.create(256)
 Queue.Reliable[10] = table.create(256)
+Queue.Reliable[13] = table.create(256)
+Queue.Reliable[14] = table.create(256)
 Queue.Unreliable[0] = table.create(256)
-export type MatchStatusEnum = ("Active" | "Lost")
-export type UpgradeTrackEnum = ("StoneGenerator" | "SummonOdds" | "BaseDamage" | "HighTierDamage")
-export type UnitIdEnum = ("CommonA" | "CommonB" | "CommonC" | "RareA" | "RareB" | "RareC" | "EpicA" | "EpicB" | "EpicC" | "LegendaryA" | "LegendaryB" | "LegendaryC" | "MythicX")
+export type MatchStatusEnum = ("Active" | "Won" | "Lost")
+export type MatchEndReasonEnum = ("None" | "VictoryWave50" | "OverflowCountdown" | "BossTimer")
+export type UpgradeTrackEnum = ("DiceGenerator" | "SummonOdds" | "BaseDamage" | "HighTierDamage")
+export type UnitIdEnum = ("CommonA" | "CommonB" | "CommonC" | "RareA" | "RareB" | "RareC" | "EpicA" | "EpicB" | "EpicC" | "LegendaryA" | "LegendaryB" | "LegendaryC" | "ChampionX")
 export type MoveOrSwapPayload = { FromTile: number, ToTile: number }
 export type TileIndexPayload = { TileIndex: number }
-export type PurchaseUpgradePayload = { Track: ("StoneGenerator" | "SummonOdds" | "BaseDamage" | "HighTierDamage") }
-export type TileSnapshot = { TileIndex: number, UnitId: ("CommonA" | "CommonB" | "CommonC" | "RareA" | "RareB" | "RareC" | "EpicA" | "EpicB" | "EpicC" | "LegendaryA" | "LegendaryB" | "LegendaryC" | "MythicX"), Count: number }
-export type MatchSnapshotPayload = { Status: ("Active" | "Lost"), Wave: number, NextWaveCountdown: number, Gold: number, LuckyStones: number, StoneGeneratorProgress: number, StoneGenLevel: number, SummonOddsLevel: number, BaseDamageLevel: number, HighTierDamageLevel: number, AliveMobs: number, MobCap: number, Tiles: { { TileIndex: number, UnitId: ("CommonA" | "CommonB" | "CommonC" | "RareA" | "RareB" | "RareC" | "EpicA" | "EpicB" | "EpicC" | "LegendaryA" | "LegendaryB" | "LegendaryC" | "MythicX"), Count: number } } }
+export type PurchaseUpgradePayload = { Track: ("DiceGenerator" | "SummonOdds" | "BaseDamage" | "HighTierDamage") }
+export type TileSnapshot = { TileIndex: number, UnitId: ("CommonA" | "CommonB" | "CommonC" | "RareA" | "RareB" | "RareC" | "EpicA" | "EpicB" | "EpicC" | "LegendaryA" | "LegendaryB" | "LegendaryC" | "ChampionX"), Count: number }
+export type MatchSnapshotPayload = { Status: ("Active" | "Won" | "Lost"), EndReason: ("None" | "VictoryWave50" | "OverflowCountdown" | "BossTimer"), Wave: number, MaxWaves: number, ElapsedSeconds: number, NextWaveCountdown: number, OverflowCountdown: number, Gold: number, Dice: number, DiceGeneratorProgress: number, DiceGenLevel: number, SummonOddsLevel: number, BaseDamageLevel: number, HighTierDamageLevel: number, AliveMobs: number, MobCap: number, BoardUnits: number, BoardUnitCap: number, Tiles: { { TileIndex: number, UnitId: ("CommonA" | "CommonB" | "CommonC" | "RareA" | "RareB" | "RareC" | "EpicA" | "EpicB" | "EpicC" | "LegendaryA" | "LegendaryB" | "LegendaryC" | "ChampionX"), Count: number } } }
 export type EnemySnapshot = { Id: number, Distance: number, Hp: number, MaxHp: number }
 export type EnemyFramePayload = { Enemies: { { Id: number, Distance: number, Hp: number, MaxHp: number } } }
 export type ShotSnapshot = { TileIndex: number, EnemyId: number }
 export type ShotBatchPayload = { Shots: { { TileIndex: number, EnemyId: number } } }
+export type DeviceBucketEnum = ("Touch" | "Desktop" | "Gamepad")
+export type ClassIdEnum = ("Tactician" | "Breaker" | "Broker")
+export type HudScalePresetEnum = ("Compact" | "Standard" | "Large")
+export type DamageNumbersModeEnum = ("All" | "CritsAndSkills" | "Off")
+export type EnemyHealthBarModeEnum = ("Always" | "DamagedOnly" | "BossesOnly" | "Off")
+export type UnitBadgeModeEnum = ("NameAndStack" | "StackOnly" | "Off")
+export type RangeRingModeEnum = ("OnSelect" | "DragAndSelect" | "Off")
+export type StackVisualModeEnum = ("Trio3D" | "SingleCompact")
+export type GridContrastModeEnum = ("Subtle" | "HighContrast")
+export type CoopVfxModeEnum = ("Full" | "Dimmed" | "Hidden")
+export type BannerDensityModeEnum = ("Full" | "Compact")
+export type ColorblindModeEnum = ("Off" | "Deuteranopia" | "Protanopia" | "Tritanopia")
+export type TextSizeModeEnum = ("Normal" | "Large")
+export type PerformancePresetEnum = ("Quality" | "Balanced" | "BatterySaver" | "Custom")
+export type VfxDensityModeEnum = ("Full" | "Reduced" | "Minimal")
+export type SafeSellGuardModeEnum = ("Off" | "LegendaryAndChampion" | "EpicPlus")
+export type TooltipTriggerModeEnum = ("Tap" | "Hold" | "Off")
+export type HapticsModeEnum = ("On" | "BossAndMerge" | "Off")
+export type DragSnapModeEnum = ("Standard" | "Magnetic")
+export type DeviceBucketPayload = { DeviceBucket: ("Touch" | "Desktop" | "Gamepad") }
+export type PlayerSettingsPayload = { Version: number, HudScale: ("Compact" | "Standard" | "Large"), DamageNumbers: ("All" | "CritsAndSkills" | "Off"), EnemyHealthBars: ("Always" | "DamagedOnly" | "BossesOnly" | "Off"), UnitBadges: ("NameAndStack" | "StackOnly" | "Off"), RangeRing: ("OnSelect" | "DragAndSelect" | "Off"), StackVisuals: ("Trio3D" | "SingleCompact"), GridContrast: ("Subtle" | "HighContrast"), CoopVfx: ("Full" | "Dimmed" | "Hidden"), BannerDensity: ("Full" | "Compact"), ColorblindMode: ("Off" | "Deuteranopia" | "Protanopia" | "Tritanopia"), ShapeBadges: boolean, HighContrastText: boolean, TextSize: ("Normal" | "Large"), ReducedMotion: boolean, VisualAudioCues: boolean, PerformancePreset: ("Quality" | "Balanced" | "BatterySaver" | "Custom"), VfxDensity: ("Full" | "Reduced" | "Minimal"), ShadowsAndPostFx: boolean, ShowFpsPing: boolean, MasterVolume: number, MasterMuted: boolean, MusicVolume: number, MusicMuted: boolean, CombatSfxVolume: number, CombatSfxMuted: boolean, UiSfxVolume: number, UiSfxMuted: boolean, AlertSfxVolume: number, AlertSfxMuted: boolean, SafeSellGuard: ("Off" | "LegendaryAndChampion" | "EpicPlus"), ConfirmLegendaryPeel: boolean, KeywordTooltips: ("Tap" | "Hold" | "Off"), MobileHaptics: ("On" | "BossAndMerge" | "Off"), DefaultDoubleSpeed: boolean, DragSnapAssist: ("Standard" | "Magnetic") }
+export type SavePlayerSettingsPayload = { DeviceBucket: ("Touch" | "Desktop" | "Gamepad"), Settings: { Version: number, HudScale: ("Compact" | "Standard" | "Large"), DamageNumbers: ("All" | "CritsAndSkills" | "Off"), EnemyHealthBars: ("Always" | "DamagedOnly" | "BossesOnly" | "Off"), UnitBadges: ("NameAndStack" | "StackOnly" | "Off"), RangeRing: ("OnSelect" | "DragAndSelect" | "Off"), StackVisuals: ("Trio3D" | "SingleCompact"), GridContrast: ("Subtle" | "HighContrast"), CoopVfx: ("Full" | "Dimmed" | "Hidden"), BannerDensity: ("Full" | "Compact"), ColorblindMode: ("Off" | "Deuteranopia" | "Protanopia" | "Tritanopia"), ShapeBadges: boolean, HighContrastText: boolean, TextSize: ("Normal" | "Large"), ReducedMotion: boolean, VisualAudioCues: boolean, PerformancePreset: ("Quality" | "Balanced" | "BatterySaver" | "Custom"), VfxDensity: ("Full" | "Reduced" | "Minimal"), ShadowsAndPostFx: boolean, ShowFpsPing: boolean, MasterVolume: number, MasterMuted: boolean, MusicVolume: number, MusicMuted: boolean, CombatSfxVolume: number, CombatSfxMuted: boolean, UiSfxVolume: number, UiSfxMuted: boolean, AlertSfxVolume: number, AlertSfxMuted: boolean, SafeSellGuard: ("Off" | "LegendaryAndChampion" | "EpicPlus"), ConfirmLegendaryPeel: boolean, KeywordTooltips: ("Tap" | "Hold" | "Off"), MobileHaptics: ("On" | "BossAndMerge" | "Off"), DefaultDoubleSpeed: boolean, DragSnapAssist: ("Standard" | "Magnetic") } }
+export type PlayerSettingsSyncPayload = { DeviceBucket: ("Touch" | "Desktop" | "Gamepad"), Settings: { Version: number, HudScale: ("Compact" | "Standard" | "Large"), DamageNumbers: ("All" | "CritsAndSkills" | "Off"), EnemyHealthBars: ("Always" | "DamagedOnly" | "BossesOnly" | "Off"), UnitBadges: ("NameAndStack" | "StackOnly" | "Off"), RangeRing: ("OnSelect" | "DragAndSelect" | "Off"), StackVisuals: ("Trio3D" | "SingleCompact"), GridContrast: ("Subtle" | "HighContrast"), CoopVfx: ("Full" | "Dimmed" | "Hidden"), BannerDensity: ("Full" | "Compact"), ColorblindMode: ("Off" | "Deuteranopia" | "Protanopia" | "Tritanopia"), ShapeBadges: boolean, HighContrastText: boolean, TextSize: ("Normal" | "Large"), ReducedMotion: boolean, VisualAudioCues: boolean, PerformancePreset: ("Quality" | "Balanced" | "BatterySaver" | "Custom"), VfxDensity: ("Full" | "Reduced" | "Minimal"), ShadowsAndPostFx: boolean, ShowFpsPing: boolean, MasterVolume: number, MasterMuted: boolean, MusicVolume: number, MusicMuted: boolean, CombatSfxVolume: number, CombatSfxMuted: boolean, UiSfxVolume: number, UiSfxMuted: boolean, AlertSfxVolume: number, AlertSfxMuted: boolean, SafeSellGuard: ("Off" | "LegendaryAndChampion" | "EpicPlus"), ConfirmLegendaryPeel: boolean, KeywordTooltips: ("Tap" | "Hold" | "Off"), MobileHaptics: ("On" | "BossAndMerge" | "Off"), DefaultDoubleSpeed: boolean, DragSnapAssist: ("Standard" | "Magnetic") } }
+export type ProfileSummaryPayload = { SchemaVersion: number, ProfileLevel: number, ProfileXp: number, NextLevelXp: number, LobbyGold: number, Gems: number, Scrolls: number, CharmDust: number, DoubleTickets: number, CoalitionPassOwned: boolean, HighestWave: number, TotalMatches: number, TotalWins: number, SelectedClassId: ("Tactician" | "Breaker" | "Broker") }
 function SerdesFunctions.WriteEVENT_RequestInitialSync(Value: nil): ()
 	-- Allocate BLOCK: 1 bytes
 	local BLOCK_START = Allocate(1)
@@ -231,17 +258,17 @@ function SerdesFunctions.WriteEVENT_SellTileUnit(Value: { TileIndex: number }): 
 	buffer.writeu8(SendBuffer, BLOCK_START + 1, Value.TileIndex)
 end
 
-function SerdesFunctions.WriteEVENT_CraftMythic(Value: nil): ()
+function SerdesFunctions.WriteEVENT_CraftChampion(Value: nil): ()
 	-- Allocate BLOCK: 1 bytes
 	local BLOCK_START = Allocate(1)
 	buffer.writeu8(SendBuffer, BLOCK_START + 0, 6)
 end
 
-function SerdesFunctions.WriteEVENT_PurchaseUpgrade(Value: { Track: ("StoneGenerator" | "SummonOdds" | "BaseDamage" | "HighTierDamage") }): ()
+function SerdesFunctions.WriteEVENT_PurchaseUpgrade(Value: { Track: ("DiceGenerator" | "SummonOdds" | "BaseDamage" | "HighTierDamage") }): ()
 	-- Allocate BLOCK: 2 bytes
 	local BLOCK_START = Allocate(2)
 	buffer.writeu8(SendBuffer, BLOCK_START + 0, 7)
-	if Value.Track == "StoneGenerator" then
+	if Value.Track == "DiceGenerator" then
 		buffer.writeu8(SendBuffer, BLOCK_START + 1, 0)
 	elseif Value.Track == "SummonOdds" then
 		buffer.writeu8(SendBuffer, BLOCK_START + 1, 1)
@@ -250,7 +277,7 @@ function SerdesFunctions.WriteEVENT_PurchaseUpgrade(Value: { Track: ("StoneGener
 	elseif Value.Track == "HighTierDamage" then
 		buffer.writeu8(SendBuffer, BLOCK_START + 1, 3)
 	else
-		error(`Unexpected enum: {Value.Track}, expected one of "StoneGenerator" or "SummonOdds" or "BaseDamage" or "HighTierDamage".`)
+		error(`Unexpected enum: {Value.Track}, expected one of "DiceGenerator" or "SummonOdds" or "BaseDamage" or "HighTierDamage".`)
 	end
 end
 
@@ -260,32 +287,52 @@ function SerdesFunctions.WriteEVENT_RestartMatch(Value: nil): ()
 	buffer.writeu8(SendBuffer, BLOCK_START + 0, 8)
 end
 
-function SerdesFunctions.ReadEVENT_MatchSnapshot(): ({ Status: ("Active" | "Lost"), Wave: number, NextWaveCountdown: number, Gold: number, LuckyStones: number, StoneGeneratorProgress: number, StoneGenLevel: number, SummonOddsLevel: number, BaseDamageLevel: number, HighTierDamageLevel: number, AliveMobs: number, MobCap: number, Tiles: { { TileIndex: number, UnitId: ("CommonA" | "CommonB" | "CommonC" | "RareA" | "RareB" | "RareC" | "EpicA" | "EpicB" | "EpicC" | "LegendaryA" | "LegendaryB" | "LegendaryC" | "MythicX"), Count: number } } })
-	-- Read BLOCK: 29 bytes
-	local BLOCK_START = Read(29)
+function SerdesFunctions.ReadEVENT_MatchSnapshot(): ({ Status: ("Active" | "Won" | "Lost"), EndReason: ("None" | "VictoryWave50" | "OverflowCountdown" | "BossTimer"), Wave: number, MaxWaves: number, ElapsedSeconds: number, NextWaveCountdown: number, OverflowCountdown: number, Gold: number, Dice: number, DiceGeneratorProgress: number, DiceGenLevel: number, SummonOddsLevel: number, BaseDamageLevel: number, HighTierDamageLevel: number, AliveMobs: number, MobCap: number, BoardUnits: number, BoardUnitCap: number, Tiles: { { TileIndex: number, UnitId: ("CommonA" | "CommonB" | "CommonC" | "RareA" | "RareB" | "RareC" | "EpicA" | "EpicB" | "EpicC" | "LegendaryA" | "LegendaryB" | "LegendaryC" | "ChampionX"), Count: number } } })
+	-- Read BLOCK: 44 bytes
+	local BLOCK_START = Read(44)
 	local Value = {} :: any
 	Value.Status = true :: any
 	local Index = buffer.readu8(RecieveBuffer, BLOCK_START + 0)
 	if Index == 0 then
 		Value.Status = "Active"
 	elseif Index == 1 then
+		Value.Status = "Won"
+	elseif Index == 2 then
 		Value.Status = "Lost"
 	else
 		error(`Unexpected enum: {Index}`)
 	end
-	Value.Wave = buffer.readu16(RecieveBuffer, BLOCK_START + 1)
-	Value.NextWaveCountdown = buffer.readf32(RecieveBuffer, BLOCK_START + 3)
-	Value.Gold = buffer.readu32(RecieveBuffer, BLOCK_START + 7)
-	Value.LuckyStones = buffer.readu32(RecieveBuffer, BLOCK_START + 11)
-	Value.StoneGeneratorProgress = buffer.readf32(RecieveBuffer, BLOCK_START + 15)
-	Value.StoneGenLevel = buffer.readu8(RecieveBuffer, BLOCK_START + 19)
-	Value.SummonOddsLevel = buffer.readu8(RecieveBuffer, BLOCK_START + 20)
-	Value.BaseDamageLevel = buffer.readu8(RecieveBuffer, BLOCK_START + 21)
-	Value.HighTierDamageLevel = buffer.readu8(RecieveBuffer, BLOCK_START + 22)
-	Value.AliveMobs = buffer.readu16(RecieveBuffer, BLOCK_START + 23)
-	Value.MobCap = buffer.readu16(RecieveBuffer, BLOCK_START + 25)
+	Value.EndReason = true :: any
+	Index = buffer.readu8(RecieveBuffer, BLOCK_START + 1)
+	if Index == 0 then
+		Value.EndReason = "None"
+	elseif Index == 1 then
+		Value.EndReason = "VictoryWave50"
+	elseif Index == 2 then
+		Value.EndReason = "OverflowCountdown"
+	elseif Index == 3 then
+		Value.EndReason = "BossTimer"
+	else
+		error(`Unexpected enum: {Index}`)
+	end
+	Value.Wave = buffer.readu16(RecieveBuffer, BLOCK_START + 2)
+	Value.MaxWaves = buffer.readu16(RecieveBuffer, BLOCK_START + 4)
+	Value.ElapsedSeconds = buffer.readf32(RecieveBuffer, BLOCK_START + 6)
+	Value.NextWaveCountdown = buffer.readf32(RecieveBuffer, BLOCK_START + 10)
+	Value.OverflowCountdown = buffer.readf32(RecieveBuffer, BLOCK_START + 14)
+	Value.Gold = buffer.readu32(RecieveBuffer, BLOCK_START + 18)
+	Value.Dice = buffer.readu32(RecieveBuffer, BLOCK_START + 22)
+	Value.DiceGeneratorProgress = buffer.readf32(RecieveBuffer, BLOCK_START + 26)
+	Value.DiceGenLevel = buffer.readu8(RecieveBuffer, BLOCK_START + 30)
+	Value.SummonOddsLevel = buffer.readu8(RecieveBuffer, BLOCK_START + 31)
+	Value.BaseDamageLevel = buffer.readu8(RecieveBuffer, BLOCK_START + 32)
+	Value.HighTierDamageLevel = buffer.readu8(RecieveBuffer, BLOCK_START + 33)
+	Value.AliveMobs = buffer.readu16(RecieveBuffer, BLOCK_START + 34)
+	Value.MobCap = buffer.readu16(RecieveBuffer, BLOCK_START + 36)
+	Value.BoardUnits = buffer.readu16(RecieveBuffer, BLOCK_START + 38)
+	Value.BoardUnitCap = buffer.readu16(RecieveBuffer, BLOCK_START + 40)
 	-- START ARRAY
-	local Length = buffer.readu16(RecieveBuffer, BLOCK_START + 27)
+	local Length = buffer.readu16(RecieveBuffer, BLOCK_START + 42)
 	if Length < 0 then error(`Expected "Length" to be larger than or equal to 0, got {Length} instead.`) end
 	if Length > 65535 then error(`Expected "Length" to be smaller than or equal to 65535, got {Length} instead.`) end
 	Value.Tiles = table.create(Length)
@@ -327,7 +374,7 @@ function SerdesFunctions.ReadEVENT_MatchSnapshot(): ({ Status: ("Active" | "Lost
 		elseif Index == 11 then
 			Item_1.UnitId = "LegendaryC"
 		elseif Index == 12 then
-			Item_1.UnitId = "MythicX"
+			Item_1.UnitId = "ChampionX"
 		else
 			error(`Unexpected enum: {Index}`)
 		end
@@ -373,6 +420,513 @@ function SerdesFunctions.ReadEVENT_EnemyFrame(): ({ Enemies: { { Id: number, Dis
 		table.insert(Value.Enemies, Item_1)
 	end
 	-- END ARRAY
+	return Value
+end
+
+function SerdesFunctions.WriteEVENT_RequestProfileSync(Value: { DeviceBucket: ("Touch" | "Desktop" | "Gamepad") }): ()
+	-- Allocate BLOCK: 2 bytes
+	local BLOCK_START = Allocate(2)
+	buffer.writeu8(SendBuffer, BLOCK_START + 0, 11)
+	if Value.DeviceBucket == "Touch" then
+		buffer.writeu8(SendBuffer, BLOCK_START + 1, 0)
+	elseif Value.DeviceBucket == "Desktop" then
+		buffer.writeu8(SendBuffer, BLOCK_START + 1, 1)
+	elseif Value.DeviceBucket == "Gamepad" then
+		buffer.writeu8(SendBuffer, BLOCK_START + 1, 2)
+	else
+		error(`Unexpected enum: {Value.DeviceBucket}, expected one of "Touch" or "Desktop" or "Gamepad".`)
+	end
+end
+
+function SerdesFunctions.WriteEVENT_SavePlayerSettings(Value: { DeviceBucket: ("Touch" | "Desktop" | "Gamepad"), Settings: { Version: number, HudScale: ("Compact" | "Standard" | "Large"), DamageNumbers: ("All" | "CritsAndSkills" | "Off"), EnemyHealthBars: ("Always" | "DamagedOnly" | "BossesOnly" | "Off"), UnitBadges: ("NameAndStack" | "StackOnly" | "Off"), RangeRing: ("OnSelect" | "DragAndSelect" | "Off"), StackVisuals: ("Trio3D" | "SingleCompact"), GridContrast: ("Subtle" | "HighContrast"), CoopVfx: ("Full" | "Dimmed" | "Hidden"), BannerDensity: ("Full" | "Compact"), ColorblindMode: ("Off" | "Deuteranopia" | "Protanopia" | "Tritanopia"), ShapeBadges: boolean, HighContrastText: boolean, TextSize: ("Normal" | "Large"), ReducedMotion: boolean, VisualAudioCues: boolean, PerformancePreset: ("Quality" | "Balanced" | "BatterySaver" | "Custom"), VfxDensity: ("Full" | "Reduced" | "Minimal"), ShadowsAndPostFx: boolean, ShowFpsPing: boolean, MasterVolume: number, MasterMuted: boolean, MusicVolume: number, MusicMuted: boolean, CombatSfxVolume: number, CombatSfxMuted: boolean, UiSfxVolume: number, UiSfxMuted: boolean, AlertSfxVolume: number, AlertSfxMuted: boolean, SafeSellGuard: ("Off" | "LegendaryAndChampion" | "EpicPlus"), ConfirmLegendaryPeel: boolean, KeywordTooltips: ("Tap" | "Hold" | "Off"), MobileHaptics: ("On" | "BossAndMerge" | "Off"), DefaultDoubleSpeed: boolean, DragSnapAssist: ("Standard" | "Magnetic") } }): ()
+	-- Allocate BLOCK: 39 bytes
+	local BLOCK_START = Allocate(39)
+	buffer.writeu8(SendBuffer, BLOCK_START + 0, 12)
+	if Value.DeviceBucket == "Touch" then
+		buffer.writeu8(SendBuffer, BLOCK_START + 1, 0)
+	elseif Value.DeviceBucket == "Desktop" then
+		buffer.writeu8(SendBuffer, BLOCK_START + 1, 1)
+	elseif Value.DeviceBucket == "Gamepad" then
+		buffer.writeu8(SendBuffer, BLOCK_START + 1, 2)
+	else
+		error(`Unexpected enum: {Value.DeviceBucket}, expected one of "Touch" or "Desktop" or "Gamepad".`)
+	end
+	if typeof(Value.Settings.Version) ~= "number" then
+		error(`Expected Value.Settings.Version to be of type number, got {type(Value.Settings.Version)} instead.`)
+	end
+	buffer.writeu16(SendBuffer, BLOCK_START + 2, Value.Settings.Version)
+	if Value.Settings.HudScale == "Compact" then
+		buffer.writeu8(SendBuffer, BLOCK_START + 4, 0)
+	elseif Value.Settings.HudScale == "Standard" then
+		buffer.writeu8(SendBuffer, BLOCK_START + 4, 1)
+	elseif Value.Settings.HudScale == "Large" then
+		buffer.writeu8(SendBuffer, BLOCK_START + 4, 2)
+	else
+		error(`Unexpected enum: {Value.Settings.HudScale}, expected one of "Compact" or "Standard" or "Large".`)
+	end
+	if Value.Settings.DamageNumbers == "All" then
+		buffer.writeu8(SendBuffer, BLOCK_START + 5, 0)
+	elseif Value.Settings.DamageNumbers == "CritsAndSkills" then
+		buffer.writeu8(SendBuffer, BLOCK_START + 5, 1)
+	elseif Value.Settings.DamageNumbers == "Off" then
+		buffer.writeu8(SendBuffer, BLOCK_START + 5, 2)
+	else
+		error(`Unexpected enum: {Value.Settings.DamageNumbers}, expected one of "All" or "CritsAndSkills" or "Off".`)
+	end
+	if Value.Settings.EnemyHealthBars == "Always" then
+		buffer.writeu8(SendBuffer, BLOCK_START + 6, 0)
+	elseif Value.Settings.EnemyHealthBars == "DamagedOnly" then
+		buffer.writeu8(SendBuffer, BLOCK_START + 6, 1)
+	elseif Value.Settings.EnemyHealthBars == "BossesOnly" then
+		buffer.writeu8(SendBuffer, BLOCK_START + 6, 2)
+	elseif Value.Settings.EnemyHealthBars == "Off" then
+		buffer.writeu8(SendBuffer, BLOCK_START + 6, 3)
+	else
+		error(`Unexpected enum: {Value.Settings.EnemyHealthBars}, expected one of "Always" or "DamagedOnly" or "BossesOnly" or "Off".`)
+	end
+	if Value.Settings.UnitBadges == "NameAndStack" then
+		buffer.writeu8(SendBuffer, BLOCK_START + 7, 0)
+	elseif Value.Settings.UnitBadges == "StackOnly" then
+		buffer.writeu8(SendBuffer, BLOCK_START + 7, 1)
+	elseif Value.Settings.UnitBadges == "Off" then
+		buffer.writeu8(SendBuffer, BLOCK_START + 7, 2)
+	else
+		error(`Unexpected enum: {Value.Settings.UnitBadges}, expected one of "NameAndStack" or "StackOnly" or "Off".`)
+	end
+	if Value.Settings.RangeRing == "OnSelect" then
+		buffer.writeu8(SendBuffer, BLOCK_START + 8, 0)
+	elseif Value.Settings.RangeRing == "DragAndSelect" then
+		buffer.writeu8(SendBuffer, BLOCK_START + 8, 1)
+	elseif Value.Settings.RangeRing == "Off" then
+		buffer.writeu8(SendBuffer, BLOCK_START + 8, 2)
+	else
+		error(`Unexpected enum: {Value.Settings.RangeRing}, expected one of "OnSelect" or "DragAndSelect" or "Off".`)
+	end
+	if Value.Settings.StackVisuals == "Trio3D" then
+		buffer.writeu8(SendBuffer, BLOCK_START + 9, 0)
+	elseif Value.Settings.StackVisuals == "SingleCompact" then
+		buffer.writeu8(SendBuffer, BLOCK_START + 9, 1)
+	else
+		error(`Unexpected enum: {Value.Settings.StackVisuals}, expected one of "Trio3D" or "SingleCompact".`)
+	end
+	if Value.Settings.GridContrast == "Subtle" then
+		buffer.writeu8(SendBuffer, BLOCK_START + 10, 0)
+	elseif Value.Settings.GridContrast == "HighContrast" then
+		buffer.writeu8(SendBuffer, BLOCK_START + 10, 1)
+	else
+		error(`Unexpected enum: {Value.Settings.GridContrast}, expected one of "Subtle" or "HighContrast".`)
+	end
+	if Value.Settings.CoopVfx == "Full" then
+		buffer.writeu8(SendBuffer, BLOCK_START + 11, 0)
+	elseif Value.Settings.CoopVfx == "Dimmed" then
+		buffer.writeu8(SendBuffer, BLOCK_START + 11, 1)
+	elseif Value.Settings.CoopVfx == "Hidden" then
+		buffer.writeu8(SendBuffer, BLOCK_START + 11, 2)
+	else
+		error(`Unexpected enum: {Value.Settings.CoopVfx}, expected one of "Full" or "Dimmed" or "Hidden".`)
+	end
+	if Value.Settings.BannerDensity == "Full" then
+		buffer.writeu8(SendBuffer, BLOCK_START + 12, 0)
+	elseif Value.Settings.BannerDensity == "Compact" then
+		buffer.writeu8(SendBuffer, BLOCK_START + 12, 1)
+	else
+		error(`Unexpected enum: {Value.Settings.BannerDensity}, expected one of "Full" or "Compact".`)
+	end
+	if Value.Settings.ColorblindMode == "Off" then
+		buffer.writeu8(SendBuffer, BLOCK_START + 13, 0)
+	elseif Value.Settings.ColorblindMode == "Deuteranopia" then
+		buffer.writeu8(SendBuffer, BLOCK_START + 13, 1)
+	elseif Value.Settings.ColorblindMode == "Protanopia" then
+		buffer.writeu8(SendBuffer, BLOCK_START + 13, 2)
+	elseif Value.Settings.ColorblindMode == "Tritanopia" then
+		buffer.writeu8(SendBuffer, BLOCK_START + 13, 3)
+	else
+		error(`Unexpected enum: {Value.Settings.ColorblindMode}, expected one of "Off" or "Deuteranopia" or "Protanopia" or "Tritanopia".`)
+	end
+	if typeof(Value.Settings.ShapeBadges) ~= "boolean" then
+		error(`Expected Value.Settings.ShapeBadges to be of type boolean, got {type(Value.Settings.ShapeBadges)} instead.`)
+	end
+	buffer.writeu8(SendBuffer, BLOCK_START + 14, Value.Settings.ShapeBadges and 1 or 0)
+	if typeof(Value.Settings.HighContrastText) ~= "boolean" then
+		error(`Expected Value.Settings.HighContrastText to be of type boolean, got {type(Value.Settings.HighContrastText)} instead.`)
+	end
+	buffer.writeu8(SendBuffer, BLOCK_START + 15, Value.Settings.HighContrastText and 1 or 0)
+	if Value.Settings.TextSize == "Normal" then
+		buffer.writeu8(SendBuffer, BLOCK_START + 16, 0)
+	elseif Value.Settings.TextSize == "Large" then
+		buffer.writeu8(SendBuffer, BLOCK_START + 16, 1)
+	else
+		error(`Unexpected enum: {Value.Settings.TextSize}, expected one of "Normal" or "Large".`)
+	end
+	if typeof(Value.Settings.ReducedMotion) ~= "boolean" then
+		error(`Expected Value.Settings.ReducedMotion to be of type boolean, got {type(Value.Settings.ReducedMotion)} instead.`)
+	end
+	buffer.writeu8(SendBuffer, BLOCK_START + 17, Value.Settings.ReducedMotion and 1 or 0)
+	if typeof(Value.Settings.VisualAudioCues) ~= "boolean" then
+		error(`Expected Value.Settings.VisualAudioCues to be of type boolean, got {type(Value.Settings.VisualAudioCues)} instead.`)
+	end
+	buffer.writeu8(SendBuffer, BLOCK_START + 18, Value.Settings.VisualAudioCues and 1 or 0)
+	if Value.Settings.PerformancePreset == "Quality" then
+		buffer.writeu8(SendBuffer, BLOCK_START + 19, 0)
+	elseif Value.Settings.PerformancePreset == "Balanced" then
+		buffer.writeu8(SendBuffer, BLOCK_START + 19, 1)
+	elseif Value.Settings.PerformancePreset == "BatterySaver" then
+		buffer.writeu8(SendBuffer, BLOCK_START + 19, 2)
+	elseif Value.Settings.PerformancePreset == "Custom" then
+		buffer.writeu8(SendBuffer, BLOCK_START + 19, 3)
+	else
+		error(`Unexpected enum: {Value.Settings.PerformancePreset}, expected one of "Quality" or "Balanced" or "BatterySaver" or "Custom".`)
+	end
+	if Value.Settings.VfxDensity == "Full" then
+		buffer.writeu8(SendBuffer, BLOCK_START + 20, 0)
+	elseif Value.Settings.VfxDensity == "Reduced" then
+		buffer.writeu8(SendBuffer, BLOCK_START + 20, 1)
+	elseif Value.Settings.VfxDensity == "Minimal" then
+		buffer.writeu8(SendBuffer, BLOCK_START + 20, 2)
+	else
+		error(`Unexpected enum: {Value.Settings.VfxDensity}, expected one of "Full" or "Reduced" or "Minimal".`)
+	end
+	if typeof(Value.Settings.ShadowsAndPostFx) ~= "boolean" then
+		error(`Expected Value.Settings.ShadowsAndPostFx to be of type boolean, got {type(Value.Settings.ShadowsAndPostFx)} instead.`)
+	end
+	buffer.writeu8(SendBuffer, BLOCK_START + 21, Value.Settings.ShadowsAndPostFx and 1 or 0)
+	if typeof(Value.Settings.ShowFpsPing) ~= "boolean" then
+		error(`Expected Value.Settings.ShowFpsPing to be of type boolean, got {type(Value.Settings.ShowFpsPing)} instead.`)
+	end
+	buffer.writeu8(SendBuffer, BLOCK_START + 22, Value.Settings.ShowFpsPing and 1 or 0)
+	if typeof(Value.Settings.MasterVolume) ~= "number" then
+		error(`Expected Value.Settings.MasterVolume to be of type number, got {type(Value.Settings.MasterVolume)} instead.`)
+	end
+	buffer.writeu8(SendBuffer, BLOCK_START + 23, Value.Settings.MasterVolume)
+	if typeof(Value.Settings.MasterMuted) ~= "boolean" then
+		error(`Expected Value.Settings.MasterMuted to be of type boolean, got {type(Value.Settings.MasterMuted)} instead.`)
+	end
+	buffer.writeu8(SendBuffer, BLOCK_START + 24, Value.Settings.MasterMuted and 1 or 0)
+	if typeof(Value.Settings.MusicVolume) ~= "number" then
+		error(`Expected Value.Settings.MusicVolume to be of type number, got {type(Value.Settings.MusicVolume)} instead.`)
+	end
+	buffer.writeu8(SendBuffer, BLOCK_START + 25, Value.Settings.MusicVolume)
+	if typeof(Value.Settings.MusicMuted) ~= "boolean" then
+		error(`Expected Value.Settings.MusicMuted to be of type boolean, got {type(Value.Settings.MusicMuted)} instead.`)
+	end
+	buffer.writeu8(SendBuffer, BLOCK_START + 26, Value.Settings.MusicMuted and 1 or 0)
+	if typeof(Value.Settings.CombatSfxVolume) ~= "number" then
+		error(`Expected Value.Settings.CombatSfxVolume to be of type number, got {type(Value.Settings.CombatSfxVolume)} instead.`)
+	end
+	buffer.writeu8(SendBuffer, BLOCK_START + 27, Value.Settings.CombatSfxVolume)
+	if typeof(Value.Settings.CombatSfxMuted) ~= "boolean" then
+		error(`Expected Value.Settings.CombatSfxMuted to be of type boolean, got {type(Value.Settings.CombatSfxMuted)} instead.`)
+	end
+	buffer.writeu8(SendBuffer, BLOCK_START + 28, Value.Settings.CombatSfxMuted and 1 or 0)
+	if typeof(Value.Settings.UiSfxVolume) ~= "number" then
+		error(`Expected Value.Settings.UiSfxVolume to be of type number, got {type(Value.Settings.UiSfxVolume)} instead.`)
+	end
+	buffer.writeu8(SendBuffer, BLOCK_START + 29, Value.Settings.UiSfxVolume)
+	if typeof(Value.Settings.UiSfxMuted) ~= "boolean" then
+		error(`Expected Value.Settings.UiSfxMuted to be of type boolean, got {type(Value.Settings.UiSfxMuted)} instead.`)
+	end
+	buffer.writeu8(SendBuffer, BLOCK_START + 30, Value.Settings.UiSfxMuted and 1 or 0)
+	if typeof(Value.Settings.AlertSfxVolume) ~= "number" then
+		error(`Expected Value.Settings.AlertSfxVolume to be of type number, got {type(Value.Settings.AlertSfxVolume)} instead.`)
+	end
+	buffer.writeu8(SendBuffer, BLOCK_START + 31, Value.Settings.AlertSfxVolume)
+	if typeof(Value.Settings.AlertSfxMuted) ~= "boolean" then
+		error(`Expected Value.Settings.AlertSfxMuted to be of type boolean, got {type(Value.Settings.AlertSfxMuted)} instead.`)
+	end
+	buffer.writeu8(SendBuffer, BLOCK_START + 32, Value.Settings.AlertSfxMuted and 1 or 0)
+	if Value.Settings.SafeSellGuard == "Off" then
+		buffer.writeu8(SendBuffer, BLOCK_START + 33, 0)
+	elseif Value.Settings.SafeSellGuard == "LegendaryAndChampion" then
+		buffer.writeu8(SendBuffer, BLOCK_START + 33, 1)
+	elseif Value.Settings.SafeSellGuard == "EpicPlus" then
+		buffer.writeu8(SendBuffer, BLOCK_START + 33, 2)
+	else
+		error(`Unexpected enum: {Value.Settings.SafeSellGuard}, expected one of "Off" or "LegendaryAndChampion" or "EpicPlus".`)
+	end
+	if typeof(Value.Settings.ConfirmLegendaryPeel) ~= "boolean" then
+		error(`Expected Value.Settings.ConfirmLegendaryPeel to be of type boolean, got {type(Value.Settings.ConfirmLegendaryPeel)} instead.`)
+	end
+	buffer.writeu8(SendBuffer, BLOCK_START + 34, Value.Settings.ConfirmLegendaryPeel and 1 or 0)
+	if Value.Settings.KeywordTooltips == "Tap" then
+		buffer.writeu8(SendBuffer, BLOCK_START + 35, 0)
+	elseif Value.Settings.KeywordTooltips == "Hold" then
+		buffer.writeu8(SendBuffer, BLOCK_START + 35, 1)
+	elseif Value.Settings.KeywordTooltips == "Off" then
+		buffer.writeu8(SendBuffer, BLOCK_START + 35, 2)
+	else
+		error(`Unexpected enum: {Value.Settings.KeywordTooltips}, expected one of "Tap" or "Hold" or "Off".`)
+	end
+	if Value.Settings.MobileHaptics == "On" then
+		buffer.writeu8(SendBuffer, BLOCK_START + 36, 0)
+	elseif Value.Settings.MobileHaptics == "BossAndMerge" then
+		buffer.writeu8(SendBuffer, BLOCK_START + 36, 1)
+	elseif Value.Settings.MobileHaptics == "Off" then
+		buffer.writeu8(SendBuffer, BLOCK_START + 36, 2)
+	else
+		error(`Unexpected enum: {Value.Settings.MobileHaptics}, expected one of "On" or "BossAndMerge" or "Off".`)
+	end
+	if typeof(Value.Settings.DefaultDoubleSpeed) ~= "boolean" then
+		error(`Expected Value.Settings.DefaultDoubleSpeed to be of type boolean, got {type(Value.Settings.DefaultDoubleSpeed)} instead.`)
+	end
+	buffer.writeu8(SendBuffer, BLOCK_START + 37, Value.Settings.DefaultDoubleSpeed and 1 or 0)
+	if Value.Settings.DragSnapAssist == "Standard" then
+		buffer.writeu8(SendBuffer, BLOCK_START + 38, 0)
+	elseif Value.Settings.DragSnapAssist == "Magnetic" then
+		buffer.writeu8(SendBuffer, BLOCK_START + 38, 1)
+	else
+		error(`Unexpected enum: {Value.Settings.DragSnapAssist}, expected one of "Standard" or "Magnetic".`)
+	end
+end
+
+function SerdesFunctions.ReadEVENT_ProfileSummary(): ({ SchemaVersion: number, ProfileLevel: number, ProfileXp: number, NextLevelXp: number, LobbyGold: number, Gems: number, Scrolls: number, CharmDust: number, DoubleTickets: number, CoalitionPassOwned: boolean, HighestWave: number, TotalMatches: number, TotalWins: number, SelectedClassId: ("Tactician" | "Breaker" | "Broker") })
+	-- Read BLOCK: 42 bytes
+	local BLOCK_START = Read(42)
+	local Value = {} :: any
+	Value.SchemaVersion = buffer.readu16(RecieveBuffer, BLOCK_START + 0)
+	Value.ProfileLevel = buffer.readu16(RecieveBuffer, BLOCK_START + 2)
+	Value.ProfileXp = buffer.readu32(RecieveBuffer, BLOCK_START + 4)
+	Value.NextLevelXp = buffer.readu32(RecieveBuffer, BLOCK_START + 8)
+	Value.LobbyGold = buffer.readu32(RecieveBuffer, BLOCK_START + 12)
+	Value.Gems = buffer.readu32(RecieveBuffer, BLOCK_START + 16)
+	Value.Scrolls = buffer.readu32(RecieveBuffer, BLOCK_START + 20)
+	Value.CharmDust = buffer.readu32(RecieveBuffer, BLOCK_START + 24)
+	Value.DoubleTickets = buffer.readu16(RecieveBuffer, BLOCK_START + 28)
+	Value.CoalitionPassOwned = (buffer.readu8(RecieveBuffer, BLOCK_START + 30) == 1)
+	Value.HighestWave = buffer.readu16(RecieveBuffer, BLOCK_START + 31)
+	Value.TotalMatches = buffer.readu32(RecieveBuffer, BLOCK_START + 33)
+	Value.TotalWins = buffer.readu32(RecieveBuffer, BLOCK_START + 37)
+	Value.SelectedClassId = true :: any
+	local Index = buffer.readu8(RecieveBuffer, BLOCK_START + 41)
+	if Index == 0 then
+		Value.SelectedClassId = "Tactician"
+	elseif Index == 1 then
+		Value.SelectedClassId = "Breaker"
+	elseif Index == 2 then
+		Value.SelectedClassId = "Broker"
+	else
+		error(`Unexpected enum: {Index}`)
+	end
+	return Value
+end
+
+function SerdesFunctions.ReadEVENT_PlayerSettingsSync(): ({ DeviceBucket: ("Touch" | "Desktop" | "Gamepad"), Settings: { Version: number, HudScale: ("Compact" | "Standard" | "Large"), DamageNumbers: ("All" | "CritsAndSkills" | "Off"), EnemyHealthBars: ("Always" | "DamagedOnly" | "BossesOnly" | "Off"), UnitBadges: ("NameAndStack" | "StackOnly" | "Off"), RangeRing: ("OnSelect" | "DragAndSelect" | "Off"), StackVisuals: ("Trio3D" | "SingleCompact"), GridContrast: ("Subtle" | "HighContrast"), CoopVfx: ("Full" | "Dimmed" | "Hidden"), BannerDensity: ("Full" | "Compact"), ColorblindMode: ("Off" | "Deuteranopia" | "Protanopia" | "Tritanopia"), ShapeBadges: boolean, HighContrastText: boolean, TextSize: ("Normal" | "Large"), ReducedMotion: boolean, VisualAudioCues: boolean, PerformancePreset: ("Quality" | "Balanced" | "BatterySaver" | "Custom"), VfxDensity: ("Full" | "Reduced" | "Minimal"), ShadowsAndPostFx: boolean, ShowFpsPing: boolean, MasterVolume: number, MasterMuted: boolean, MusicVolume: number, MusicMuted: boolean, CombatSfxVolume: number, CombatSfxMuted: boolean, UiSfxVolume: number, UiSfxMuted: boolean, AlertSfxVolume: number, AlertSfxMuted: boolean, SafeSellGuard: ("Off" | "LegendaryAndChampion" | "EpicPlus"), ConfirmLegendaryPeel: boolean, KeywordTooltips: ("Tap" | "Hold" | "Off"), MobileHaptics: ("On" | "BossAndMerge" | "Off"), DefaultDoubleSpeed: boolean, DragSnapAssist: ("Standard" | "Magnetic") } })
+	-- Read BLOCK: 38 bytes
+	local BLOCK_START = Read(38)
+	local Value = {} :: any
+	Value.DeviceBucket = true :: any
+	local Index = buffer.readu8(RecieveBuffer, BLOCK_START + 0)
+	if Index == 0 then
+		Value.DeviceBucket = "Touch"
+	elseif Index == 1 then
+		Value.DeviceBucket = "Desktop"
+	elseif Index == 2 then
+		Value.DeviceBucket = "Gamepad"
+	else
+		error(`Unexpected enum: {Index}`)
+	end
+	Value.Settings = {} :: any
+	Value.Settings.Version = buffer.readu16(RecieveBuffer, BLOCK_START + 1)
+	Value.Settings.HudScale = true :: any
+	Index = buffer.readu8(RecieveBuffer, BLOCK_START + 3)
+	if Index == 0 then
+		Value.Settings.HudScale = "Compact"
+	elseif Index == 1 then
+		Value.Settings.HudScale = "Standard"
+	elseif Index == 2 then
+		Value.Settings.HudScale = "Large"
+	else
+		error(`Unexpected enum: {Index}`)
+	end
+	Value.Settings.DamageNumbers = true :: any
+	Index = buffer.readu8(RecieveBuffer, BLOCK_START + 4)
+	if Index == 0 then
+		Value.Settings.DamageNumbers = "All"
+	elseif Index == 1 then
+		Value.Settings.DamageNumbers = "CritsAndSkills"
+	elseif Index == 2 then
+		Value.Settings.DamageNumbers = "Off"
+	else
+		error(`Unexpected enum: {Index}`)
+	end
+	Value.Settings.EnemyHealthBars = true :: any
+	Index = buffer.readu8(RecieveBuffer, BLOCK_START + 5)
+	if Index == 0 then
+		Value.Settings.EnemyHealthBars = "Always"
+	elseif Index == 1 then
+		Value.Settings.EnemyHealthBars = "DamagedOnly"
+	elseif Index == 2 then
+		Value.Settings.EnemyHealthBars = "BossesOnly"
+	elseif Index == 3 then
+		Value.Settings.EnemyHealthBars = "Off"
+	else
+		error(`Unexpected enum: {Index}`)
+	end
+	Value.Settings.UnitBadges = true :: any
+	Index = buffer.readu8(RecieveBuffer, BLOCK_START + 6)
+	if Index == 0 then
+		Value.Settings.UnitBadges = "NameAndStack"
+	elseif Index == 1 then
+		Value.Settings.UnitBadges = "StackOnly"
+	elseif Index == 2 then
+		Value.Settings.UnitBadges = "Off"
+	else
+		error(`Unexpected enum: {Index}`)
+	end
+	Value.Settings.RangeRing = true :: any
+	Index = buffer.readu8(RecieveBuffer, BLOCK_START + 7)
+	if Index == 0 then
+		Value.Settings.RangeRing = "OnSelect"
+	elseif Index == 1 then
+		Value.Settings.RangeRing = "DragAndSelect"
+	elseif Index == 2 then
+		Value.Settings.RangeRing = "Off"
+	else
+		error(`Unexpected enum: {Index}`)
+	end
+	Value.Settings.StackVisuals = true :: any
+	Index = buffer.readu8(RecieveBuffer, BLOCK_START + 8)
+	if Index == 0 then
+		Value.Settings.StackVisuals = "Trio3D"
+	elseif Index == 1 then
+		Value.Settings.StackVisuals = "SingleCompact"
+	else
+		error(`Unexpected enum: {Index}`)
+	end
+	Value.Settings.GridContrast = true :: any
+	Index = buffer.readu8(RecieveBuffer, BLOCK_START + 9)
+	if Index == 0 then
+		Value.Settings.GridContrast = "Subtle"
+	elseif Index == 1 then
+		Value.Settings.GridContrast = "HighContrast"
+	else
+		error(`Unexpected enum: {Index}`)
+	end
+	Value.Settings.CoopVfx = true :: any
+	Index = buffer.readu8(RecieveBuffer, BLOCK_START + 10)
+	if Index == 0 then
+		Value.Settings.CoopVfx = "Full"
+	elseif Index == 1 then
+		Value.Settings.CoopVfx = "Dimmed"
+	elseif Index == 2 then
+		Value.Settings.CoopVfx = "Hidden"
+	else
+		error(`Unexpected enum: {Index}`)
+	end
+	Value.Settings.BannerDensity = true :: any
+	Index = buffer.readu8(RecieveBuffer, BLOCK_START + 11)
+	if Index == 0 then
+		Value.Settings.BannerDensity = "Full"
+	elseif Index == 1 then
+		Value.Settings.BannerDensity = "Compact"
+	else
+		error(`Unexpected enum: {Index}`)
+	end
+	Value.Settings.ColorblindMode = true :: any
+	Index = buffer.readu8(RecieveBuffer, BLOCK_START + 12)
+	if Index == 0 then
+		Value.Settings.ColorblindMode = "Off"
+	elseif Index == 1 then
+		Value.Settings.ColorblindMode = "Deuteranopia"
+	elseif Index == 2 then
+		Value.Settings.ColorblindMode = "Protanopia"
+	elseif Index == 3 then
+		Value.Settings.ColorblindMode = "Tritanopia"
+	else
+		error(`Unexpected enum: {Index}`)
+	end
+	Value.Settings.ShapeBadges = (buffer.readu8(RecieveBuffer, BLOCK_START + 13) == 1)
+	Value.Settings.HighContrastText = (buffer.readu8(RecieveBuffer, BLOCK_START + 14) == 1)
+	Value.Settings.TextSize = true :: any
+	Index = buffer.readu8(RecieveBuffer, BLOCK_START + 15)
+	if Index == 0 then
+		Value.Settings.TextSize = "Normal"
+	elseif Index == 1 then
+		Value.Settings.TextSize = "Large"
+	else
+		error(`Unexpected enum: {Index}`)
+	end
+	Value.Settings.ReducedMotion = (buffer.readu8(RecieveBuffer, BLOCK_START + 16) == 1)
+	Value.Settings.VisualAudioCues = (buffer.readu8(RecieveBuffer, BLOCK_START + 17) == 1)
+	Value.Settings.PerformancePreset = true :: any
+	Index = buffer.readu8(RecieveBuffer, BLOCK_START + 18)
+	if Index == 0 then
+		Value.Settings.PerformancePreset = "Quality"
+	elseif Index == 1 then
+		Value.Settings.PerformancePreset = "Balanced"
+	elseif Index == 2 then
+		Value.Settings.PerformancePreset = "BatterySaver"
+	elseif Index == 3 then
+		Value.Settings.PerformancePreset = "Custom"
+	else
+		error(`Unexpected enum: {Index}`)
+	end
+	Value.Settings.VfxDensity = true :: any
+	Index = buffer.readu8(RecieveBuffer, BLOCK_START + 19)
+	if Index == 0 then
+		Value.Settings.VfxDensity = "Full"
+	elseif Index == 1 then
+		Value.Settings.VfxDensity = "Reduced"
+	elseif Index == 2 then
+		Value.Settings.VfxDensity = "Minimal"
+	else
+		error(`Unexpected enum: {Index}`)
+	end
+	Value.Settings.ShadowsAndPostFx = (buffer.readu8(RecieveBuffer, BLOCK_START + 20) == 1)
+	Value.Settings.ShowFpsPing = (buffer.readu8(RecieveBuffer, BLOCK_START + 21) == 1)
+	Value.Settings.MasterVolume = buffer.readu8(RecieveBuffer, BLOCK_START + 22)
+	Value.Settings.MasterMuted = (buffer.readu8(RecieveBuffer, BLOCK_START + 23) == 1)
+	Value.Settings.MusicVolume = buffer.readu8(RecieveBuffer, BLOCK_START + 24)
+	Value.Settings.MusicMuted = (buffer.readu8(RecieveBuffer, BLOCK_START + 25) == 1)
+	Value.Settings.CombatSfxVolume = buffer.readu8(RecieveBuffer, BLOCK_START + 26)
+	Value.Settings.CombatSfxMuted = (buffer.readu8(RecieveBuffer, BLOCK_START + 27) == 1)
+	Value.Settings.UiSfxVolume = buffer.readu8(RecieveBuffer, BLOCK_START + 28)
+	Value.Settings.UiSfxMuted = (buffer.readu8(RecieveBuffer, BLOCK_START + 29) == 1)
+	Value.Settings.AlertSfxVolume = buffer.readu8(RecieveBuffer, BLOCK_START + 30)
+	Value.Settings.AlertSfxMuted = (buffer.readu8(RecieveBuffer, BLOCK_START + 31) == 1)
+	Value.Settings.SafeSellGuard = true :: any
+	Index = buffer.readu8(RecieveBuffer, BLOCK_START + 32)
+	if Index == 0 then
+		Value.Settings.SafeSellGuard = "Off"
+	elseif Index == 1 then
+		Value.Settings.SafeSellGuard = "LegendaryAndChampion"
+	elseif Index == 2 then
+		Value.Settings.SafeSellGuard = "EpicPlus"
+	else
+		error(`Unexpected enum: {Index}`)
+	end
+	Value.Settings.ConfirmLegendaryPeel = (buffer.readu8(RecieveBuffer, BLOCK_START + 33) == 1)
+	Value.Settings.KeywordTooltips = true :: any
+	Index = buffer.readu8(RecieveBuffer, BLOCK_START + 34)
+	if Index == 0 then
+		Value.Settings.KeywordTooltips = "Tap"
+	elseif Index == 1 then
+		Value.Settings.KeywordTooltips = "Hold"
+	elseif Index == 2 then
+		Value.Settings.KeywordTooltips = "Off"
+	else
+		error(`Unexpected enum: {Index}`)
+	end
+	Value.Settings.MobileHaptics = true :: any
+	Index = buffer.readu8(RecieveBuffer, BLOCK_START + 35)
+	if Index == 0 then
+		Value.Settings.MobileHaptics = "On"
+	elseif Index == 1 then
+		Value.Settings.MobileHaptics = "BossAndMerge"
+	elseif Index == 2 then
+		Value.Settings.MobileHaptics = "Off"
+	else
+		error(`Unexpected enum: {Index}`)
+	end
+	Value.Settings.DefaultDoubleSpeed = (buffer.readu8(RecieveBuffer, BLOCK_START + 36) == 1)
+	Value.Settings.DragSnapAssist = true :: any
+	Index = buffer.readu8(RecieveBuffer, BLOCK_START + 37)
+	if Index == 0 then
+		Value.Settings.DragSnapAssist = "Standard"
+	elseif Index == 1 then
+		Value.Settings.DragSnapAssist = "Magnetic"
+	else
+		error(`Unexpected enum: {Index}`)
+	end
 	return Value
 end
 
@@ -424,7 +978,7 @@ if not RunService:IsRunning() then
 	SellTileUnit = {
 		Fire = NOOP
 	},
-	CraftMythic = {
+	CraftChampion = {
 		Fire = NOOP
 	},
 	PurchaseUpgrade = {
@@ -437,6 +991,18 @@ if not RunService:IsRunning() then
 		On = NOOP
 	},
 	EnemyFrame = {
+		On = NOOP
+	},
+	RequestProfileSync = {
+		Fire = NOOP
+	},
+	SavePlayerSettings = {
+		Fire = NOOP
+	},
+	ProfileSummary = {
+		On = NOOP
+	},
+	PlayerSettingsSync = {
 		On = NOOP
 	},
 	ShotBatch = {
@@ -485,7 +1051,7 @@ Reliable.OnClientEvent:Connect(function(Buffer: buffer, Instances: {Instance})
 		local BLOCK_START = Read(1)
 		local Index = buffer.readu8(RecieveBuffer, BLOCK_START + 0)
 		if Index == 9 then
-			local Value: { Status: ("Active" | "Lost"), Wave: number, NextWaveCountdown: number, Gold: number, LuckyStones: number, StoneGeneratorProgress: number, StoneGenLevel: number, SummonOddsLevel: number, BaseDamageLevel: number, HighTierDamageLevel: number, AliveMobs: number, MobCap: number, Tiles: { { TileIndex: number, UnitId: ("CommonA" | "CommonB" | "CommonC" | "RareA" | "RareB" | "RareC" | "EpicA" | "EpicB" | "EpicC" | "LegendaryA" | "LegendaryB" | "LegendaryC" | "MythicX"), Count: number } } } = SerdesFunctions.ReadEVENT_MatchSnapshot()
+			local Value: { Status: ("Active" | "Won" | "Lost"), EndReason: ("None" | "VictoryWave50" | "OverflowCountdown" | "BossTimer"), Wave: number, MaxWaves: number, ElapsedSeconds: number, NextWaveCountdown: number, OverflowCountdown: number, Gold: number, Dice: number, DiceGeneratorProgress: number, DiceGenLevel: number, SummonOddsLevel: number, BaseDamageLevel: number, HighTierDamageLevel: number, AliveMobs: number, MobCap: number, BoardUnits: number, BoardUnitCap: number, Tiles: { { TileIndex: number, UnitId: ("CommonA" | "CommonB" | "CommonC" | "RareA" | "RareB" | "RareC" | "EpicA" | "EpicB" | "EpicC" | "LegendaryA" | "LegendaryB" | "LegendaryC" | "ChampionX"), Count: number } } } = SerdesFunctions.ReadEVENT_MatchSnapshot()
 			if Events.Reliable[9] ~= nil then
 				SerdesEvent = "MatchSnapshot"
 				Events.Reliable[9](Value)
@@ -505,6 +1071,28 @@ Reliable.OnClientEvent:Connect(function(Buffer: buffer, Instances: {Instance})
 					warn("[Blink]: Event queue of \"EnemyFrame\" exceeded 256, did you forget to implement a listener?")
 				end
 				table.insert(Queue.Reliable[10], {Value} :: {any})
+			end
+		elseif Index == 13 then
+			local Value: { SchemaVersion: number, ProfileLevel: number, ProfileXp: number, NextLevelXp: number, LobbyGold: number, Gems: number, Scrolls: number, CharmDust: number, DoubleTickets: number, CoalitionPassOwned: boolean, HighestWave: number, TotalMatches: number, TotalWins: number, SelectedClassId: ("Tactician" | "Breaker" | "Broker") } = SerdesFunctions.ReadEVENT_ProfileSummary()
+			if Events.Reliable[13] ~= nil then
+				SerdesEvent = "ProfileSummary"
+				Events.Reliable[13](Value)
+			else
+				if #Queue.Reliable[13] > 256 then
+					warn("[Blink]: Event queue of \"ProfileSummary\" exceeded 256, did you forget to implement a listener?")
+				end
+				table.insert(Queue.Reliable[13], {Value} :: {any})
+			end
+		elseif Index == 14 then
+			local Value: { DeviceBucket: ("Touch" | "Desktop" | "Gamepad"), Settings: { Version: number, HudScale: ("Compact" | "Standard" | "Large"), DamageNumbers: ("All" | "CritsAndSkills" | "Off"), EnemyHealthBars: ("Always" | "DamagedOnly" | "BossesOnly" | "Off"), UnitBadges: ("NameAndStack" | "StackOnly" | "Off"), RangeRing: ("OnSelect" | "DragAndSelect" | "Off"), StackVisuals: ("Trio3D" | "SingleCompact"), GridContrast: ("Subtle" | "HighContrast"), CoopVfx: ("Full" | "Dimmed" | "Hidden"), BannerDensity: ("Full" | "Compact"), ColorblindMode: ("Off" | "Deuteranopia" | "Protanopia" | "Tritanopia"), ShapeBadges: boolean, HighContrastText: boolean, TextSize: ("Normal" | "Large"), ReducedMotion: boolean, VisualAudioCues: boolean, PerformancePreset: ("Quality" | "Balanced" | "BatterySaver" | "Custom"), VfxDensity: ("Full" | "Reduced" | "Minimal"), ShadowsAndPostFx: boolean, ShowFpsPing: boolean, MasterVolume: number, MasterMuted: boolean, MusicVolume: number, MusicMuted: boolean, CombatSfxVolume: number, CombatSfxMuted: boolean, UiSfxVolume: number, UiSfxMuted: boolean, AlertSfxVolume: number, AlertSfxMuted: boolean, SafeSellGuard: ("Off" | "LegendaryAndChampion" | "EpicPlus"), ConfirmLegendaryPeel: boolean, KeywordTooltips: ("Tap" | "Hold" | "Off"), MobileHaptics: ("On" | "BossAndMerge" | "Off"), DefaultDoubleSpeed: boolean, DragSnapAssist: ("Standard" | "Magnetic") } } = SerdesFunctions.ReadEVENT_PlayerSettingsSync()
+			if Events.Reliable[14] ~= nil then
+				SerdesEvent = "PlayerSettingsSync"
+				Events.Reliable[14](Value)
+			else
+				if #Queue.Reliable[14] > 256 then
+					warn("[Blink]: Event queue of \"PlayerSettingsSync\" exceeded 256, did you forget to implement a listener?")
+				end
+				table.insert(Queue.Reliable[14], {Value} :: {any})
 			end
 		end
 	end
@@ -568,13 +1156,13 @@ local Returns = table.freeze({
 			SerdesFunctions.WriteEVENT_SellTileUnit(Value)
 		end
 	},
-	CraftMythic = {
+	CraftChampion = {
 		Fire = function(Value: nil): ()
-			SerdesFunctions.WriteEVENT_CraftMythic(Value)
+			SerdesFunctions.WriteEVENT_CraftChampion(Value)
 		end
 	},
 	PurchaseUpgrade = {
-		Fire = function(Value: { Track: ("StoneGenerator" | "SummonOdds" | "BaseDamage" | "HighTierDamage") }): ()
+		Fire = function(Value: { Track: ("DiceGenerator" | "SummonOdds" | "BaseDamage" | "HighTierDamage") }): ()
 			SerdesFunctions.WriteEVENT_PurchaseUpgrade(Value)
 		end
 	},
@@ -584,7 +1172,7 @@ local Returns = table.freeze({
 		end
 	},
 	MatchSnapshot = {
-		On = function(Listener: (Value: { Status: ("Active" | "Lost"), Wave: number, NextWaveCountdown: number, Gold: number, LuckyStones: number, StoneGeneratorProgress: number, StoneGenLevel: number, SummonOddsLevel: number, BaseDamageLevel: number, HighTierDamageLevel: number, AliveMobs: number, MobCap: number, Tiles: { { TileIndex: number, UnitId: ("CommonA" | "CommonB" | "CommonC" | "RareA" | "RareB" | "RareC" | "EpicA" | "EpicB" | "EpicC" | "LegendaryA" | "LegendaryB" | "LegendaryC" | "MythicX"), Count: number } } }) -> ()): () -> ()
+		On = function(Listener: (Value: { Status: ("Active" | "Won" | "Lost"), EndReason: ("None" | "VictoryWave50" | "OverflowCountdown" | "BossTimer"), Wave: number, MaxWaves: number, ElapsedSeconds: number, NextWaveCountdown: number, OverflowCountdown: number, Gold: number, Dice: number, DiceGeneratorProgress: number, DiceGenLevel: number, SummonOddsLevel: number, BaseDamageLevel: number, HighTierDamageLevel: number, AliveMobs: number, MobCap: number, BoardUnits: number, BoardUnitCap: number, Tiles: { { TileIndex: number, UnitId: ("CommonA" | "CommonB" | "CommonC" | "RareA" | "RareB" | "RareC" | "EpicA" | "EpicB" | "EpicC" | "LegendaryA" | "LegendaryB" | "LegendaryC" | "ChampionX"), Count: number } } }) -> ()): () -> ()
 			Events.Reliable[9] = Listener
 			for Index, Arguments in Queue.Reliable[9] do
 				Listener(table.unpack(Arguments))
@@ -607,6 +1195,44 @@ local Returns = table.freeze({
 			return function (): ()
 				if Events.Reliable[10] == Listener then
 					Events.Reliable[10] = nil
+				end
+			end
+		end
+	},
+	RequestProfileSync = {
+		Fire = function(Value: { DeviceBucket: ("Touch" | "Desktop" | "Gamepad") }): ()
+			SerdesFunctions.WriteEVENT_RequestProfileSync(Value)
+		end
+	},
+	SavePlayerSettings = {
+		Fire = function(Value: { DeviceBucket: ("Touch" | "Desktop" | "Gamepad"), Settings: { Version: number, HudScale: ("Compact" | "Standard" | "Large"), DamageNumbers: ("All" | "CritsAndSkills" | "Off"), EnemyHealthBars: ("Always" | "DamagedOnly" | "BossesOnly" | "Off"), UnitBadges: ("NameAndStack" | "StackOnly" | "Off"), RangeRing: ("OnSelect" | "DragAndSelect" | "Off"), StackVisuals: ("Trio3D" | "SingleCompact"), GridContrast: ("Subtle" | "HighContrast"), CoopVfx: ("Full" | "Dimmed" | "Hidden"), BannerDensity: ("Full" | "Compact"), ColorblindMode: ("Off" | "Deuteranopia" | "Protanopia" | "Tritanopia"), ShapeBadges: boolean, HighContrastText: boolean, TextSize: ("Normal" | "Large"), ReducedMotion: boolean, VisualAudioCues: boolean, PerformancePreset: ("Quality" | "Balanced" | "BatterySaver" | "Custom"), VfxDensity: ("Full" | "Reduced" | "Minimal"), ShadowsAndPostFx: boolean, ShowFpsPing: boolean, MasterVolume: number, MasterMuted: boolean, MusicVolume: number, MusicMuted: boolean, CombatSfxVolume: number, CombatSfxMuted: boolean, UiSfxVolume: number, UiSfxMuted: boolean, AlertSfxVolume: number, AlertSfxMuted: boolean, SafeSellGuard: ("Off" | "LegendaryAndChampion" | "EpicPlus"), ConfirmLegendaryPeel: boolean, KeywordTooltips: ("Tap" | "Hold" | "Off"), MobileHaptics: ("On" | "BossAndMerge" | "Off"), DefaultDoubleSpeed: boolean, DragSnapAssist: ("Standard" | "Magnetic") } }): ()
+			SerdesFunctions.WriteEVENT_SavePlayerSettings(Value)
+		end
+	},
+	ProfileSummary = {
+		On = function(Listener: (Value: { SchemaVersion: number, ProfileLevel: number, ProfileXp: number, NextLevelXp: number, LobbyGold: number, Gems: number, Scrolls: number, CharmDust: number, DoubleTickets: number, CoalitionPassOwned: boolean, HighestWave: number, TotalMatches: number, TotalWins: number, SelectedClassId: ("Tactician" | "Breaker" | "Broker") }) -> ()): () -> ()
+			Events.Reliable[13] = Listener
+			for Index, Arguments in Queue.Reliable[13] do
+				Listener(table.unpack(Arguments))
+			end
+			Queue.Reliable[13] = {}
+			return function (): ()
+				if Events.Reliable[13] == Listener then
+					Events.Reliable[13] = nil
+				end
+			end
+		end
+	},
+	PlayerSettingsSync = {
+		On = function(Listener: (Value: { DeviceBucket: ("Touch" | "Desktop" | "Gamepad"), Settings: { Version: number, HudScale: ("Compact" | "Standard" | "Large"), DamageNumbers: ("All" | "CritsAndSkills" | "Off"), EnemyHealthBars: ("Always" | "DamagedOnly" | "BossesOnly" | "Off"), UnitBadges: ("NameAndStack" | "StackOnly" | "Off"), RangeRing: ("OnSelect" | "DragAndSelect" | "Off"), StackVisuals: ("Trio3D" | "SingleCompact"), GridContrast: ("Subtle" | "HighContrast"), CoopVfx: ("Full" | "Dimmed" | "Hidden"), BannerDensity: ("Full" | "Compact"), ColorblindMode: ("Off" | "Deuteranopia" | "Protanopia" | "Tritanopia"), ShapeBadges: boolean, HighContrastText: boolean, TextSize: ("Normal" | "Large"), ReducedMotion: boolean, VisualAudioCues: boolean, PerformancePreset: ("Quality" | "Balanced" | "BatterySaver" | "Custom"), VfxDensity: ("Full" | "Reduced" | "Minimal"), ShadowsAndPostFx: boolean, ShowFpsPing: boolean, MasterVolume: number, MasterMuted: boolean, MusicVolume: number, MusicMuted: boolean, CombatSfxVolume: number, CombatSfxMuted: boolean, UiSfxVolume: number, UiSfxMuted: boolean, AlertSfxVolume: number, AlertSfxMuted: boolean, SafeSellGuard: ("Off" | "LegendaryAndChampion" | "EpicPlus"), ConfirmLegendaryPeel: boolean, KeywordTooltips: ("Tap" | "Hold" | "Off"), MobileHaptics: ("On" | "BossAndMerge" | "Off"), DefaultDoubleSpeed: boolean, DragSnapAssist: ("Standard" | "Magnetic") } }) -> ()): () -> ()
+			Events.Reliable[14] = Listener
+			for Index, Arguments in Queue.Reliable[14] do
+				Listener(table.unpack(Arguments))
+			end
+			Queue.Reliable[14] = {}
+			return function (): ()
+				if Events.Reliable[14] == Listener then
+					Events.Reliable[14] = nil
 				end
 			end
 		end

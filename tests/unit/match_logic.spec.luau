@@ -21,16 +21,20 @@ end
 
 test.suite("MatchLogic", function()
 	test.case(
-		"starts with 40 Lucky Stones, 0 Gold, Active status, Lv1 upgrades, and 3s wave prep",
+		"starts with 40 Dice, 0 Gold, Active status, 20 board unit cap, Lv1 upgrades, and 3s wave prep",
 		function()
 			local state = MatchLogic.createInitialState()
 			check.equal(state.status, "Active")
-			check.equal(state.luckyStones, 40)
+			check.equal(state.endReason, "None")
+			check.equal(state.dice, 40)
 			check.equal(state.gold, 0)
 			check.equal(state.wave, 0)
+			check.equal(state.elapsedSeconds, 0)
+			check.equal(state.overflowCountdown, 0)
+			check.equal(state.boardUnitCap, GameConfig.BOARD_UNIT_CAP)
 			check.equal(state.nextWaveCountdown, GameConfig.INITIAL_WAVE_PREP_SECONDS)
-			check.equal(state.stoneGeneratorProgress, 0)
-			check.equal(state.upgrades.StoneGenerator, 1)
+			check.equal(state.diceGeneratorProgress, 0)
+			check.equal(state.upgrades.DiceGenerator, 1)
 			check.equal(state.upgrades.SummonOdds, 1)
 			check.equal(state.upgrades.BaseDamage, 1)
 			check.equal(state.upgrades.HighTierDamage, 1)
@@ -42,32 +46,36 @@ test.suite("MatchLogic", function()
 	)
 
 	test.case(
-		"ticks fractional Stone Generator continuously while Active and pauses when Lost",
+		"ticks fractional Dice Generator continuously while Active and pauses when Lost or Won",
 		function()
 			local state = MatchLogic.createInitialState()
-			-- Lv1 = 0.5 Stones/sec -> 1.0s yields 0.5 progress, 0 whole stones
-			local gained1 = MatchLogic.tickStoneGenerator(state, 1.0)
+			-- Lv1 = 0.5 Dice/sec -> 1.0s yields 0.5 progress, 0 whole dice
+			local gained1 = MatchLogic.tickDiceGenerator(state, 1.0)
 			check.equal(gained1, 0)
-			check.equal(state.luckyStones, 40)
-			check.is_true(math.abs(state.stoneGeneratorProgress - 0.5) < 1e-6)
+			check.equal(state.dice, 40)
+			check.is_true(math.abs(state.diceGeneratorProgress - 0.5) < 1e-6)
 
-			-- Another 1.5s adds 0.75 -> total 1.25 -> +1 stone, 0.25 progress left
-			local gained2 = MatchLogic.tickStoneGenerator(state, 1.5)
+			-- Another 1.5s adds 0.75 -> total 1.25 -> +1 die, 0.25 progress left
+			local gained2 = MatchLogic.tickDiceGenerator(state, 1.5)
 			check.equal(gained2, 1)
-			check.equal(state.luckyStones, 41)
-			check.is_true(math.abs(state.stoneGeneratorProgress - 0.25) < 1e-6)
+			check.equal(state.dice, 41)
+			check.is_true(math.abs(state.diceGeneratorProgress - 0.25) < 1e-6)
 
 			-- Halts when Lost
 			state.status = "Lost"
-			local gainedLost = MatchLogic.tickStoneGenerator(state, 10.0)
-			check.equal(gainedLost, 0)
-			check.equal(state.luckyStones, 41)
-			check.is_true(math.abs(state.stoneGeneratorProgress - 0.25) < 1e-6)
+			check.equal(MatchLogic.tickDiceGenerator(state, 10.0), 0)
+			check.equal(state.dice, 41)
+
+			-- Halts when Won
+			state.status = "Won"
+			check.equal(MatchLogic.tickDiceGenerator(state, 10.0), 0)
+			check.equal(state.dice, 41)
+			check.is_true(math.abs(state.diceGeneratorProgress - 0.25) < 1e-6)
 		end
 	)
 
 	test.case(
-		"summon deducts 10 Stones, auto-stacks matching non-full tiles first, and rejects full board without deducting",
+		"summon deducts 10 Dice, auto-stacks matching non-full tiles first, and rejects full board without deducting",
 		function()
 			local state = MatchLogic.createInitialState()
 			-- Pull 1: Common (0.1 < 0.75), CommonA (0.0 -> idx 1)
@@ -79,13 +87,13 @@ test.suite("MatchLogic", function()
 			check.is_true(r1.ok)
 			check.equal(r1.tileIndex, 1)
 			check.equal(r1.unitId, "CommonA")
-			check.equal(state.luckyStones, 30)
+			check.equal(state.dice, 30)
 
 			local r2 = MatchLogic.summon(state, rng)
 			check.is_true(r2.ok)
 			check.equal(r2.tileIndex, 2)
 			check.equal(r2.unitId, "RareB")
-			check.equal(state.luckyStones, 20)
+			check.equal(state.dice, 20)
 
 			local r3 = MatchLogic.summon(state, rng)
 			check.is_true(r3.ok)
@@ -94,24 +102,66 @@ test.suite("MatchLogic", function()
 			local t1 = state.tiles[1]
 			check.is_true(t1 ~= nil and t1.count == 2)
 			check.equal(state.tiles[3], nil)
-			check.equal(state.luckyStones, 10)
+			check.equal(state.dice, 10)
+			check.equal(MatchLogic.getTotalBoardUnits(state), 3)
 
-			-- Fill all 18 tiles with LegendaryB (maxStack 1) so no slot can fit any roll
+			-- Fill all 18 tiles with LegendaryB (maxStack 1, 18 units < 20 cap) so no slot can fit any roll
 			for i = 1, GameConfig.GRID_SIZE do
 				state.tiles[i] = { unitId = "LegendaryB", count = 1, attackCooldown = 0 }
 			end
 			check.is_false(MatchLogic.canSummon(state))
 			local rFull = MatchLogic.summon(state, makeSeqRng({ 0.1, 0.0 }))
 			check.is_false(rFull.ok)
-			check.equal(state.luckyStones, 10)
+			check.equal(rFull.reason, "BoardFull")
+			check.equal(state.dice, 10)
 
-			-- Insufficient stones fails even on empty board
+			-- Insufficient dice fails even on empty board
 			local emptyState = MatchLogic.createInitialState()
-			emptyState.luckyStones = 9
+			emptyState.dice = 9
 			check.is_false(MatchLogic.canSummon(emptyState))
 			local rPoor = MatchLogic.summon(emptyState, makeSeqRng({ 0.1, 0.0 }))
 			check.is_false(rPoor.ok)
-			check.equal(emptyState.luckyStones, 9)
+			check.equal(rPoor.reason, "InsufficientDice")
+			check.equal(emptyState.dice, 9)
+		end
+	)
+
+	test.case(
+		"enforces the 20-unit board cap on summon while still allowing merge, sell, peel-reroll, and champion craft",
+		function()
+			local state = MatchLogic.createInitialState()
+			state.dice = 100
+
+			-- Place 20 units across 7 tiles (6 x3 stacks + 1 x2 stack = 20 units, 11 empty tiles left)
+			state.tiles[1] = { unitId = "CommonA", count = 3, attackCooldown = 0 }
+			state.tiles[2] = { unitId = "CommonB", count = 3, attackCooldown = 0 }
+			state.tiles[3] = { unitId = "CommonC", count = 3, attackCooldown = 0 }
+			state.tiles[4] = { unitId = "RareA", count = 3, attackCooldown = 0 }
+			state.tiles[5] = { unitId = "RareB", count = 3, attackCooldown = 0 }
+			state.tiles[6] = { unitId = "EpicA", count = 3, attackCooldown = 0 }
+			state.tiles[7] = { unitId = "EpicB", count = 2, attackCooldown = 0 }
+
+			check.equal(MatchLogic.getTotalBoardUnits(state), 20)
+			check.is_false(MatchLogic.hasBoardUnitCapSpace(state))
+			check.is_false(MatchLogic.canSummon(state))
+
+			local blocked = MatchLogic.summon(state, makeSeqRng({ 0.1, 0.0 }))
+			check.is_false(blocked.ok)
+			check.equal(blocked.reason, "BoardUnitCapReached")
+			check.equal(state.dice, 100)
+
+			-- Peel-reroll keeps total unit count at 20 and remains allowed with empty tiles
+			check.is_true(MatchLogic.canPeelRerollTile(state, 7))
+			local peel = MatchLogic.peelRerollTile(state, 7, makeSeqRng({ 0.0 }))
+			check.is_true(peel.ok)
+			check.equal(MatchLogic.getTotalBoardUnits(state), 20)
+
+			-- Merging a x3 stack reduces total units 20 -> 18, re-enabling summons
+			local merged = MatchLogic.mergeTile(state, 1, makeSeqRng({ 0.0 }))
+			check.is_true(merged.ok)
+			check.equal(MatchLogic.getTotalBoardUnits(state), 18)
+			check.is_true(MatchLogic.hasBoardUnitCapSpace(state))
+			check.is_true(MatchLogic.canSummon(state))
 		end
 	)
 
@@ -199,20 +249,20 @@ test.suite("MatchLogic", function()
 			check.equal(m3.tileIndex, 3)
 			check.equal(m3.unitId, "LegendaryB")
 
-			-- Legendary and Mythic cannot merge
+			-- Legendary and Champion cannot merge
 			check.is_false(MatchLogic.canMergeTile(state, 3))
 			check.is_false(MatchLogic.mergeTile(state, 3, makeSeqRng({ 0.0 })).ok)
-			state.tiles[4] = { unitId = "MythicX", count = 1, attackCooldown = 0 }
+			state.tiles[4] = { unitId = "ChampionX", count = 1, attackCooldown = 0 }
 			check.is_false(MatchLogic.canMergeTile(state, 4))
 			check.is_false(MatchLogic.mergeTile(state, 4, makeSeqRng({ 0.0 })).ok)
 		end
 	)
 
 	test.case(
-		"peelRerollTile guarantees different ID, supports x1 in-place on full board, peels x2/x3, and blocks full x2/x3 and Mythics",
+		"peelRerollTile guarantees different ID, supports x1 in-place on full board, peels x2/x3, and blocks full x2/x3 and Champions",
 		function()
 			local state = MatchLogic.createInitialState()
-			state.luckyStones = 100
+			state.dice = 100
 
 			-- x1 in-place on full 18/18 board works and never rolls same unitId
 			for i = 1, GameConfig.GRID_SIZE do
@@ -223,14 +273,14 @@ test.suite("MatchLogic", function()
 			check.is_true(r1.ok)
 			check.equal(r1.tileIndex, 1)
 			check.is_true(r1.unitId == "CommonB" or r1.unitId == "CommonC")
-			check.equal(state.luckyStones, 97)
+			check.equal(state.dice, 97)
 
-			-- x2/x3 on full 18/18 board is blocked without deducting stones
+			-- x2/x3 on full 18/18 board is blocked without deducting dice
 			state.tiles[2] = { unitId = "RareA", count = 2, attackCooldown = 0 }
 			check.is_false(MatchLogic.canPeelRerollTile(state, 2))
 			local rBlocked = MatchLogic.peelRerollTile(state, 2, makeSeqRng({ 0.0 }))
 			check.is_false(rBlocked.ok)
-			check.equal(state.luckyStones, 97)
+			check.equal(state.dice, 97)
 
 			-- Freeing a slot enables x2/x3 peel: peels 1 off and auto-stacks or uses empty tile
 			state.tiles[18] = nil
@@ -245,42 +295,42 @@ test.suite("MatchLogic", function()
 			local t3After = state.tiles[3]
 			check.is_true(t2After ~= nil and t2After.count == 1)
 			check.is_true(t3After ~= nil and t3After.count == 2)
-			check.equal(state.luckyStones, 92)
+			check.equal(state.dice, 92)
 
-			-- Mythic is disallowed
-			state.tiles[4] = { unitId = "MythicX", count = 1, attackCooldown = 0 }
+			-- Champion is disallowed
+			state.tiles[4] = { unitId = "ChampionX", count = 1, attackCooldown = 0 }
 			check.is_false(MatchLogic.canPeelRerollTile(state, 4))
 			check.is_false(MatchLogic.peelRerollTile(state, 4, makeSeqRng({ 0.0 })).ok)
-			check.equal(state.luckyStones, 92)
+			check.equal(state.dice, 92)
 		end
 	)
 
 	test.case(
-		"sellTileUnit removes 1 unit at a time and grants exploit-safe rarity-scaled Lucky Stones",
+		"sellTileUnit removes 1 unit at a time and grants exploit-safe rarity-scaled Dice",
 		function()
 			-- Exploit-safety invariant: all pullable tiers strictly below summon cost (10)
 			check.is_true(GameConfig.SELL_REFUND_BY_RARITY.Common < GameConfig.SUMMON_COST)
 			check.is_true(GameConfig.SELL_REFUND_BY_RARITY.Rare < GameConfig.SUMMON_COST)
 			check.is_true(GameConfig.SELL_REFUND_BY_RARITY.Epic < GameConfig.SUMMON_COST)
 			check.is_true(GameConfig.SELL_REFUND_BY_RARITY.Legendary < GameConfig.SUMMON_COST)
-			check.equal(GameConfig.SELL_REFUND_BY_RARITY.Mythic, 10)
+			check.equal(GameConfig.SELL_REFUND_BY_RARITY.Champion, 10)
 
 			local state = MatchLogic.createInitialState()
-			state.luckyStones = 0
+			state.dice = 0
 			state.tiles[1] = { unitId = "EpicA", count = 3, attackCooldown = 0 }
 
 			check.is_true(MatchLogic.sellTileUnit(state, 1).ok)
-			check.equal(state.luckyStones, 6)
+			check.equal(state.dice, 6)
 			local t1a = state.tiles[1]
 			check.is_true(t1a ~= nil and t1a.count == 2)
 
 			check.is_true(MatchLogic.sellTileUnit(state, 1).ok)
-			check.equal(state.luckyStones, 12)
+			check.equal(state.dice, 12)
 			local t1b = state.tiles[1]
 			check.is_true(t1b ~= nil and t1b.count == 1)
 
 			check.is_true(MatchLogic.sellTileUnit(state, 1).ok)
-			check.equal(state.luckyStones, 18)
+			check.equal(state.dice, 18)
 			check.equal(state.tiles[1], nil)
 
 			-- Empty tile fails cleanly
@@ -289,30 +339,30 @@ test.suite("MatchLogic", function()
 	)
 
 	test.case(
-		"craftMythic detects recipe, peels ingredients from stacks, and spawns MythicX on LegendaryA tile",
+		"craftChampion detects recipe, peels ingredients from stacks, and spawns ChampionX on LegendaryA tile",
 		function()
 			local state = MatchLogic.createInitialState()
 			state.tiles[2] = { unitId = "CommonA", count = 2, attackCooldown = 0 }
 			state.tiles[7] = { unitId = "EpicA", count = 1, attackCooldown = 0 }
-			check.is_false(MatchLogic.canCraftMythic(state))
-			check.is_false(MatchLogic.craftMythic(state).ok)
+			check.is_false(MatchLogic.canCraftChampion(state))
+			check.is_false(MatchLogic.craftChampion(state).ok)
 
 			-- Adding LegendaryA on tile 11 completes the recipe
 			state.tiles[11] = { unitId = "LegendaryA", count = 1, attackCooldown = 0 }
-			check.is_true(MatchLogic.canCraftMythic(state))
+			check.is_true(MatchLogic.canCraftChampion(state))
 
-			local res = MatchLogic.craftMythic(state)
+			local res = MatchLogic.craftChampion(state)
 			check.is_true(res.ok)
 			check.equal(res.tileIndex, 11)
-			check.equal(res.unitId, "MythicX")
+			check.equal(res.unitId, "ChampionX")
 
-			-- CommonA peeled 2 -> 1, EpicA consumed -> nil, LegendaryA tile -> MythicX x1
+			-- CommonA peeled 2 -> 1, EpicA consumed -> nil, LegendaryA tile -> ChampionX x1
 			local t2 = state.tiles[2]
 			check.is_true(t2 ~= nil and t2.unitId == "CommonA" and t2.count == 1)
 			check.equal(state.tiles[7], nil)
 			local t11 = state.tiles[11]
-			check.is_true(t11 ~= nil and t11.unitId == "MythicX" and t11.count == 1)
-			check.is_false(MatchLogic.canCraftMythic(state))
+			check.is_true(t11 ~= nil and t11.unitId == "ChampionX" and t11.count == 1)
+			check.is_false(MatchLogic.canCraftChampion(state))
 		end
 	)
 
@@ -322,17 +372,17 @@ test.suite("MatchLogic", function()
 			local state = MatchLogic.createInitialState()
 
 			-- Gold tracks fail at 0 Gold
-			check.is_false(MatchLogic.canPurchaseUpgrade(state, "StoneGenerator"))
-			check.is_false(MatchLogic.purchaseUpgrade(state, "StoneGenerator").ok)
+			check.is_false(MatchLogic.canPurchaseUpgrade(state, "DiceGenerator"))
+			check.is_false(MatchLogic.purchaseUpgrade(state, "DiceGenerator").ok)
 			check.is_false(MatchLogic.purchaseUpgrade(state, "SummonOdds").ok)
 			check.is_false(MatchLogic.purchaseUpgrade(state, "BaseDamage").ok)
 
-			-- HighTierDamage costs Lucky Stones (15 for Lv1 -> Lv2); starts with 40 Stones
+			-- HighTierDamage costs Dice (15 for Lv1 -> Lv2); starts with 40 Dice
 			check.is_true(MatchLogic.canPurchaseUpgrade(state, "HighTierDamage"))
 			local ht1 = MatchLogic.purchaseUpgrade(state, "HighTierDamage")
 			check.is_true(ht1.ok)
 			check.equal(state.upgrades.HighTierDamage, 2)
-			check.equal(state.luckyStones, 25)
+			check.equal(state.dice, 25)
 			check.is_true(
 				GameConfig.getHighTierDamageMultiplier(2)
 					> GameConfig.getHighTierDamageMultiplier(1)
@@ -340,9 +390,9 @@ test.suite("MatchLogic", function()
 
 			-- Grant Gold and upgrade all 3 Gold tracks
 			state.gold = 10000
-			check.is_true(MatchLogic.purchaseUpgrade(state, "StoneGenerator").ok)
-			check.equal(state.upgrades.StoneGenerator, 2)
-			check.is_true(GameConfig.getStoneGeneratorRate(2) > GameConfig.getStoneGeneratorRate(1))
+			check.is_true(MatchLogic.purchaseUpgrade(state, "DiceGenerator").ok)
+			check.equal(state.upgrades.DiceGenerator, 2)
+			check.is_true(GameConfig.getDiceGeneratorRate(2) > GameConfig.getDiceGeneratorRate(1))
 
 			check.is_true(MatchLogic.purchaseUpgrade(state, "BaseDamage").ok)
 			check.equal(state.upgrades.BaseDamage, 2)
@@ -359,7 +409,7 @@ test.suite("MatchLogic", function()
 			check.is_false(MatchLogic.purchaseUpgrade(state, "SummonOdds").ok)
 
 			-- At Lv10 SummonOdds (C=16, R=32, E=32, L=20), roll 0.85 lands in Legendary (0.80..1.00)
-			state.luckyStones = 10
+			state.dice = 10
 			local legPull = MatchLogic.summon(state, makeSeqRng({ 0.85, 0.0 }))
 			check.is_true(legPull.ok)
 			check.equal(legPull.unitId, "LegendaryA")

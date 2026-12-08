@@ -1,6 +1,6 @@
 --!strict
--- Centralized placeholder balance numbers, unit definitions, upgrade curves,
--- and wave/combat constants for the Level 0 Roll & Merge TD MVP.
+-- Centralized balance numbers, unit definitions, upgrade curves,
+-- and wave/combat constants for Roll & Merge TD.
 
 local MatchTypes = require("./MatchTypes")
 
@@ -22,18 +22,21 @@ local GameConfig = {}
 GameConfig.GRID_COLS = 6
 GameConfig.GRID_ROWS = 3
 GameConfig.GRID_SIZE = GameConfig.GRID_COLS * GameConfig.GRID_ROWS
+GameConfig.BOARD_UNIT_CAP = 20
 
-GameConfig.STARTING_LUCKY_STONES = 40
+GameConfig.STARTING_DICE = 40
 GameConfig.STARTING_GOLD = 0
 GameConfig.SUMMON_COST = 10
 
 GameConfig.MAX_UPGRADE_LEVEL = 10
 
+GameConfig.MAX_WAVES = 50
 GameConfig.INITIAL_WAVE_PREP_SECONDS = 3
 GameConfig.WAVE_INTERVAL_SECONDS = 10
 GameConfig.ENEMIES_PER_WAVE = 10
 GameConfig.ENEMY_SPAWN_INTERVAL_SECONDS = 0.5
 GameConfig.MOB_CAP = 60
+GameConfig.OVERFLOW_COUNTDOWN_SECONDS = 10
 
 GameConfig.WAVE_SPAWN_GOLD_BASE = 20
 GameConfig.WAVE_SPAWN_GOLD_PER_WAVE = 5
@@ -48,7 +51,7 @@ local RARITY_ORDER: { Rarity } = {
 	"Rare",
 	"Epic",
 	"Legendary",
-	"Mythic",
+	"Champion",
 }
 GameConfig.RARITY_ORDER = RARITY_ORDER
 
@@ -57,7 +60,7 @@ local RARITY_COLORS: { [Rarity]: MatchTypes.RgbColor } = {
 	Rare = { r = 74, g = 158, b = 255 },
 	Epic = { r = 178, g = 92, b = 245 },
 	Legendary = { r = 248, g = 186, b = 52 },
-	Mythic = { r = 242, g = 76, b = 108 },
+	Champion = { r = 242, g = 76, b = 108 },
 }
 GameConfig.RARITY_COLORS = RARITY_COLORS
 
@@ -66,7 +69,7 @@ local MAX_STACK_BY_RARITY: { [Rarity]: number } = {
 	Rare = 3,
 	Epic = 3,
 	Legendary = 1,
-	Mythic = 1,
+	Champion = 1,
 }
 GameConfig.MAX_STACK_BY_RARITY = MAX_STACK_BY_RARITY
 
@@ -75,7 +78,7 @@ local SELL_REFUND_BY_RARITY: { [Rarity]: number } = {
 	Rare = 4,
 	Epic = 6,
 	Legendary = 8,
-	Mythic = 10,
+	Champion = 10,
 }
 GameConfig.SELL_REFUND_BY_RARITY = SELL_REFUND_BY_RARITY
 
@@ -99,19 +102,19 @@ local UNITS_BY_RARITY: { [Rarity]: { UnitId } } = {
 	Rare = { "RareA", "RareB", "RareC" },
 	Epic = { "EpicA", "EpicB", "EpicC" },
 	Legendary = { "LegendaryA", "LegendaryB", "LegendaryC" },
-	Mythic = { "MythicX" },
+	Champion = { "ChampionX" },
 }
 GameConfig.UNITS_BY_RARITY = UNITS_BY_RARITY
 
-local MYTHIC_RESULT_UNIT: UnitId = "MythicX"
-GameConfig.MYTHIC_RESULT_UNIT = MYTHIC_RESULT_UNIT
+local CHAMPION_RESULT_UNIT: UnitId = "ChampionX"
+GameConfig.CHAMPION_RESULT_UNIT = CHAMPION_RESULT_UNIT
 
-local MYTHIC_RECIPE: { UnitId } = {
+local CHAMPION_RECIPE: { UnitId } = {
 	"LegendaryA",
 	"EpicA",
 	"CommonA",
 }
-GameConfig.MYTHIC_RECIPE = MYTHIC_RECIPE
+GameConfig.CHAMPION_RECIPE = CHAMPION_RECIPE
 
 local UNITS: { [UnitId]: UnitDefinition } = {
 	CommonA = {
@@ -222,9 +225,9 @@ local UNITS: { [UnitId]: UnitDefinition } = {
 		range = 23,
 		color = { r = 245, g = 222, b = 78 },
 	},
-	MythicX = {
-		id = "MythicX",
-		rarity = "Mythic",
+	ChampionX = {
+		id = "ChampionX",
+		rarity = "Champion",
 		maxStack = 1,
 		damage = 420,
 		attackRate = 1.6,
@@ -235,24 +238,24 @@ local UNITS: { [UnitId]: UnitDefinition } = {
 GameConfig.UNITS = UNITS
 
 local UPGRADE_CURRENCY: { [UpgradeTrack]: UpgradeCurrency } = {
-	StoneGenerator = "Gold",
+	DiceGenerator = "Gold",
 	SummonOdds = "Gold",
 	BaseDamage = "Gold",
-	HighTierDamage = "LuckyStones",
+	HighTierDamage = "Dice",
 }
 GameConfig.UPGRADE_CURRENCY = UPGRADE_CURRENCY
 
 -- Costs indexed by current level (1..9 -> cost to reach level + 1).
 local UPGRADE_COSTS: { [UpgradeTrack]: { number } } = {
-	StoneGenerator = { 30, 50, 80, 120, 170, 230, 300, 390, 500 },
+	DiceGenerator = { 30, 50, 80, 120, 170, 230, 300, 390, 500 },
 	SummonOdds = { 40, 70, 110, 160, 220, 300, 400, 520, 660 },
 	BaseDamage = { 25, 45, 70, 100, 140, 190, 250, 320, 400 },
 	HighTierDamage = { 15, 25, 40, 60, 85, 115, 150, 190, 240 },
 }
 GameConfig.UPGRADE_COSTS = UPGRADE_COSTS
 
--- Stones per second indexed by StoneGenerator level (1..10).
-GameConfig.STONE_GENERATOR_RATES = {
+-- Dice per second indexed by DiceGenerator level (1..10).
+GameConfig.DICE_GENERATOR_RATES = {
 	0.5,
 	0.7,
 	0.9,
@@ -286,21 +289,21 @@ function GameConfig.getUnitDef(unitId: UnitId): UnitDefinition
 	return GameConfig.UNITS[unitId]
 end
 
-function GameConfig.getMythicRecipe(): { UnitId }
-	return MYTHIC_RECIPE
+function GameConfig.getChampionRecipe(): { UnitId }
+	return CHAMPION_RECIPE
 end
 
-function GameConfig.getMythicResultUnit(): UnitId
-	return MYTHIC_RESULT_UNIT
+function GameConfig.getChampionResultUnit(): UnitId
+	return CHAMPION_RESULT_UNIT
 end
 
 function GameConfig.getNextMergeRarity(rarity: Rarity): Rarity?
 	return NEXT_MERGE_RARITY[rarity]
 end
 
-function GameConfig.getStoneGeneratorRate(level: number): number
+function GameConfig.getDiceGeneratorRate(level: number): number
 	local clamped = math.clamp(math.floor(level), 1, GameConfig.MAX_UPGRADE_LEVEL)
-	return GameConfig.STONE_GENERATOR_RATES[clamped]
+	return GameConfig.DICE_GENERATOR_RATES[clamped]
 end
 
 function GameConfig.getSummonWeights(level: number): SummonWeightRow
@@ -323,7 +326,7 @@ function GameConfig.getDamageMultiplierForRarity(
 	baseLevel: number,
 	highTierLevel: number
 ): number
-	if rarity == "Legendary" or rarity == "Mythic" then
+	if rarity == "Legendary" or rarity == "Champion" then
 		return GameConfig.getHighTierDamageMultiplier(highTierLevel)
 	end
 	return GameConfig.getBaseDamageMultiplier(baseLevel)

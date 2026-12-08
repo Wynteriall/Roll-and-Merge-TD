@@ -1,5 +1,6 @@
 --!strict
 -- Mobile-first & mouse-friendly tap-to-select and drag-and-drop controller for the active 6x3 grid.
+-- Supports SettingsController dragSnapAssist (Magnetic tile drop snapping).
 
 local CollectionService = game:GetService("CollectionService")
 local RunService = game:GetService("RunService")
@@ -10,12 +11,15 @@ local Trove = require("@game/ReplicatedStorage/Packages/Trove")
 local PerfUtil = require("@game/ReplicatedStorage/Shared/Devkit/PerfUtil")
 local StudioBridge = require("@game/ReplicatedStorage/Shared/Devkit/StudioBridge")
 local GameConfig = require("@game/ReplicatedStorage/Shared/Modules/GameConfig")
+local TrackGeometry = require("@game/ReplicatedStorage/Shared/Modules/TrackGeometry")
 
 local ArenaController = require("./ArenaController")
 local MatchStateController = require("./MatchStateController")
+local SettingsController = require("./SettingsController")
 
 local DRAG_THRESHOLD_PX = 14
 local RAYCAST_LENGTH = 250
+local MAGNETIC_SNAP_RADIUS = TrackGeometry.TILE_STEP * 0.95
 
 local GridInputController = {}
 
@@ -38,7 +42,39 @@ local function refreshTileFilter(): ()
 		CollectionService:GetTagged(ArenaController.ACTIVE_TILE_TAG)
 end
 
-local function raycastActiveTile(screenPosition: Vector2): number?
+local function findNearestActiveTileOnPlane(screenPosition: Vector2): number?
+	local camera = Workspace.CurrentCamera
+	if camera == nil then
+		return nil
+	end
+	local unitRay = camera:ViewportPointToRay(screenPosition.X, screenPosition.Y)
+	local dirY = unitRay.Direction.Y
+	if math.abs(dirY) < 1e-4 then
+		return nil
+	end
+	local t = ((TrackGeometry.TRACK_Y + 0.2) - unitRay.Origin.Y) / dirY
+	if t <= 0 then
+		return nil
+	end
+	local hitX = unitRay.Origin.X + unitRay.Direction.X * t
+	local hitZ = unitRay.Origin.Z + unitRay.Direction.Z * t
+
+	local bestTile: number? = nil
+	local bestDistSq = MAGNETIC_SNAP_RADIUS * MAGNETIC_SNAP_RADIUS
+	for tileIdx = 1, GameConfig.GRID_SIZE do
+		local pos = TrackGeometry.getTilePosition("Active", tileIdx)
+		local dx = hitX - pos.x
+		local dz = hitZ - pos.z
+		local dSq = dx * dx + dz * dz
+		if dSq <= bestDistSq then
+			bestDistSq = dSq
+			bestTile = tileIdx
+		end
+	end
+	return bestTile
+end
+
+local function raycastActiveTile(screenPosition: Vector2, allowMagneticSnap: boolean): number?
 	local camera = Workspace.CurrentCamera
 	if camera == nil then
 		return nil
@@ -46,12 +82,14 @@ local function raycastActiveTile(screenPosition: Vector2): number?
 	local unitRay = camera:ViewportPointToRay(screenPosition.X, screenPosition.Y)
 	local result =
 		Workspace:Raycast(unitRay.Origin, unitRay.Direction * RAYCAST_LENGTH, tileRaycastParams)
-	if result == nil or result.Instance == nil then
-		return nil
+	if result ~= nil and result.Instance ~= nil then
+		local tileIndex = result.Instance:GetAttribute("TileIndex")
+		if type(tileIndex) == "number" and tileIndex >= 1 and tileIndex <= GameConfig.GRID_SIZE then
+			return tileIndex
+		end
 	end
-	local tileIndex = result.Instance:GetAttribute("TileIndex")
-	if type(tileIndex) == "number" and tileIndex >= 1 and tileIndex <= GameConfig.GRID_SIZE then
-		return tileIndex
+	if allowMagneticSnap and SettingsController.getSettings().dragSnapAssist == "Magnetic" then
+		return findNearestActiveTileOnPlane(screenPosition)
 	end
 	return nil
 end
@@ -80,6 +118,9 @@ local function onInputBegan(input: InputObject, gameProcessedEvent: boolean): ()
 	if pointerActive then
 		return
 	end
+	if SettingsController.settingsOpenAtom() then
+		return
+	end
 
 	local state = MatchStateController.matchStateAtom()
 	if state.status ~= "Active" then
@@ -87,7 +128,7 @@ local function onInputBegan(input: InputObject, gameProcessedEvent: boolean): ()
 	end
 
 	local pos = Vector2.new(input.Position.X, input.Position.Y)
-	local hitTile = raycastActiveTile(pos)
+	local hitTile = raycastActiveTile(pos, false)
 
 	pointerActive = true
 	activeTouchInput = if input.UserInputType == Enum.UserInputType.Touch then input else nil
@@ -129,7 +170,7 @@ local function onInputChanged(input: InputObject, _gameProcessedEvent: boolean):
 		end
 	end
 
-	local nextHover = raycastActiveTile(pos)
+	local nextHover = raycastActiveTile(pos, true)
 	if nextHover ~= hoveredTileIndex or MatchStateController.draggingFromTileAtom() ~= fromTile then
 		hoveredTileIndex = nextHover
 		MatchStateController.setDragState(fromTile, nextHover)
@@ -150,9 +191,9 @@ local function onInputEnded(input: InputObject, _gameProcessedEvent: boolean): (
 	end
 
 	local releasePos = Vector2.new(input.Position.X, input.Position.Y)
-	local releaseTile = raycastActiveTile(releasePos)
 	local fromTile = pressTileIndex
 	local wasDragging = isDragging
+	local releaseTile = raycastActiveTile(releasePos, wasDragging)
 
 	resetPointerState()
 

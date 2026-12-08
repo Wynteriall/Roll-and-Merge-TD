@@ -5,7 +5,7 @@ One page showing what the roster covers and what it lacks. Read this before desi
 **Rule:** entity files hold the details. This page holds only Working IDs, tags, and gaps.
 
 > [!NOTE]
-> **Unit Specializations** are locked. **Enemy Specializations** below are still a draft and need sign-off before enemy drafting.
+> **Unit Specializations** and **Enemy Specializations** are locked.
 
 ---
 
@@ -27,7 +27,7 @@ Every unit has one **Primary** and an optional **Secondary** specialization. Cor
 - **Tank:** inflated HP
 - **Runner:** high speed
 - **Splitter:** spawns smaller enemies on death
-- **Shielded:** carries a **Shield** pool (takes bonus **EMP** damage) or blocks damage until a condition is met
+- **Shielded:** carries a **Shield** pool (takes bonus **EMP** damage; zero hard damage-type immunities)
 - **Disruptor:** silences or slows units
 
 ---
@@ -147,4 +147,4 @@ Update this list by hand after each design pass.
 
 - **Launch Defenders (24 / 24 Draft):** All 4 factions (6/6 each, ≥1 per rarity), all 3 Damage Types (10 Physical / 8 EMP / 6 Elemental), all 6 Debuffs, and all 4 Boss traits (Epic ≥1 & Legendary) are covered!
 - **Champions (0 / 8 unit sheets · Pass 1 in progress — 5 / 8 concepts slotted):** Finish Pass 1 playstyle picks for **`CH2`, `CH3`, `CH4`** (dedicated Boss Killers, back-row/global Disruptor safety, zero-Energy Carry, and pure-TD toy archetypes), then run Pass 2 (factions & gambles), Pass 3 (balanced 18-Defender recipes), Pass 4 (kits, Lv 1/6/12 spikes, Signature Charms), and Pass 5 (`CH1`–`CH8` files). See [Open Decisions](../open-decisions.md).
-- **Enemies & Bosses (0 / 8 Bosses, enemies undesigned):** Sign off on Enemy Specializations, then draft Enemies, Mini-Bosses, and Chapter Bosses before the numeric balance pass.
+- **Enemies & Bosses (0 / 8 Bosses, enemies undesigned):** 6 Enemy Specializations locked; draft Chapter Enemies, Mini-Bosses, and Chapter Bosses before the numeric balance pass.

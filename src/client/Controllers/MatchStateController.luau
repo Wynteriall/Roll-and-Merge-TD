@@ -11,25 +11,37 @@ local NetClient = require("@game/ReplicatedStorage/Shared/Generated/Net/Client")
 local NetTypes = require("@game/ReplicatedStorage/Shared/Generated/Net/Types")
 local GameConfig = require("@game/ReplicatedStorage/Shared/Modules/GameConfig")
 local MatchTypes = require("@game/ReplicatedStorage/Shared/Modules/MatchTypes")
+local PlayerProfile = require("@game/ReplicatedStorage/Shared/Modules/PlayerProfile")
+local PlayerSettings = require("@game/ReplicatedStorage/Shared/Modules/PlayerSettings")
 
 type MatchStatus = MatchTypes.MatchStatus
+type MatchEndReason = MatchTypes.MatchEndReason
 type UnitId = MatchTypes.UnitId
 type UpgradeTrack = MatchTypes.UpgradeTrack
 type UpgradeLevels = MatchTypes.UpgradeLevels
+type ProfileSummaryView = PlayerProfile.ProfileSummaryView
+type DeviceBucket = PlayerSettings.DeviceBucket
+type PlayerSettingsData = PlayerSettings.PlayerSettingsData
 
 export type ClientTileView = MatchTypes.TileState
 
 export type ClientMatchView = {
 	synced: boolean,
 	status: MatchStatus,
+	endReason: MatchEndReason,
 	wave: number,
+	maxWaves: number,
+	elapsedSeconds: number,
 	nextWaveCountdown: number,
+	overflowCountdown: number,
 	gold: number,
-	luckyStones: number,
-	stoneGeneratorProgress: number,
+	dice: number,
+	diceGeneratorProgress: number,
 	upgrades: UpgradeLevels,
 	aliveMobs: number,
 	mobCap: number,
+	boardUnits: number,
+	boardUnitCap: number,
 	tiles: { [number]: ClientTileView? },
 }
 
@@ -50,19 +62,25 @@ local function createDefaultView(): ClientMatchView
 	return {
 		synced = false,
 		status = "Active",
+		endReason = "None",
 		wave = 0,
+		maxWaves = GameConfig.MAX_WAVES,
+		elapsedSeconds = 0,
 		nextWaveCountdown = GameConfig.INITIAL_WAVE_PREP_SECONDS,
+		overflowCountdown = 0,
 		gold = GameConfig.STARTING_GOLD,
-		luckyStones = GameConfig.STARTING_LUCKY_STONES,
-		stoneGeneratorProgress = 0,
+		dice = GameConfig.STARTING_DICE,
+		diceGeneratorProgress = 0,
 		upgrades = {
-			StoneGenerator = 1,
+			DiceGenerator = 1,
 			SummonOdds = 1,
 			BaseDamage = 1,
 			HighTierDamage = 1,
 		},
 		aliveMobs = 0,
 		mobCap = GameConfig.MOB_CAP,
+		boardUnits = 0,
+		boardUnitCap = GameConfig.BOARD_UNIT_CAP,
 		tiles = {},
 	}
 end
@@ -73,11 +91,15 @@ local controllerTrove = Trove.new()
 local started = false
 
 MatchStateController.matchStateAtom = Charm.atom(createDefaultView())
+MatchStateController.profileSummaryAtom = Charm.atom(nil :: ProfileSummaryView?)
 MatchStateController.selectedTileAtom = Charm.atom(nil :: number?)
 MatchStateController.draggingFromTileAtom = Charm.atom(nil :: number?)
 MatchStateController.hoveredDragTargetAtom = Charm.atom(nil :: number?)
 
 MatchStateController.onShotBatch = LemonSignal.new()
+MatchStateController.onPlayerSettingsSync = (
+	LemonSignal.new() :: any
+) :: LemonSignal.Signal<DeviceBucket, PlayerSettingsData>
 
 local latestEnemies: { ClientEnemyView } = {}
 local latestEnemiesById: { [number]: ClientEnemyView } = {}
@@ -95,22 +117,29 @@ local function applySnapshot(payload: NetTypes.MatchSnapshotPayload): ()
 	end
 
 	local status: MatchStatus = payload.Status
+	local endReason: MatchEndReason = payload.EndReason
 	local nextView: ClientMatchView = {
 		synced = true,
 		status = status,
+		endReason = endReason,
 		wave = payload.Wave,
+		maxWaves = payload.MaxWaves,
+		elapsedSeconds = payload.ElapsedSeconds,
 		nextWaveCountdown = payload.NextWaveCountdown,
+		overflowCountdown = payload.OverflowCountdown,
 		gold = payload.Gold,
-		luckyStones = payload.LuckyStones,
-		stoneGeneratorProgress = payload.StoneGeneratorProgress,
+		dice = payload.Dice,
+		diceGeneratorProgress = payload.DiceGeneratorProgress,
 		upgrades = {
-			StoneGenerator = payload.StoneGenLevel,
+			DiceGenerator = payload.DiceGenLevel,
 			SummonOdds = payload.SummonOddsLevel,
 			BaseDamage = payload.BaseDamageLevel,
 			HighTierDamage = payload.HighTierDamageLevel,
 		},
 		aliveMobs = payload.AliveMobs,
 		mobCap = payload.MobCap,
+		boardUnits = payload.BoardUnits,
+		boardUnitCap = payload.BoardUnitCap,
 		tiles = tiles,
 	}
 
@@ -192,8 +221,8 @@ function MatchStateController.sellTileUnit(tileIndex: number): ()
 	})
 end
 
-function MatchStateController.craftMythic(): ()
-	NetClient.CraftMythic.Fire()
+function MatchStateController.craftChampion(): ()
+	NetClient.CraftChampion.Fire()
 end
 
 function MatchStateController.purchaseUpgrade(track: UpgradeTrack): ()
@@ -206,6 +235,23 @@ function MatchStateController.restartMatch(): ()
 	MatchStateController.selectedTileAtom(nil)
 	MatchStateController.setDragState(nil, nil)
 	NetClient.RestartMatch.Fire()
+end
+
+function MatchStateController.requestProfileSync(deviceBucket: DeviceBucket): ()
+	NetClient.RequestProfileSync.Fire({
+		DeviceBucket = deviceBucket,
+	})
+end
+
+function MatchStateController.savePlayerSettings(
+	deviceBucket: DeviceBucket,
+	settings: PlayerSettingsData
+): ()
+	local payload: NetTypes.PlayerSettingsPayload = PlayerSettings.toNetPayload(settings)
+	NetClient.SavePlayerSettings.Fire({
+		DeviceBucket = deviceBucket,
+		Settings = payload,
+	})
 end
 
 function MatchStateController.Init(_registry: { [string]: any }): ()
@@ -231,6 +277,18 @@ function MatchStateController.Start(): ()
 		end
 		MatchStateController.onShotBatch:Fire(shots)
 	end))
+	controllerTrove:Add(
+		NetClient.ProfileSummary.On(function(payload: NetTypes.ProfileSummaryPayload)
+			MatchStateController.profileSummaryAtom(PlayerProfile.fromNetSummaryPayload(payload))
+		end)
+	)
+	controllerTrove:Add(
+		NetClient.PlayerSettingsSync.On(function(payload: NetTypes.PlayerSettingsSyncPayload)
+			local bucket: DeviceBucket = PlayerSettings.sanitizeDeviceBucket(payload.DeviceBucket)
+			local decoded = PlayerSettings.fromNetPayload(payload.Settings)
+			MatchStateController.onPlayerSettingsSync:Fire(bucket, decoded)
+		end)
+	)
 
 	NetClient.RequestInitialSync.Fire()
 end
@@ -239,6 +297,9 @@ if __STUDIO_DEV__ ~= false and RunService:IsStudio() then
 	StudioBridge.expose("MatchStateController", {
 		getSnapshot = function(): ClientMatchView
 			return MatchStateController.matchStateAtom()
+		end,
+		getProfileSummary = function(): ProfileSummaryView?
+			return MatchStateController.profileSummaryAtom()
 		end,
 		getSelectedTile = function(): number?
 			return MatchStateController.selectedTileAtom()
@@ -249,7 +310,7 @@ if __STUDIO_DEV__ ~= false and RunService:IsStudio() then
 		mergeTile = MatchStateController.mergeTile,
 		peelRerollTile = MatchStateController.peelRerollTile,
 		sellTileUnit = MatchStateController.sellTileUnit,
-		craftMythic = MatchStateController.craftMythic,
+		craftChampion = MatchStateController.craftChampion,
 		purchaseUpgrade = MatchStateController.purchaseUpgrade,
 		restartMatch = MatchStateController.restartMatch,
 	})

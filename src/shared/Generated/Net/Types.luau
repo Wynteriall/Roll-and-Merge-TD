@@ -148,18 +148,43 @@ local Queue: any = {
     Unreliable = table.create(256)
 }
 
-export type MatchStatusEnum = ("Active" | "Lost")
-export type UpgradeTrackEnum = ("StoneGenerator" | "SummonOdds" | "BaseDamage" | "HighTierDamage")
-export type UnitIdEnum = ("CommonA" | "CommonB" | "CommonC" | "RareA" | "RareB" | "RareC" | "EpicA" | "EpicB" | "EpicC" | "LegendaryA" | "LegendaryB" | "LegendaryC" | "MythicX")
+export type MatchStatusEnum = ("Active" | "Won" | "Lost")
+export type MatchEndReasonEnum = ("None" | "VictoryWave50" | "OverflowCountdown" | "BossTimer")
+export type UpgradeTrackEnum = ("DiceGenerator" | "SummonOdds" | "BaseDamage" | "HighTierDamage")
+export type UnitIdEnum = ("CommonA" | "CommonB" | "CommonC" | "RareA" | "RareB" | "RareC" | "EpicA" | "EpicB" | "EpicC" | "LegendaryA" | "LegendaryB" | "LegendaryC" | "ChampionX")
 export type MoveOrSwapPayload = { FromTile: number, ToTile: number }
 export type TileIndexPayload = { TileIndex: number }
-export type PurchaseUpgradePayload = { Track: ("StoneGenerator" | "SummonOdds" | "BaseDamage" | "HighTierDamage") }
-export type TileSnapshot = { TileIndex: number, UnitId: ("CommonA" | "CommonB" | "CommonC" | "RareA" | "RareB" | "RareC" | "EpicA" | "EpicB" | "EpicC" | "LegendaryA" | "LegendaryB" | "LegendaryC" | "MythicX"), Count: number }
-export type MatchSnapshotPayload = { Status: ("Active" | "Lost"), Wave: number, NextWaveCountdown: number, Gold: number, LuckyStones: number, StoneGeneratorProgress: number, StoneGenLevel: number, SummonOddsLevel: number, BaseDamageLevel: number, HighTierDamageLevel: number, AliveMobs: number, MobCap: number, Tiles: { { TileIndex: number, UnitId: ("CommonA" | "CommonB" | "CommonC" | "RareA" | "RareB" | "RareC" | "EpicA" | "EpicB" | "EpicC" | "LegendaryA" | "LegendaryB" | "LegendaryC" | "MythicX"), Count: number } } }
+export type PurchaseUpgradePayload = { Track: ("DiceGenerator" | "SummonOdds" | "BaseDamage" | "HighTierDamage") }
+export type TileSnapshot = { TileIndex: number, UnitId: ("CommonA" | "CommonB" | "CommonC" | "RareA" | "RareB" | "RareC" | "EpicA" | "EpicB" | "EpicC" | "LegendaryA" | "LegendaryB" | "LegendaryC" | "ChampionX"), Count: number }
+export type MatchSnapshotPayload = { Status: ("Active" | "Won" | "Lost"), EndReason: ("None" | "VictoryWave50" | "OverflowCountdown" | "BossTimer"), Wave: number, MaxWaves: number, ElapsedSeconds: number, NextWaveCountdown: number, OverflowCountdown: number, Gold: number, Dice: number, DiceGeneratorProgress: number, DiceGenLevel: number, SummonOddsLevel: number, BaseDamageLevel: number, HighTierDamageLevel: number, AliveMobs: number, MobCap: number, BoardUnits: number, BoardUnitCap: number, Tiles: { { TileIndex: number, UnitId: ("CommonA" | "CommonB" | "CommonC" | "RareA" | "RareB" | "RareC" | "EpicA" | "EpicB" | "EpicC" | "LegendaryA" | "LegendaryB" | "LegendaryC" | "ChampionX"), Count: number } } }
 export type EnemySnapshot = { Id: number, Distance: number, Hp: number, MaxHp: number }
 export type EnemyFramePayload = { Enemies: { { Id: number, Distance: number, Hp: number, MaxHp: number } } }
 export type ShotSnapshot = { TileIndex: number, EnemyId: number }
 export type ShotBatchPayload = { Shots: { { TileIndex: number, EnemyId: number } } }
+export type DeviceBucketEnum = ("Touch" | "Desktop" | "Gamepad")
+export type ClassIdEnum = ("Tactician" | "Breaker" | "Broker")
+export type HudScalePresetEnum = ("Compact" | "Standard" | "Large")
+export type DamageNumbersModeEnum = ("All" | "CritsAndSkills" | "Off")
+export type EnemyHealthBarModeEnum = ("Always" | "DamagedOnly" | "BossesOnly" | "Off")
+export type UnitBadgeModeEnum = ("NameAndStack" | "StackOnly" | "Off")
+export type RangeRingModeEnum = ("OnSelect" | "DragAndSelect" | "Off")
+export type StackVisualModeEnum = ("Trio3D" | "SingleCompact")
+export type GridContrastModeEnum = ("Subtle" | "HighContrast")
+export type CoopVfxModeEnum = ("Full" | "Dimmed" | "Hidden")
+export type BannerDensityModeEnum = ("Full" | "Compact")
+export type ColorblindModeEnum = ("Off" | "Deuteranopia" | "Protanopia" | "Tritanopia")
+export type TextSizeModeEnum = ("Normal" | "Large")
+export type PerformancePresetEnum = ("Quality" | "Balanced" | "BatterySaver" | "Custom")
+export type VfxDensityModeEnum = ("Full" | "Reduced" | "Minimal")
+export type SafeSellGuardModeEnum = ("Off" | "LegendaryAndChampion" | "EpicPlus")
+export type TooltipTriggerModeEnum = ("Tap" | "Hold" | "Off")
+export type HapticsModeEnum = ("On" | "BossAndMerge" | "Off")
+export type DragSnapModeEnum = ("Standard" | "Magnetic")
+export type DeviceBucketPayload = { DeviceBucket: ("Touch" | "Desktop" | "Gamepad") }
+export type PlayerSettingsPayload = { Version: number, HudScale: ("Compact" | "Standard" | "Large"), DamageNumbers: ("All" | "CritsAndSkills" | "Off"), EnemyHealthBars: ("Always" | "DamagedOnly" | "BossesOnly" | "Off"), UnitBadges: ("NameAndStack" | "StackOnly" | "Off"), RangeRing: ("OnSelect" | "DragAndSelect" | "Off"), StackVisuals: ("Trio3D" | "SingleCompact"), GridContrast: ("Subtle" | "HighContrast"), CoopVfx: ("Full" | "Dimmed" | "Hidden"), BannerDensity: ("Full" | "Compact"), ColorblindMode: ("Off" | "Deuteranopia" | "Protanopia" | "Tritanopia"), ShapeBadges: boolean, HighContrastText: boolean, TextSize: ("Normal" | "Large"), ReducedMotion: boolean, VisualAudioCues: boolean, PerformancePreset: ("Quality" | "Balanced" | "BatterySaver" | "Custom"), VfxDensity: ("Full" | "Reduced" | "Minimal"), ShadowsAndPostFx: boolean, ShowFpsPing: boolean, MasterVolume: number, MasterMuted: boolean, MusicVolume: number, MusicMuted: boolean, CombatSfxVolume: number, CombatSfxMuted: boolean, UiSfxVolume: number, UiSfxMuted: boolean, AlertSfxVolume: number, AlertSfxMuted: boolean, SafeSellGuard: ("Off" | "LegendaryAndChampion" | "EpicPlus"), ConfirmLegendaryPeel: boolean, KeywordTooltips: ("Tap" | "Hold" | "Off"), MobileHaptics: ("On" | "BossAndMerge" | "Off"), DefaultDoubleSpeed: boolean, DragSnapAssist: ("Standard" | "Magnetic") }
+export type SavePlayerSettingsPayload = { DeviceBucket: ("Touch" | "Desktop" | "Gamepad"), Settings: { Version: number, HudScale: ("Compact" | "Standard" | "Large"), DamageNumbers: ("All" | "CritsAndSkills" | "Off"), EnemyHealthBars: ("Always" | "DamagedOnly" | "BossesOnly" | "Off"), UnitBadges: ("NameAndStack" | "StackOnly" | "Off"), RangeRing: ("OnSelect" | "DragAndSelect" | "Off"), StackVisuals: ("Trio3D" | "SingleCompact"), GridContrast: ("Subtle" | "HighContrast"), CoopVfx: ("Full" | "Dimmed" | "Hidden"), BannerDensity: ("Full" | "Compact"), ColorblindMode: ("Off" | "Deuteranopia" | "Protanopia" | "Tritanopia"), ShapeBadges: boolean, HighContrastText: boolean, TextSize: ("Normal" | "Large"), ReducedMotion: boolean, VisualAudioCues: boolean, PerformancePreset: ("Quality" | "Balanced" | "BatterySaver" | "Custom"), VfxDensity: ("Full" | "Reduced" | "Minimal"), ShadowsAndPostFx: boolean, ShowFpsPing: boolean, MasterVolume: number, MasterMuted: boolean, MusicVolume: number, MusicMuted: boolean, CombatSfxVolume: number, CombatSfxMuted: boolean, UiSfxVolume: number, UiSfxMuted: boolean, AlertSfxVolume: number, AlertSfxMuted: boolean, SafeSellGuard: ("Off" | "LegendaryAndChampion" | "EpicPlus"), ConfirmLegendaryPeel: boolean, KeywordTooltips: ("Tap" | "Hold" | "Off"), MobileHaptics: ("On" | "BossAndMerge" | "Off"), DefaultDoubleSpeed: boolean, DragSnapAssist: ("Standard" | "Magnetic") } }
+export type PlayerSettingsSyncPayload = { DeviceBucket: ("Touch" | "Desktop" | "Gamepad"), Settings: { Version: number, HudScale: ("Compact" | "Standard" | "Large"), DamageNumbers: ("All" | "CritsAndSkills" | "Off"), EnemyHealthBars: ("Always" | "DamagedOnly" | "BossesOnly" | "Off"), UnitBadges: ("NameAndStack" | "StackOnly" | "Off"), RangeRing: ("OnSelect" | "DragAndSelect" | "Off"), StackVisuals: ("Trio3D" | "SingleCompact"), GridContrast: ("Subtle" | "HighContrast"), CoopVfx: ("Full" | "Dimmed" | "Hidden"), BannerDensity: ("Full" | "Compact"), ColorblindMode: ("Off" | "Deuteranopia" | "Protanopia" | "Tritanopia"), ShapeBadges: boolean, HighContrastText: boolean, TextSize: ("Normal" | "Large"), ReducedMotion: boolean, VisualAudioCues: boolean, PerformancePreset: ("Quality" | "Balanced" | "BatterySaver" | "Custom"), VfxDensity: ("Full" | "Reduced" | "Minimal"), ShadowsAndPostFx: boolean, ShowFpsPing: boolean, MasterVolume: number, MasterMuted: boolean, MusicVolume: number, MusicMuted: boolean, CombatSfxVolume: number, CombatSfxMuted: boolean, UiSfxVolume: number, UiSfxMuted: boolean, AlertSfxVolume: number, AlertSfxMuted: boolean, SafeSellGuard: ("Off" | "LegendaryAndChampion" | "EpicPlus"), ConfirmLegendaryPeel: boolean, KeywordTooltips: ("Tap" | "Hold" | "Off"), MobileHaptics: ("On" | "BossAndMerge" | "Off"), DefaultDoubleSpeed: boolean, DragSnapAssist: ("Standard" | "Magnetic") } }
+export type ProfileSummaryPayload = { SchemaVersion: number, ProfileLevel: number, ProfileXp: number, NextLevelXp: number, LobbyGold: number, Gems: number, Scrolls: number, CharmDust: number, DoubleTickets: number, CoalitionPassOwned: boolean, HighestWave: number, TotalMatches: number, TotalWins: number, SelectedClassId: ("Tactician" | "Breaker" | "Broker") }
 
 
 

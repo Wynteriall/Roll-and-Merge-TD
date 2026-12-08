@@ -1,6 +1,6 @@
 --!strict
 --#selene: allow(mixed_table)
--- Compact 4-track Upgrades panel: Stone Generator, Summon Odds, Base Damage, High-Tier Damage.
+-- Compact 4-track Upgrades panel: Dice Generator, Summon Odds, Base Damage, High-Tier Damage.
 
 local Vide = require("@game/ReplicatedStorage/Packages/Vide")
 local Theme = require("@game/ReplicatedStorage/Shared/Devkit/Theme")
@@ -31,7 +31,7 @@ local function makeUpgradeButton(
 	onPurchase: (UpgradeTrack) -> ()
 ): TextButton
 	local currency = GameConfig.UPGRADE_CURRENCY[track]
-	local currencyLabel = if currency == "Gold" then "Gold" else "Stones"
+	local currencyLabel = if currency == "Gold" then "Gold" else "Dice"
 	local activeColor = if currency == "Gold" then Theme.Colors.Warning else Theme.Colors.Accent
 
 	local function isEnabled(): boolean
@@ -122,13 +122,13 @@ local function UpgradesPanel(props: UpgradesPanelProps): Frame
 		}),
 
 		makeUpgradeButton(
-			"StoneGenUpgrade",
+			"DiceGenUpgrade",
 			1,
-			"StoneGenerator",
-			"Stone Gen",
+			"DiceGenerator",
+			"Dice Gen",
 			matchState,
 			function(level: number): string
-				return string.format("%.2f/s", GameConfig.getStoneGeneratorRate(level))
+				return string.format("%.2f/s", GameConfig.getDiceGeneratorRate(level))
 			end,
 			props.onPurchaseUpgrade
 		),
@@ -165,7 +165,7 @@ local function UpgradesPanel(props: UpgradesPanelProps): Frame
 			"High DMG",
 			matchState,
 			function(level: number): string
-				return string.format("x%.2f L/M", GameConfig.getHighTierDamageMultiplier(level))
+				return string.format("x%.2f L/CH", GameConfig.getHighTierDamageMultiplier(level))
 			end,
 			props.onPurchaseUpgrade
 		),

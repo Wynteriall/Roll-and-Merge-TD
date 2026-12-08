@@ -1,5 +1,6 @@
 --!strict
--- Pure deterministic wave spawner, enemy movement, unified-target stack combat, and Mob Cap loss logic.
+-- Pure deterministic wave spawner, enemy movement, unified-target stack combat,
+-- Wave-50 Victory detection, and 10-second Mob Cap Overflow Countdown logic.
 
 local GameConfig = require("./GameConfig")
 local MatchTypes = require("./MatchTypes")
@@ -20,6 +21,7 @@ local function makeEmptyResult(): CombatStepResult
 		kills = {},
 		waveStarted = nil,
 		waveGoldAwarded = 0,
+		wonNow = false,
 		lostNow = false,
 	}
 end
@@ -60,33 +62,45 @@ function CombatLogic.stepCombat(state: MatchState, dt: number): CombatStepResult
 		return result
 	end
 
+	local wasOverflowing = state.overflowCountdown > 0
+	state.elapsedSeconds += dt
+
 	-- 1. Advance existing enemies along the oval loop
 	for i = 1, #state.enemies do
 		local enemy = state.enemies[i]
 		enemy.totalDistanceTraveled += enemy.speed * dt
 	end
 
-	-- 2. Wave cadence timer
-	state.nextWaveCountdown -= dt
-	if state.nextWaveCountdown <= 0 then
-		state.wave += 1
-		state.nextWaveCountdown += GameConfig.WAVE_INTERVAL_SECONDS
-		if state.nextWaveCountdown < 0 then
-			state.nextWaveCountdown = GameConfig.WAVE_INTERVAL_SECONDS
-		end
-		local waveGold = GameConfig.getWaveSpawnGold(state.wave)
-		state.gold += waveGold
-		result.waveStarted = state.wave
-		result.waveGoldAwarded = waveGold
+	-- 2. Wave cadence timer (capped at MAX_WAVES = 50; keeps spawning during Overflow Countdown)
+	if state.wave < GameConfig.MAX_WAVES then
+		state.nextWaveCountdown -= dt
+		if state.nextWaveCountdown <= 0 then
+			state.wave += 1
+			if state.wave < GameConfig.MAX_WAVES then
+				state.nextWaveCountdown += GameConfig.WAVE_INTERVAL_SECONDS
+				if state.nextWaveCountdown < 0 then
+					state.nextWaveCountdown = GameConfig.WAVE_INTERVAL_SECONDS
+				end
+			else
+				state.nextWaveCountdown = 0
+			end
 
-		local wasIdle = state.pendingWaveSpawns <= 0
-		state.pendingWaveSpawns += GameConfig.ENEMIES_PER_WAVE
-		if wasIdle then
-			state.spawnCooldown = 0
+			local waveGold = GameConfig.getWaveSpawnGold(state.wave)
+			state.gold += waveGold
+			result.waveStarted = state.wave
+			result.waveGoldAwarded = waveGold
+
+			local wasIdle = state.pendingWaveSpawns <= 0
+			state.pendingWaveSpawns += GameConfig.ENEMIES_PER_WAVE
+			if wasIdle then
+				state.spawnCooldown = 0
+			end
 		end
+	else
+		state.nextWaveCountdown = 0
 	end
 
-	-- 3. Staggered enemy spawning
+	-- 3. Staggered enemy spawning (continues even during Overflow Countdown)
 	if state.pendingWaveSpawns > 0 then
 		if result.waveStarted == nil then
 			state.spawnCooldown -= dt
@@ -95,18 +109,7 @@ function CombatLogic.stepCombat(state: MatchState, dt: number): CombatStepResult
 			spawnOneEnemy(state)
 			state.pendingWaveSpawns -= 1
 			state.spawnCooldown += GameConfig.ENEMY_SPAWN_INTERVAL_SECONDS
-			if #state.enemies >= GameConfig.MOB_CAP then
-				state.status = "Lost"
-				result.lostNow = true
-				return result
-			end
 		end
-	end
-
-	if #state.enemies >= GameConfig.MOB_CAP then
-		state.status = "Lost"
-		result.lostNow = true
-		return result
 	end
 
 	-- 4. Tick unit attack cooldowns even during empty inter-wave gaps
@@ -184,6 +187,36 @@ function CombatLogic.stepCombat(state: MatchState, dt: number): CombatStepResult
 		if #result.kills > 0 then
 			compactAliveEnemies(state.enemies)
 		end
+	end
+
+	-- 6. Wave-50 Victory check
+	if
+		state.wave >= GameConfig.MAX_WAVES
+		and state.pendingWaveSpawns == 0
+		and #state.enemies == 0
+	then
+		state.status = "Won"
+		state.endReason = "VictoryWave50"
+		state.overflowCountdown = 0
+		result.wonNow = true
+		return result
+	end
+
+	-- 7. 10-second Mob Cap Overflow Countdown
+	if #state.enemies >= GameConfig.MOB_CAP then
+		if wasOverflowing then
+			state.overflowCountdown = math.max(0, state.overflowCountdown - dt)
+			if state.overflowCountdown <= 1e-6 then
+				state.overflowCountdown = 0
+				state.status = "Lost"
+				state.endReason = "OverflowCountdown"
+				result.lostNow = true
+			end
+		else
+			state.overflowCountdown = GameConfig.OVERFLOW_COUNTDOWN_SECONDS
+		end
+	else
+		state.overflowCountdown = 0
 	end
 
 	return result

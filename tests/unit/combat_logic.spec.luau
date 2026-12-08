@@ -51,6 +51,7 @@ test.suite("CombatLogic", function()
 			check.equal(r0.waveStarted, nil)
 			check.equal(#state.enemies, 0)
 			check.equal(state.gold, 0)
+			check.is_true(math.abs(state.elapsedSeconds - 2.0) < 1e-6)
 
 			-- +1.0s (total 3.0s): Wave 1 starts immediately with Gold payout and first staggered spawn
 			local r1 = CombatLogic.stepCombat(state, 1.0)
@@ -151,12 +152,12 @@ test.suite("CombatLogic", function()
 			check.is_true(math.abs(state.enemies[2].hp - 955) < 1e-4)
 			check.equal(state.enemies[1].hp, 1000)
 
-			-- Replace with LegendaryA x1 (base 150) with HighTierDamage Lv5 (1 + 4*0.3 = 2.2x -> 330)
-			state.tiles[18] = { unitId = "LegendaryA", count = 1, attackCooldown = 0 }
+			-- Replace with ChampionX x1 (base 420) with HighTierDamage Lv5 (2.2x -> 924)
+			state.tiles[18] = { unitId = "ChampionX", count = 1, attackCooldown = 0 }
 			state.enemies[2].hp = 300 -- will die in 1 shot
 			local step2 = CombatLogic.stepCombat(state, 0.1)
 			check.equal(#step2.shots, 1)
-			check.is_true(math.abs(step2.shots[1].damage - 330) < 1e-4)
+			check.is_true(math.abs(step2.shots[1].damage - 924) < 1e-4)
 			check.equal(#step2.kills, 1)
 			check.equal(step2.kills[1].enemyId, 2)
 			check.equal(step2.kills[1].goldAwarded, 7)
@@ -168,12 +169,11 @@ test.suite("CombatLogic", function()
 	)
 
 	test.case(
-		"reaching MOB_CAP transitions match to Lost, halts simulation, and resets cleanly",
+		"reaching MOB_CAP starts 10s Overflow Countdown, cancels if mobs drop below cap, keeps spawning, and transitions to Lost at 0s",
 		function()
 			local state = MatchLogic.createInitialState()
 			state.wave = 6
 			state.nextWaveCountdown = 100
-			-- Pre-populate MOB_CAP - 1 enemies and 2 pending spawns
 			for i = 1, GameConfig.MOB_CAP - 1 do
 				table.insert(state.enemies, {
 					id = i,
@@ -188,27 +188,111 @@ test.suite("CombatLogic", function()
 			state.pendingWaveSpawns = 2
 			state.spawnCooldown = 0
 
-			-- Next step spawns 1 enemy hitting MOB_CAP -> Lost immediately
-			local lossStep = CombatLogic.stepCombat(state, 0.1)
-			check.is_true(lossStep.lostNow)
-			check.equal(state.status, "Lost")
+			-- Crossing MOB_CAP starts the 10s Overflow Countdown instead of instant defeat
+			local enterStep = CombatLogic.stepCombat(state, 0.1)
+			check.is_false(enterStep.lostNow)
+			check.equal(state.status, "Active")
 			check.equal(#state.enemies, GameConfig.MOB_CAP)
+			check.is_true(
+				math.abs(state.overflowCountdown - GameConfig.OVERFLOW_COUNTDOWN_SECONDS) < 1e-5
+			)
 
-			-- Subsequent combat and stone generator ticks are halted
+			-- Stepping 1.0s ticks countdown to 9.0s AND continues spawning remaining wave enemies
+			local tickStep = CombatLogic.stepCombat(state, 1.0)
+			check.is_false(tickStep.lostNow)
+			check.equal(state.status, "Active")
+			check.is_true(#state.enemies > GameConfig.MOB_CAP)
+			check.is_true(math.abs(state.overflowCountdown - 9.0) < 1e-5)
+
+			-- Dropping below MOB_CAP cancels the Overflow Countdown immediately
+			while #state.enemies >= GameConfig.MOB_CAP do
+				table.remove(state.enemies)
+			end
+			CombatLogic.stepCombat(state, 0.25)
+			check.equal(state.overflowCountdown, 0)
+			check.equal(state.status, "Active")
+
+			-- Re-entering MOB_CAP restarts a fresh 10s countdown and loses once it expires
+			table.insert(state.enemies, {
+				id = 999,
+				hp = 100,
+				maxHp = 100,
+				speed = 10,
+				totalDistanceTraveled = 0,
+				killGold = 3,
+			})
+			CombatLogic.stepCombat(state, 0.1)
+			check.is_true(
+				math.abs(state.overflowCountdown - GameConfig.OVERFLOW_COUNTDOWN_SECONDS) < 1e-5
+			)
+
+			local lostAtStep = false
+			for _ = 1, 20 do
+				local s = CombatLogic.stepCombat(state, 0.5)
+				if s.lostNow then
+					lostAtStep = true
+					break
+				end
+			end
+			check.is_true(lostAtStep)
+			check.equal(state.status, "Lost")
+			check.equal(state.endReason, "OverflowCountdown")
+			check.equal(state.overflowCountdown, 0)
+
+			-- Subsequent combat and dice generator ticks are halted
 			local distBefore = state.enemies[1].totalDistanceTraveled
-			local stonesBefore = state.luckyStones
+			local diceBefore = state.dice
 			local postLoss = CombatLogic.stepCombat(state, 5.0)
 			check.is_false(postLoss.lostNow)
 			check.equal(state.enemies[1].totalDistanceTraveled, distBefore)
-			check.equal(MatchLogic.tickStoneGenerator(state, 5.0), 0)
-			check.equal(state.luckyStones, stonesBefore)
+			check.equal(MatchLogic.tickDiceGenerator(state, 5.0), 0)
+			check.equal(state.dice, diceBefore)
 
 			-- Reset restores active empty state
 			local fresh = MatchLogic.resetMatchState()
 			check.equal(fresh.status, "Active")
+			check.equal(fresh.endReason, "None")
+			check.equal(fresh.overflowCountdown, 0)
 			check.equal(#fresh.enemies, 0)
 			check.equal(fresh.wave, 0)
-			check.equal(fresh.luckyStones, GameConfig.STARTING_LUCKY_STONES)
+			check.equal(fresh.dice, GameConfig.STARTING_DICE)
+		end
+	)
+
+	test.case(
+		"caps wave progression at Wave 50 and transitions to Won once all Wave 50 enemies are cleared",
+		function()
+			local state = MatchLogic.createInitialState()
+			state.wave = GameConfig.MAX_WAVES - 1
+			state.nextWaveCountdown = 0.5
+
+			-- Step 0.5s -> Wave 50 starts and never advances to Wave 51
+			local w50 = CombatLogic.stepCombat(state, 0.5)
+			check.equal(state.wave, GameConfig.MAX_WAVES)
+			check.equal(w50.waveStarted, GameConfig.MAX_WAVES)
+			check.equal(state.nextWaveCountdown, 0)
+			check.equal(state.status, "Active")
+
+			-- Drain remaining Wave 50 spawns without winning while enemies are alive
+			for _ = 1, 20 do
+				CombatLogic.stepCombat(state, 0.5)
+			end
+			check.equal(state.wave, GameConfig.MAX_WAVES)
+			check.equal(state.pendingWaveSpawns, 0)
+			check.equal(state.status, "Active")
+
+			-- Clearing the last enemy triggers VictoryWave50 immediately
+			table.clear(state.enemies)
+			local winStep = CombatLogic.stepCombat(state, 0.1)
+			check.is_true(winStep.wonNow)
+			check.is_false(winStep.lostNow)
+			check.equal(state.status, "Won")
+			check.equal(state.endReason, "VictoryWave50")
+
+			-- Post-victory ticks remain halted
+			local afterWin = CombatLogic.stepCombat(state, 5.0)
+			check.is_false(afterWin.wonNow)
+			check.equal(state.wave, GameConfig.MAX_WAVES)
 		end
 	)
 

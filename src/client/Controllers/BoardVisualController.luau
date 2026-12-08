@@ -1,5 +1,6 @@
 --!strict
--- Renders placeholder 3D units, tile selection/drag highlights, range rings, pooled enemies, and shot FX.
+-- Renders 3D units (Trio3D vs SingleCompact), tile selection/drag highlights, range rings,
+-- pooled enemies with configurable HP bars, and density-controlled shot FX.
 
 local RunService = game:GetService("RunService")
 local Workspace = game:GetService("Workspace")
@@ -11,9 +12,11 @@ local StudioBridge = require("@game/ReplicatedStorage/Shared/Devkit/StudioBridge
 local Theme = require("@game/ReplicatedStorage/Shared/Devkit/Theme")
 local GameConfig = require("@game/ReplicatedStorage/Shared/Modules/GameConfig")
 local MatchTypes = require("@game/ReplicatedStorage/Shared/Modules/MatchTypes")
+local PlayerSettings = require("@game/ReplicatedStorage/Shared/Modules/PlayerSettings")
 local TrackGeometry = require("@game/ReplicatedStorage/Shared/Modules/TrackGeometry")
 
 local MatchStateController = require("./MatchStateController")
+local SettingsController = require("./SettingsController")
 
 type UnitId = MatchTypes.UnitId
 type RgbColor = MatchTypes.RgbColor
@@ -21,7 +24,7 @@ type ClientMatchView = MatchStateController.ClientMatchView
 type ClientShotEvent = MatchStateController.ClientShotEvent
 
 type UnitSlotVisual = {
-	part: Part,
+	parts: { Part },
 	billboard: BillboardGui,
 	label: TextLabel,
 	visible: boolean,
@@ -42,9 +45,21 @@ type ShotPoolSlot = {
 
 local VISUAL_FOLDER_NAME = "RollAndMergeVisuals"
 local HIDDEN_CFRAME = CFrame.new(0, -200, 0)
+local ENEMY_POOL_SIZE = GameConfig.MOB_CAP + 24
 local SHOT_POOL_SIZE = 32
 local SHOT_DURATION_SECONDS = 0.12
 local MAX_EXTRAPOLATION_SECONDS = 0.15
+
+-- Front triangle miniature layout for Trio3D stacks (per docs/design/core/board-mechanics.md)
+local TRIO_OFFSETS_2 = {
+	Vector2.new(-0.85, 0.2),
+	Vector2.new(0.85, 0.2),
+}
+local TRIO_OFFSETS_3 = {
+	Vector2.new(-0.92, 0.65),
+	Vector2.new(0.92, 0.65),
+	Vector2.new(0, -0.78),
+}
 
 local BoardVisualController = {}
 
@@ -55,6 +70,7 @@ local unitSlots: { [number]: UnitSlotVisual } = {}
 local enemyPool: { EnemyPoolSlot } = {}
 local shotPool: { ShotPoolSlot } = {}
 local nextShotSlot = 1
+local shotCounter = 0
 
 local selectionHighlight: Part? = nil
 local dragTargetHighlight: Part? = nil
@@ -81,21 +97,25 @@ end
 
 local function createUnitSlots(parent: Instance): ()
 	for tileIdx = 1, GameConfig.GRID_SIZE do
-		local part = makeVisualPart(
-			string.format("UnitVisual_%02d", tileIdx),
-			Vector3.new(2.2, 2.2, 2.2),
-			Enum.Material.SmoothPlastic
-		)
-		part.Parent = parent
+		local parts: { Part } = {}
+		for subIdx = 1, 3 do
+			local part = makeVisualPart(
+				string.format("UnitVisual_%02d_%d", tileIdx, subIdx),
+				Vector3.new(2.0, 2.0, 2.0),
+				Enum.Material.SmoothPlastic
+			)
+			part.Parent = parent
+			parts[subIdx] = part
+		end
 
 		local billboard = Instance.new("BillboardGui")
 		billboard.Name = "UnitBadge"
-		billboard.Adornee = part
-		billboard.Size = UDim2.fromOffset(104, 34)
-		billboard.StudsOffset = Vector3.new(0, 2.2, 0)
+		billboard.Adornee = parts[1]
+		billboard.Size = UDim2.fromOffset(118, 34)
+		billboard.StudsOffsetWorldSpace = Vector3.new(0, 2.2, 0)
 		billboard.AlwaysOnTop = true
 		billboard.Enabled = false
-		billboard.Parent = part
+		billboard.Parent = parts[1]
 
 		local label = Instance.new("TextLabel")
 		label.Name = "BadgeText"
@@ -114,7 +134,7 @@ local function createUnitSlots(parent: Instance): ()
 		corner.Parent = label
 
 		unitSlots[tileIdx] = {
-			part = part,
+			parts = parts,
 			billboard = billboard,
 			label = label,
 			visible = false,
@@ -123,7 +143,7 @@ local function createUnitSlots(parent: Instance): ()
 end
 
 local function createEnemyPool(parent: Instance): ()
-	for i = 1, GameConfig.MOB_CAP do
+	for i = 1, ENEMY_POOL_SIZE do
 		local part = makeVisualPart(
 			string.format("EnemyVisual_%02d", i),
 			Vector3.new(2.1, 2.1, 2.1),
@@ -211,21 +231,27 @@ local function createIndicators(parent: Instance): ()
 	rangeRingPart = ring
 end
 
-local function getUnitBlockHeight(rarity: MatchTypes.Rarity, count: number): number
-	local baseHeight = if rarity == "Mythic"
+local function getUnitBlockHeight(rarity: MatchTypes.Rarity, count: number, isTrio: boolean): number
+	local baseHeight = if rarity == "Champion"
 		then 3.4
 		elseif rarity == "Legendary" then 2.9
 		elseif rarity == "Epic" then 2.4
 		elseif rarity == "Rare" then 2.0
 		else 1.6
-	return baseHeight + (count - 1) * 0.4
+	if isTrio and count > 1 then
+		return baseHeight * 0.85
+	end
+	return baseHeight + (count - 1) * 0.35
 end
 
 local function refreshBoardAndIndicators(): ()
 	local state: ClientMatchView = MatchStateController.matchStateAtom()
+	local settings = SettingsController.settingsAtom()
 	local selectedTile = MatchStateController.selectedTileAtom()
 	local draggingFrom = MatchStateController.draggingFromTileAtom()
 	local hoveredTarget = MatchStateController.hoveredDragTargetAtom()
+
+	local useTrio = settings.stackVisuals == "Trio3D"
 
 	for tileIdx = 1, GameConfig.GRID_SIZE do
 		local slot = unitSlots[tileIdx]
@@ -235,22 +261,68 @@ local function refreshBoardAndIndicators(): ()
 				local unitId: UnitId = tile.unitId
 				local def = GameConfig.getUnitDef(unitId)
 				local pos = TrackGeometry.getTilePosition("Active", tileIdx)
-				local height = getUnitBlockHeight(def.rarity, tile.count)
-				local width = if def.rarity == "Mythic" or def.rarity == "Legendary"
-					then 2.6
-					else 1.9 + (tile.count - 1) * 0.28
+				local rarityRgb = PlayerSettings.getRarityColor(def.rarity, settings.colorblindMode)
+				local rarityColor = toColor3(rarityRgb)
+				local blockColor = if settings.colorblindMode == "Off"
+					then toColor3(def.color)
+					else rarityColor
+				local transparency = if draggingFrom == tileIdx then 0.45 else 0
 
-				slot.part.Size = Vector3.new(width, height, width)
-				slot.part.Color = toColor3(def.color)
-				slot.part.Transparency = if draggingFrom == tileIdx then 0.45 else 0
-				slot.part.CFrame = CFrame.new(pos.x, pos.y + 0.2 + height * 0.5, pos.z)
-				slot.label.Text = string.format("%s x%d", unitId, tile.count)
-				slot.label.TextColor3 = toColor3(GameConfig.RARITY_COLORS[def.rarity])
-				slot.billboard.StudsOffset = Vector3.new(0, height * 0.5 + 1.2, 0)
-				slot.billboard.Enabled = true
+				local visibleCopies = if useTrio then math.clamp(tile.count, 1, 3) else 1
+				local height = getUnitBlockHeight(def.rarity, tile.count, useTrio)
+				local width = if visibleCopies > 1
+					then 1.25
+					elseif def.rarity == "Champion" or def.rarity == "Legendary" then 2.6
+					else 1.9 + (tile.count - 1) * 0.25
+
+				local firstOffsetX = 0
+				local firstOffsetZ = 0
+				for subIdx = 1, 3 do
+					local part = slot.parts[subIdx]
+					if subIdx <= visibleCopies then
+						local ox = 0
+						local oz = 0
+						if visibleCopies == 2 then
+							local off = TRIO_OFFSETS_2[subIdx]
+							ox = off.X
+							oz = off.Y
+						elseif visibleCopies == 3 then
+							local off = TRIO_OFFSETS_3[subIdx]
+							ox = off.X
+							oz = off.Y
+						end
+						if subIdx == 1 then
+							firstOffsetX = ox
+							firstOffsetZ = oz
+						end
+						part.Size = Vector3.new(width, height, width)
+						part.Color = blockColor
+						part.Transparency = transparency
+						part.CFrame = CFrame.new(pos.x + ox, pos.y + 0.2 + height * 0.5, pos.z + oz)
+					else
+						part.CFrame = HIDDEN_CFRAME
+					end
+				end
+
+				local badgeText =
+					PlayerSettings.formatUnitBadge(settings, unitId, def.rarity, tile.count)
+				if badgeText ~= nil then
+					slot.label.Text = badgeText
+					slot.label.TextColor3 = rarityColor
+					slot.label.BackgroundTransparency = if settings.highContrastText
+						then 0.05
+						else 0.22
+					slot.billboard.StudsOffsetWorldSpace =
+						Vector3.new(-firstOffsetX, height * 0.5 + 1.2, -firstOffsetZ)
+					slot.billboard.Enabled = true
+				else
+					slot.billboard.Enabled = false
+				end
 				slot.visible = true
 			elseif slot.visible then
-				slot.part.CFrame = HIDDEN_CFRAME
+				for subIdx = 1, 3 do
+					slot.parts[subIdx].CFrame = HIDDEN_CFRAME
+				end
 				slot.billboard.Enabled = false
 				slot.visible = false
 			end
@@ -271,8 +343,10 @@ local function refreshBoardAndIndicators(): ()
 	end
 
 	if ringPart ~= nil then
+		local showRange =
+			PlayerSettings.shouldShowRangeRing(settings, selectedTile ~= nil, draggingFrom ~= nil)
 		local rangeTileIdx = if draggingFrom ~= nil then draggingFrom else selectedTile
-		local tile = if rangeTileIdx ~= nil then state.tiles[rangeTileIdx] else nil
+		local tile = if showRange and rangeTileIdx ~= nil then state.tiles[rangeTileIdx] else nil
 		if rangeTileIdx ~= nil and tile ~= nil then
 			local unitId: UnitId = tile.unitId
 			local def = GameConfig.getUnitDef(unitId)
@@ -299,6 +373,15 @@ local function refreshBoardAndIndicators(): ()
 end
 
 local function spawnShotBeam(shot: ClientShotEvent): ()
+	local settings = SettingsController.settingsAtom()
+	if settings.vfxDensity == "Minimal" then
+		return
+	end
+	shotCounter += 1
+	if settings.vfxDensity == "Reduced" and (shotCounter % 2) == 1 then
+		return
+	end
+
 	local enemy = MatchStateController.getEnemyById(shot.enemyId)
 	if enemy == nil then
 		return
@@ -327,12 +410,16 @@ local function spawnShotBeam(shot: ClientShotEvent): ()
 	local tile = state.tiles[shot.tileIndex]
 	if tile ~= nil then
 		local unitId: UnitId = tile.unitId
-		slot.part.Color = toColor3(GameConfig.getUnitDef(unitId).color)
+		local def = GameConfig.getUnitDef(unitId)
+		slot.part.Color = if settings.colorblindMode == "Off"
+			then toColor3(def.color)
+			else toColor3(PlayerSettings.getRarityColor(def.rarity, settings.colorblindMode))
 	else
 		slot.part.Color = Theme.Colors.Warning
 	end
 
-	slot.part.Size = Vector3.new(0.24, 0.24, dist)
+	local thickness = if settings.vfxDensity == "Reduced" then 0.14 else 0.24
+	slot.part.Size = Vector3.new(thickness, thickness, dist)
 	slot.part.CFrame = CFrame.lookAt((fromVec + toVec) * 0.5, toVec)
 	slot.expiresAt = now + SHOT_DURATION_SECONDS
 	slot.active = true
@@ -341,9 +428,10 @@ end
 local function onRenderStepped(_dt: number): ()
 	local now = os.clock()
 	local state = MatchStateController.matchStateAtom()
+	local settings = SettingsController.settingsAtom()
 	local isActive = state.status == "Active"
 	local enemies = MatchStateController.getEnemies()
-	local count = math.min(#enemies, GameConfig.MOB_CAP)
+	local count = math.min(#enemies, ENEMY_POOL_SIZE)
 
 	for i = 1, count do
 		local enemy = enemies[i]
@@ -362,13 +450,14 @@ local function onRenderStepped(_dt: number): ()
 			then Theme.Colors.Success
 			elseif hpRatio > 0.25 then Theme.Colors.Warning
 			else Theme.Colors.Danger
-		if not slot.active then
-			slot.billboard.Enabled = true
-			slot.active = true
+		local showBar = PlayerSettings.shouldShowEnemyHpBar(settings, enemy.hp, enemy.maxHp, false)
+		if slot.billboard.Enabled ~= showBar then
+			slot.billboard.Enabled = showBar
 		end
+		slot.active = true
 	end
 
-	for i = count + 1, GameConfig.MOB_CAP do
+	for i = count + 1, ENEMY_POOL_SIZE do
 		local slot = enemyPool[i]
 		if slot.active then
 			slot.part.CFrame = HIDDEN_CFRAME
