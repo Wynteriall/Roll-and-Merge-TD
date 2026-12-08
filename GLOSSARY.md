@@ -106,3 +106,18 @@ _Avoid_: Hard counter, check
 The solo TD counter-invasion climb up the alien **Mothership**'s Decks/Sectors, awarding solo leaderboard rank and server-wide milestone buffs.
 _Avoid_: Tower Ascension, Solo Tower
 
+## Knowledge, Sandbox & Telemetry
+
+**Field Manual**:
+The in-game **Codex** and on-demand tutorial documenting every keyword, damage type, debuff, **Enemy & Boss** mechanic, **Champion** recipe, gamble, and pull rate. Paired with inline tap-to-explain keyword popovers across all UI cards.
+_Avoid_: External wiki dependency
+
+**Unit Skill Preview**:
+The instant live 3D mini-stage inside the **Units** inspector that lets players preview any owned or locked **Unit**'s Basic Attack, **Tech Skill**, and `Lv 1` / `Lv 6` / `Lv 12` / Signature **Charm** upgrades without loading a match.
+
+**Testing Sandbox**:
+The unrestricted private `6×3` testing arena (entered from the **Units** menu or HUD) where players can place any owned or locked **Unit**, change levels (`1–12`), stacks, **Charms**, and **Classes**, and test synergies against custom dummies or real **Chapter Boss** / Wave presets with zero reward payouts.
+
+**Combat Telemetry**:
+The multi-role analytics system tracking per-unit Damage/DPS, Boss & Shield damage, debuff/control/support uptime, and **Match Gold**/**Dice** generated across Live Matches and the **Testing Sandbox**. Surfaced to players as **`Battle Stats`** (collapsible live drawer) and **`Match Report`** (end-of-match breakdown).
+

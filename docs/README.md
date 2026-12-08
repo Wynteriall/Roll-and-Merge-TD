@@ -1,7 +1,8 @@
 # Roll and Merge TD — Game Design Documentation
 
-This directory organizes the game design documentation into two top-level areas:
+This directory organizes the game documentation into three top-level entry points:
 
+- **[Progress & Gap Tracker (`PROGRESS.md`)](./PROGRESS.md)** — Master 9-pillar dashboard tracking Design, Code, and Assets status, missing game pillars, prototype drift, and the Idea Inbox.
 - **[Reference (`reference/`)](./reference/README.md)** — Systems analysis of *Lucky Defense* and *Survivor.io*, breaking down core mechanics, clan/event retention loops, and traps to avoid.
 - **[Design (`design/`)](./design/README.md)** — The Roblox remix design plan for *Roll and Merge TD*, organized by feature and gameplay system.
 
@@ -30,6 +31,7 @@ This directory organizes the game design documentation into two top-level areas:
   - [Vision, Layout & Controls](./design/core/vision-and-controls.md)
   - [Core Economy (Engine vs. Action Split)](./design/core/economy.md)
   - [Board Mechanics, Stacking, Rerolling & Visuals](./design/core/board-mechanics.md)
+  - [Field Manual (Codex), Testing Sandbox & Combat Telemetry](./design/core/codex-sandbox-and-telemetry.md)
 - **Avatar & Classes**
   - [Active Player Avatar](./design/avatar-and-classes/player-avatar.md)
   - [Classes & Progression](./design/avatar-and-classes/classes.md)
@@ -52,4 +54,5 @@ This directory organizes the game design documentation into two top-level areas:
   - [Clans & Rotating Weekly Events *(Draft)*](./design/lobby-and-liveops/clans-and-events.md)
   - [QoL Benefits, AFK Unit Farm & Quests *(Draft)*](./design/lobby-and-liveops/retention-and-benefits.md)
 - **Planning**
+  - [Progress & Gap Tracker](./PROGRESS.md)
   - [Open Decisions](./design/open-decisions.md)

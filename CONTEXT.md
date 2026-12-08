@@ -8,6 +8,7 @@ Load only the area contract that matches the current task.
 - **Server match loop, sessions, network handlers, persistence:** `src/server/CONTEXT.md`
 - **Client state atoms, 3D arena/board visuals, grid input:** `src/client/CONTEXT.md`
 - **HUD components, Vide 0.4.1 layout, UI stories:** `src/client/UI/CONTEXT.md`
+- **Game-wide progress, missing pillars & idea inbox:** `docs/PROGRESS.md`
 - **Game design docs & new unit/enemy/boss sheets:** `docs/README.md` and `docs/design/content/README.md`
 - **Offline unit tests (Lune / frktest):** `tests/unit/run.luau`
 
@@ -18,6 +19,7 @@ Load only the area contract that matches the current task.
 - **New unit, rarity, or upgrade track:** keep `src/shared/Modules/MatchTypes.luau`, `GameConfig.luau`, `blink.blink`, and `tests/unit/` in sync.
 - **New unit test file:** require it inside `tests/unit/run.luau`.
 - **Wally dependency change:** edit `wally.toml` -> run `scripts/sync-packages.ps1`.
+- **Design lock, system milestone, or new game pillar:** update `docs/PROGRESS.md` (keep per-entity grids in `docs/design/content/roster-coverage.md` and deep debates in `docs/design/open-decisions.md`).
 
 ## Stable References (Layer 3)
 

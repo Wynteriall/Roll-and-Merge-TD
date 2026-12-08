@@ -8,6 +8,7 @@ This directory contains the adapted game design for *Roll and Merge TD* on Roblo
 - [Vision, Layout & Controls](./core/vision-and-controls.md) — Grid layout, camera, mobile-first controls, and core remix goal.
 - [Core Economy](./core/economy.md) — Engine (Match Gold) vs. Action (Dice) split and Wave 1 opener.
 - [Board Mechanics](./core/board-mechanics.md) — 3-stacking, 20-unit board cap, peel rerolling, selling, 3D visuals, and Performance Mode.
+- [Field Manual, Testing Sandbox & Combat Telemetry](./core/codex-sandbox-and-telemetry.md) — Zero-guesswork keyword tooltips, searchable Codex/Bestiary, live 3D Unit Skill Preview, full `6×3` Strategy Sandbox, and multi-role `Battle Stats` / `Match Report`.
 
 ### Avatar & Classes
 - [Active Player Avatar](./avatar-and-classes/player-avatar.md) — Grid placement, movement boundaries, dual gameplay role, and design guardrails.
