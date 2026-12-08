@@ -7,16 +7,18 @@ local SelectedTileBar = require("./SelectedTileBar")
 return {
 	vide = Vide,
 	controls = {
-		selectedTile = 1,
+		selectedTile = 3,
 	},
 	story = function(props: { controls: { [string]: any } })
 		local view = Vide.source(HudHelpers.createMockView())
+		local settings = Vide.source(HudHelpers.createMockSettings())
 		local selected = Vide.derive(function(): number?
-			return HudHelpers.readControl(props.controls.selectedTile, 1)
+			return HudHelpers.readControl(props.controls.selectedTile, 3)
 		end)
 		return SelectedTileBar({
 			matchState = view,
 			selectedTile = selected,
+			settings = settings,
 			onMerge = function() end,
 			onPeelReroll = function() end,
 			onSell = function() end,

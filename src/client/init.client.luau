@@ -13,10 +13,12 @@ local BoardVisualController = require("@self/Controllers/BoardVisualController")
 local GridInputController = require("@self/Controllers/GridInputController")
 local HudController = require("@self/Controllers/HudController")
 local MatchStateController = require("@self/Controllers/MatchStateController")
+local SettingsController = require("@self/Controllers/SettingsController")
 
 -- Register game-specific Controllers from ./Controllers/ here in startup order.
 local modules: { { name: string, mod: any } } = {
 	{ name = "MatchStateController", mod = MatchStateController },
+	{ name = "SettingsController", mod = SettingsController },
 	{ name = "ArenaController", mod = ArenaController },
 	{ name = "BoardVisualController", mod = BoardVisualController },
 	{ name = "GridInputController", mod = GridInputController },

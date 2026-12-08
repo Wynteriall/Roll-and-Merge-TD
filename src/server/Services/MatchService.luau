@@ -53,17 +53,23 @@ local function buildSnapshotPayload(state: MatchState): NetTypes.MatchSnapshotPa
 
 	return {
 		Status = state.status,
+		EndReason = state.endReason,
 		Wave = state.wave,
+		MaxWaves = GameConfig.MAX_WAVES,
+		ElapsedSeconds = math.max(0, state.elapsedSeconds),
 		NextWaveCountdown = math.max(0, state.nextWaveCountdown),
+		OverflowCountdown = math.max(0, state.overflowCountdown),
 		Gold = math.max(0, math.floor(state.gold)),
-		LuckyStones = math.max(0, math.floor(state.luckyStones)),
-		StoneGeneratorProgress = math.clamp(state.stoneGeneratorProgress, 0, 0.9999),
-		StoneGenLevel = state.upgrades.StoneGenerator,
+		Dice = math.max(0, math.floor(state.dice)),
+		DiceGeneratorProgress = math.clamp(state.diceGeneratorProgress, 0, 0.9999),
+		DiceGenLevel = state.upgrades.DiceGenerator,
 		SummonOddsLevel = state.upgrades.SummonOdds,
 		BaseDamageLevel = state.upgrades.BaseDamage,
 		HighTierDamageLevel = state.upgrades.HighTierDamage,
 		AliveMobs = #state.enemies,
 		MobCap = GameConfig.MOB_CAP,
+		BoardUnits = MatchLogic.getTotalBoardUnits(state),
+		BoardUnitCap = state.boardUnitCap,
 		Tiles = tileList,
 	}
 end
@@ -131,7 +137,7 @@ local function onHeartbeat(rawDt: number): ()
 	for _, session in pairs(sessions) do
 		local state = session.state
 		if state.status == "Active" then
-			local gainedStones = MatchLogic.tickStoneGenerator(state, dt)
+			local gainedDice = MatchLogic.tickDiceGenerator(state, dt)
 			local step = CombatLogic.stepCombat(state, dt)
 
 			if #step.shots > 0 then
@@ -148,9 +154,10 @@ local function onHeartbeat(rawDt: number): ()
 			end
 
 			session.snapshotAccum += dt
-			local stateChanged = gainedStones > 0
+			local stateChanged = gainedDice > 0
 				or step.waveStarted ~= nil
 				or #step.kills > 0
+				or step.wonNow
 				or step.lostNow
 				or #state.enemies ~= session.lastEnemyCount
 
@@ -248,9 +255,9 @@ function MatchService.Start(): ()
 		end)
 	)
 
-	serviceTrove:Add(NetServer.CraftMythic.On(function(player: Player)
+	serviceTrove:Add(NetServer.CraftChampion.On(function(player: Player)
 		runPlayerAction(player, function(session: PlayerSession)
-			return MatchLogic.craftMythic(session.state)
+			return MatchLogic.craftChampion(session.state)
 		end)
 	end))
 

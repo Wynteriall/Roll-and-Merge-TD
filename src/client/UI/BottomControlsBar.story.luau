@@ -20,7 +20,7 @@ return {
 			matchState = view,
 			upgradesOpen = upgradesOpen,
 			onSummon = function() end,
-			onCraftMythic = function() end,
+			onCraftChampion = function() end,
 			onToggleUpgrades = function()
 				toggled(not toggled())
 			end,

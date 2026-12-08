@@ -9,6 +9,7 @@ This directory contains the adapted game design for *Roll and Merge TD* on Roblo
 - [Core Economy](./core/economy.md) — Engine (Match Gold) vs. Action (Dice) split and Wave 1 opener.
 - [Board Mechanics](./core/board-mechanics.md) — 3-stacking, 20-unit board cap, peel rerolling, selling, 3D visuals, and Performance Mode.
 - [Field Manual, Testing Sandbox & Combat Telemetry](./core/codex-sandbox-and-telemetry.md) — Zero-guesswork keyword tooltips, searchable Codex/Bestiary, live 3D Unit Skill Preview, full `6×3` Strategy Sandbox, and multi-role `Battle Stats` / `Match Report`.
+- [Settings, Accessibility & Performance Mode](./core/settings-and-accessibility.md) — 4-tab player customization (`Display & HUD`, `Accessibility`, `Performance`, `Audio & Controls`), colorblind palettes, presets, and mobile safe-action guards.
 
 ### Avatar & Classes
 - [Active Player Avatar](./avatar-and-classes/player-avatar.md) — Grid placement, movement boundaries, dual gameplay role, and design guardrails.
@@ -18,6 +19,7 @@ This directory contains the adapted game design for *Roll and Merge TD* on Roblo
 - [Wave Structure & Difficulty Scaling](./match-flow/wave-structure.md) — 50-wave match length, 10-wave chapter cadence, and Normal/Hard/Hell escalation.
 - [Telegraphed Boss Chapters](./match-flow/boss-chapters.md) — Early announcements, boss archetypes (Colossus, Blitz, Swarm, Disruptor), boss drops, and counter guardrails.
 - [Bounties & In-Match Missions](./match-flow/bounties-and-missions.md) — Player-spawned escalating bounties and static in-match missions.
+- [End-of-Match Victory, Defeat & Rewards Flow](./match-flow/end-of-match-and-rewards.md) — Wave-50 Victory, partial-loss wave scaling (`5+` threshold), unified `MatchEndOverlay`, and Co-op rematch voting.
 
 ### Units & Meta
 - [World, Tone & Factions](./units-and-meta/world-and-factions.md) — Modern Roblox vs. alien bugs premise, lore-first unit flow, 4 regular Defender factions (Vanguard, Syndicate, Field Ops, Catalyst), and Champion-only Xeno-Lab.

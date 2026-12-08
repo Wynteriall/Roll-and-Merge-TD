@@ -1,31 +1,45 @@
 --!strict
 --#selene: allow(mixed_table)
--- Root Vide 0.4.1 Match HUD composing TopStatusBar, bottom docks, and LossOverlay.
+-- Root Vide 0.4.1 Match HUD composing TopStatusBar, bottom docks, MatchEndOverlay, and SettingsModal.
 
 local Vide = require("@game/ReplicatedStorage/Packages/Vide")
 local Theme = require("@game/ReplicatedStorage/Shared/Devkit/Theme")
 local MatchTypes = require("@game/ReplicatedStorage/Shared/Modules/MatchTypes")
+local PlayerSettings = require("@game/ReplicatedStorage/Shared/Modules/PlayerSettings")
 local MatchStateController = require("../Controllers/MatchStateController")
 local BottomControlsBar = require("./BottomControlsBar")
-local LossOverlay = require("./LossOverlay")
+local MatchEndOverlay = require("./MatchEndOverlay")
 local SelectedTileBar = require("./SelectedTileBar")
+local SettingsModal = require("./SettingsModal")
 local TopStatusBar = require("./TopStatusBar")
 local UpgradesPanel = require("./UpgradesPanel")
 
 type UpgradeTrack = MatchTypes.UpgradeTrack
 type ClientMatchView = MatchStateController.ClientMatchView
+type PlayerSettingsData = PlayerSettings.PlayerSettingsData
+type PerformancePreset = PlayerSettings.PerformancePreset
+type SettingsTab = PlayerSettings.SettingsTab
 
 export type MatchHudProps = {
 	matchState: () -> ClientMatchView,
 	selectedTile: () -> number?,
+	settings: () -> PlayerSettingsData,
+	settingsOpen: () -> boolean,
 	viewportScale: () -> number,
+	fpsPingText: () -> string,
 	onSummon: () -> (),
-	onCraftMythic: () -> (),
+	onCraftChampion: () -> (),
 	onMerge: (number) -> (),
 	onPeelReroll: (number) -> (),
 	onSell: (number) -> (),
 	onPurchaseUpgrade: (UpgradeTrack) -> (),
 	onRestart: () -> (),
+	onToggleSettings: () -> (),
+	onCloseSettings: () -> (),
+	onUpdateSetting: ({ [string]: any }) -> (),
+	onApplyPreset: (PerformancePreset) -> (),
+	onResetSettingsTab: (SettingsTab) -> (),
+	onResetAllSettings: () -> (),
 }
 
 local create = Vide.create
@@ -44,6 +58,9 @@ local function MatchHud(props: MatchHudProps): Frame
 
 		TopStatusBar({
 			matchState = props.matchState,
+			settings = props.settings,
+			fpsPingText = props.fpsPingText,
+			onToggleSettings = props.onToggleSettings,
 		}),
 
 		create("Frame")({
@@ -55,7 +72,7 @@ local function MatchHud(props: MatchHudProps): Frame
 			BackgroundTransparency = 1,
 
 			create("UISizeConstraint")({
-				MaxSize = Vector2.new(780, 320),
+				MaxSize = Vector2.new(820, 320),
 			}),
 
 			create("UIListLayout")({
@@ -69,6 +86,7 @@ local function MatchHud(props: MatchHudProps): Frame
 			SelectedTileBar({
 				matchState = props.matchState,
 				selectedTile = props.selectedTile,
+				settings = props.settings,
 				onMerge = props.onMerge,
 				onPeelReroll = props.onPeelReroll,
 				onSell = props.onSell,
@@ -86,16 +104,27 @@ local function MatchHud(props: MatchHudProps): Frame
 				matchState = props.matchState,
 				upgradesOpen = upgradesOpen,
 				onSummon = props.onSummon,
-				onCraftMythic = props.onCraftMythic,
+				onCraftChampion = props.onCraftChampion,
 				onToggleUpgrades = function()
 					upgradesOpen(not upgradesOpen())
 				end,
 			}),
 		}),
 
-		LossOverlay({
+		MatchEndOverlay({
 			matchState = props.matchState,
+			settings = props.settings,
 			onRestart = props.onRestart,
+		}),
+
+		SettingsModal({
+			visible = props.settingsOpen,
+			settings = props.settings,
+			onClose = props.onCloseSettings,
+			onUpdateSetting = props.onUpdateSetting,
+			onApplyPreset = props.onApplyPreset,
+			onResetTab = props.onResetSettingsTab,
+			onResetAll = props.onResetAllSettings,
 		}),
 	})
 end

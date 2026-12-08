@@ -6,11 +6,19 @@ option WriteValidations = true
 
 enum MatchStatusEnum = {
     Active,
+    Won,
     Lost,
 }
 
+enum MatchEndReasonEnum = {
+    None,
+    VictoryWave50,
+    OverflowCountdown,
+    BossTimer,
+}
+
 enum UpgradeTrackEnum = {
-    StoneGenerator,
+    DiceGenerator,
     SummonOdds,
     BaseDamage,
     HighTierDamage,
@@ -29,7 +37,7 @@ enum UnitIdEnum = {
     LegendaryA,
     LegendaryB,
     LegendaryC,
-    MythicX,
+    ChampionX,
 }
 
 struct MoveOrSwapPayload {
@@ -53,17 +61,23 @@ struct TileSnapshot {
 
 struct MatchSnapshotPayload {
     Status: MatchStatusEnum,
+    EndReason: MatchEndReasonEnum,
     Wave: u16,
+    MaxWaves: u16,
+    ElapsedSeconds: f32,
     NextWaveCountdown: f32,
+    OverflowCountdown: f32,
     Gold: u32,
-    LuckyStones: u32,
-    StoneGeneratorProgress: f32,
-    StoneGenLevel: u8,
+    Dice: u32,
+    DiceGeneratorProgress: f32,
+    DiceGenLevel: u8,
     SummonOddsLevel: u8,
     BaseDamageLevel: u8,
     HighTierDamageLevel: u8,
     AliveMobs: u16,
     MobCap: u16,
+    BoardUnits: u16,
+    BoardUnitCap: u16,
     Tiles: TileSnapshot[],
 }
 
@@ -127,7 +141,7 @@ event SellTileUnit {
     Data: TileIndexPayload,
 }
 
-event CraftMythic {
+event CraftChampion {
     From: Client,
     Type: Reliable,
     Call: SingleSync,

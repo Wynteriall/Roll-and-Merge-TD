@@ -23,11 +23,11 @@
 
 - **1. Core Match Loop & Board** (`P1`)
   `Design: Locked · Code: Prototype · Assets: Placeholder`
-  Strong locked rules; solo Level 0 prototype runs in `src/`, missing Dice/Champion rename, 20-unit cap, Boss Chapters, Bounties, and Missions.
+  Strong locked rules; solo match loop runs in `src/` with `Dice`/`Champion` naming, `20`-unit board cap, `10s` Overflow Countdown, and Wave-50 Victory; still missing Boss Chapters, Bounties, and Missions.
 
 - **2. Units, Enemies & Bosses** (`P1–P3`)
   `Design: Partial · Code: Prototype · Assets: None`
-  `24/24` Defenders drafted, Champions paused at `5/8` concepts, `0` Enemies & `0/8` Bosses designed; code still uses `13` placeholder units (`CommonA`–`MythicX`).
+  `24/24` Defenders drafted, Champions paused at `5/8` concepts, `0` Enemies & `0/8` Bosses designed; code still uses `13` placeholder units (`CommonA`–`ChampionX`).
 
 - **3. Avatar & Classes** (`P1–P2`)
   `Design: Draft · Code: None · Assets: None`
@@ -47,7 +47,7 @@
 
 - **7. Onboarding, UX, Codex & Sandbox** (`P2–P3`)
   `Design: Partial · Code: Prototype · Assets: Placeholder`
-  **Field Manual (Codex), Quick Skill Preview, Testing Sandbox, and Combat Telemetry (`Battle Stats`/`Match Report`) are Locked**; Match HUD prototype exists in Vide. FTUE flow, End-of-Match rewards breakdown, and Settings/Perf Mode are still Missing.
+  **Field Manual (Codex), Quick Skill Preview, Testing Sandbox, Combat Telemetry, End-of-Match Rewards (`MatchEndOverlay`), and 4-Tab Settings & Accessibility (`SettingsModal`) are Locked**; Match HUD + Victory/Defeat + live Settings/Perf Mode are built in Vide. FTUE onboarding flow is still Missing.
 
 - **8. Visuals, Audio & Juice** (`P2–P3`)
   `Design: Missing · Code: Placeholder · Assets: None`
@@ -62,12 +62,10 @@
 ## Top Gap Radar (What We Lack Most)
 
 ### 1. Biggest Unstarted Blind Spots (No Design Doc Yet)
-- **End-of-Match Loop & Rewards Screen** (`P2`) — Victory/Loss pacing, XP/Lobby Gold/Scroll/Dust payouts, play-again vs. return-to-HQ flow.
 - **FTUE / First-Time Player Onboarding** (`P2`) — How a brand-new Roblox player learns Dice vs. Match Gold, 3-stacking, Peel-Rerolling, Avatar dragging, and Boss counters in their first 3 minutes.
-- **Audio, VFX & Combat Feedback Spec** (`P2`) — Hit feedback, merge juice, Boss telegraph warnings, and Performance Mode visual downgrades (zero assets exist yet).
-- **Player Save Schema (`DataService`)** (`P2`) — `DataService.luau` wraps ProfileStore, but `template` is still `{ Version = 1 }` with zero persisted currencies, units, charms, classes, or stats.
+- **Audio, VFX & Combat Feedback Spec** (`P2`) — Hit feedback, merge juice, Boss telegraph warnings, and full audio/art asset list (zero assets exist yet).
+- **Player Save Schema (`DataService`)** (`P2`) — `DataService.luau` wraps ProfileStore, but `template` is still `{ Version = 1 }` with zero persisted currencies, units, charms, classes, settings, or stats.
 - **Lobby Economy & Monetization / Roblox Compliance** (`P3`) — Shop, Battlepass, Cosmetics, Gamepasses, exact Scroll/Gold/Gem sinks, and Roblox Paid Random Items (loot-box odds/regional rules) compliance.
-- **Settings, Accessibility & Mobile Polish** (`P3`) — Performance Mode toggle, audio sliders, damage numbers toggle, mobile safe-area/thumb ergonomics, and reconnect UX.
 
 ### 2. Core Gameplay Content Still Undesigned
 - **Enemies & Bosses (`0/8` Bosses, `0` Enemies)** (`P1`) — Blocking real Wave 1–50 implementation; 6 Enemy Specializations are locked in [Roster Coverage](./design/content/roster-coverage.md), ready for Chapter Enemy/Boss drafting.
@@ -75,29 +73,28 @@
 - **Numeric Balance Pass** (`P1`) — Wave 1–50 HP/Shield curve, Defender DPS/Energy numbers, and the 2 simulation watch-items in [Open Decisions](./design/open-decisions.md).
 
 ### 3. Prototype Code vs. Design Drift (Tech Debt to Clean Before P1)
-- **Stale Terminology in `src/`:** `MatchTypes.luau`, `GameConfig.luau`, `MatchLogic.luau`, `MatchService.luau`, and `blink.blink` still use `LuckyStones`, `StoneGenerator`, and `Mythic` instead of `Dice`, `DiceGenerator`, and `Champion`.
-- **Placeholder Content:** `13` dummy units (`CommonA`–`MythicX`) and `1` dummy recipe; no Damage Types, Shields, Debuffs, Tech Skills/Energy, `20`-unit board cap, or `10s` mob-cap grace timer yet.
+- **Placeholder Content:** `13` dummy units (`CommonA`–`ChampionX`) and `1` dummy recipe; no Damage Types, Shields, Debuffs, or Tech Skills/Energy yet. *(Terminology alignment `Dice`/`DiceGenerator`/`Champion`, `20`-unit board cap, `10s` Overflow Countdown, and Wave-50 Victory are now shipped!)*
 
 ---
 
 ## Pillar 1 — Core Match Loop & Board
 
 - **Grid, Stacking, Board Cap & Rerolling** · `P1 · Core Match`
-  `Design: Locked · Code: Prototype · Assets: Placeholder`
-  Have: `6x3` grid, drag/swap, 3-stacking, merge, peel-reroll, sell in `MatchLogic.luau` + `BoardVisualController.luau`.
-  Lack: `20`-unit board cap, independent per-unit procs in stacks, Performance Mode visuals, and `Dice`/`Champion` rename.
+  `Design: Locked · Code: Built · Assets: Placeholder`
+  Have: `6x3` grid, drag/swap (with Magnetic Snap Assist), 3-stacking, merge, peel-reroll, sell, `20`-unit board cap, `Dice`/`Champion` naming, and 3D Trio vs. SingleCompact Performance visuals in `MatchLogic.luau` + `BoardVisualController.luau`.
+  Lack: Independent per-unit procs in stacks and `Expanded Barracks` Charm cap expansion hook.
   Ref: [Board Mechanics](./design/core/board-mechanics.md) · [Vision & Controls](./design/core/vision-and-controls.md)
 
 - **Core Economy (Match Gold vs. Dice)** · `P1 · Core Match`
-  `Design: Locked · Code: Prototype · Assets: Placeholder`
-  Have: Passive generator + 4 upgrade tracks (`StoneGenerator`, `SummonOdds`, `BaseDamage`, `HighTierDamage`) working in prototype.
-  Lack: Wave 1 opener tuning, Economy Defenders generating Gold/Dice, and `LuckyStones → Dice` code rename.
+  `Design: Locked · Code: Built · Assets: Placeholder`
+  Have: Passive Dice generator + 4 upgrade tracks (`DiceGenerator`, `SummonOdds`, `BaseDamage`, `HighTierDamage`) working in code with aligned `Dice` terminology.
+  Lack: Wave 1 opener tuning and Economy Defenders generating Gold/Dice.
   Ref: [Core Economy](./design/core/economy.md)
 
 - **50-Wave Structure & Loss Conditions** · `P1 · Core Match`
   `Design: Locked · Code: Prototype · Assets: None`
-  Have: Basic endless wave spawner and instant mob-cap (`60`) loss in `CombatLogic.luau`.
-  Lack: 50-wave win condition, 10-wave Chapter cadence, `10s` Mob Cap Overflow Countdown, Boss timer loss, and Normal/Hard/Hell difficulty + Hard Mode Side Dungeon rules.
+  Have: Wave 1–50 cap + Wave-50 Victory state (`VictoryWave50`), `10s` Mob Cap Overflow Countdown (`OverflowCountdown`) with cancel-below-cap recovery, and match clock in `CombatLogic.luau`.
+  Lack: 10-wave Chapter cadence, Boss timer loss trigger, and Normal/Hard/Hell difficulty + Hard Mode Side Dungeon rules.
   Ref: [Wave Structure](./design/match-flow/wave-structure.md)
 
 - **Telegraphed Boss Chapters & Post-Boss Drafts** · `P1 · Core Match`
@@ -251,7 +248,7 @@
 
 - **Match HUD & Mobile Controls** · `P1 · Core Match`
   `Design: Partial · Code: Prototype · Assets: Placeholder`
-  Have: Vide 0.4.1 HUD (`TopStatusBar`, `BottomControlsBar`, `SelectedTileBar`, `UpgradesPanel`, `LossOverlay`) + UI Labs stories + tap-drag grid input.
+  Have: Vide 0.4.1 HUD (`TopStatusBar`, `BottomControlsBar`, `SelectedTileBar`, `UpgradesPanel`, `MatchEndOverlay`, `SettingsModal`) + UI Labs stories + tap-drag grid input with Magnetic Snap Assist, Overflow Countdown banner, Board Unit Cap counter, and Safe-Sell / Legendary Peel confirmation guards.
   Lack: Boss announcement banner, Post-Boss Draft picker modal, Bounty/Mission tracker, Avatar skill button, Champion recipe helper/quick-craft badge, detailed Unit stat inspector with keyword tooltips, and `Battle Stats` drawer toggle.
   Ref: [Client UI Context](../src/client/UI/CONTEXT.md)
 
@@ -261,14 +258,16 @@
   Lack: Guided Wave 1–5 first-run onboarding (tap Summon → 3-stack Merge → Peel-Reroll → drag Avatar → spend Match Gold on Dice Gen) + first Lobby tour.
 
 - **End-of-Match Victory / Defeat & Rewards Flow** · `P2 · Vertical Slice`
-  `Design: Missing · Code: Prototype · Assets: None`
-  Have: Basic `LossOverlay.luau` with instant restart only.
-  Lack: Victory screen, Wave-50 clear celebration, itemized reward breakdown (Lobby Gold, Scrolls, Charm Dust, Quest/Event progress), Match MVP/DPS recap, and Play Again / Return to HQ buttons.
+  `Design: Locked · Code: Built · Assets: Placeholder`
+  Have: Locked end-of-match rules & pure `MatchRewards.luau` calculator (`Wave 5+` anti-suicide threshold, `10/20/30/40` milestones, Wave-50 Victory bonus, `2x` multiplier) + unified `MatchEndOverlay.luau` (`Rewards` & `Match Report` stub tabs, Play Again / Return to HQ) + UI story + unit tests.
+  Lack: `DataService` reward crediting persistence, full P2 Combat Telemetry inside `Match Report`, Co-op squad rematch vote UI, and live Sky-Carrier HQ teleport.
+  Ref: [End-of-Match & Rewards](./design/match-flow/end-of-match-and-rewards.md)
 
 - **Settings, Accessibility & Performance Mode** · `P3 · Soft Launch`
-  `Design: Missing · Code: None · Assets: None`
-  Have: Performance Mode concept noted in [Board Mechanics](./design/core/board-mechanics.md).
-  Lack: Settings menu design (SFX/Music sliders, Performance Mode / VFX reduction, Damage Numbers toggle, Auto-Skip/2x defaults, colorblind-safe damage-type icons).
+  `Design: Locked · Code: Built · Assets: Placeholder`
+  Have: Locked 4-tab customization spec + pure `PlayerSettings.luau` schema/sanitization/palettes/presets + `SettingsController.luau` + interactive `SettingsModal.luau` + live wiring for HUD Scale, Colorblind Palettes, Shape Badges, High-Contrast Text/Grid, Text Size Boost, 3D Trio vs. SingleCompact stacks, Enemy HP Bars, Range Ring, VFX Density, Global Shadows, FPS/Ping overlay, Visual Audio Cues, Magnetic Drag Snap, and Safe-Sell / Legendary Peel guards + UI story + unit tests.
+  Lack: `DataService` cross-session settings persistence and live audio/haptics playback hooks once SFX/music assets land.
+  Ref: [Settings & Accessibility](./design/core/settings-and-accessibility.md)
 
 ---
 
@@ -276,17 +275,17 @@
 
 - **3D Models & Animations (Units, Bugs, Bosses, Arena)** · `P2 · Vertical Slice`
   `Design: Missing · Code: Placeholder · Assets: None`
-  Have: Color-coded primitive blocks in `BoardVisualController.luau` and blocky Roblox art direction in `world-and-factions.md` + `lobby-and-spectating.md`.
+  Have: Color-coded primitive blocks in `BoardVisualController.luau` (with 3D Trio vs. SingleCompact toggle) and blocky Roblox art direction in `world-and-factions.md` + `lobby-and-spectating.md`.
   Lack: Modular blocky character/bug pipeline, rig/animation budget (idle, attack, Tech Skill, walk, death), Boss scale/silhouette standards, and Arena environment theme.
 
 - **Combat VFX, Telegraphs & Game Feel ("Juice")** · `P2 · Vertical Slice`
   `Design: Missing · Code: Prototype · Assets: None`
-  Have: Simple pooled shot beams in `BoardVisualController.luau`.
-  Lack: Distinct `Physical / EMP / Elemental` attack visuals, 6 debuff VFX overlays, 3-stack Merge / Champion summon fanfare, Boss Disruptor/Blitz/Colossus telegraphs, hitstop/popups, and low-end VFX culling.
+  Have: Pooled shot beams in `BoardVisualController.luau` with `Full / Reduced / Minimal` Combat VFX density culling.
+  Lack: Distinct `Physical / EMP / Elemental` attack visuals, 6 debuff VFX overlays, 3-stack Merge / Champion summon fanfare, Boss Disruptor/Blitz/Colossus telegraphs, and hitstop/popups.
 
 - **Audio (SFX, UI Feedback & Music)** · `P2 · Vertical Slice`
   `Design: Missing · Code: None · Assets: None`
-  Have: Empty `assets/audio/.gitkeep`.
+  Have: Empty `assets/audio/.gitkeep` and 5-channel volume/mute mixing helpers in `PlayerSettings.luau`.
   Lack: Sound direction & priority asset list (summon roll, 3-stack merge chime, Legendary/Champion stinger, peel-reroll, upgrade click, weapon/element hits, Boss alarm, Lobby vs. Combat vs. Boss music loops).
 
 - **UI Art, Icons & Branding** · `P3 · Soft Launch`
@@ -300,14 +299,14 @@
 
 - **Engineering, Perf Audits & CI/Verify Tooling** · `P1 · Core Match`
   `Design: Locked · Code: Built · Assets: N/A`
-  Have: `scripts/verify.ps1`, `scripts/build-release.ps1`, `darklua.release.json`, `PerfMonitor`, `PerfBudget`, `WorldAuditCore`, Blink networking, and offline Lune/frktest unit tests (`4` spec suites).
+  Have: `scripts/verify.ps1`, `scripts/build-release.ps1`, `darklua.release.json`, `PerfMonitor`, `PerfBudget`, `WorldAuditCore`, Blink networking, and offline Lune/frktest unit tests (`6` spec suites, `30` tests).
   Lack: Automated integration tests for multi-player/combat abilities as P1 systems land.
   Ref: [Coding Standards](../CODING_STANDARDS.md) · [Repo Context](../CONTEXT.md)
 
 - **Player Persistence & Save Schema (`DataService`)** · `P2 · Vertical Slice`
   `Design: Missing · Code: Scaffold · Assets: N/A`
   Have: `DataService.luau` wrapping `ProfileStore` with Studio mock, session locking, and reconcile.
-  Lack: Actual player profile schema (currencies, owned units/levels, 3 Charm sheets + pity/wishlist counters, classes, quests, AFK timestamp, breach highest deck, settings, version migration tests).
+  Lack: Actual player profile schema (currencies, owned units/levels, 3 Charm sheets + pity/wishlist counters, classes, quests, AFK timestamp, breach highest deck, `PlayerSettings` persistence, version migration tests).
   Ref: [DataService](../src/server/Devkit/DataService.luau)
 
 - **Matchmaking, Sub-Place Teleport & Server Architecture** · `P2 · Vertical Slice`
@@ -328,7 +327,7 @@ Use this section to park raw ideas, debate missing pillars, or propose new featu
 
 ### Ready to Discuss Next (Suggested Picks)
 - **Idea / Gap 1:** **Enemies & Bosses (`P1` Blocker)** — 6 Enemy Specializations locked; draft Chapter 1–4 Enemies, Mini-Bosses, and Bosses so Wave 1–50 can be balanced and coded.
-- **Idea / Gap 2:** **End-of-Match Loop & FTUE Onboarding (`P2` Retention Core)** — Define what happens in a player's first 3 minutes and what reward loop keeps them hitting "Play Again".
+- **Idea / Gap 2:** **FTUE Onboarding (`P2` Retention Core)** — Define what happens in a brand-new player's first 3 minutes (guided Wave 1–5 prompts + first Sky-Carrier HQ tour).
 - **Idea / Gap 3:** **Audio / VFX / Visual Juice & Art Direction (`P2` Identity)** — Define minimum viable "feel" (merge/summon feedback, Boss alarms, unit/bug visual pipeline) so the game looks and feels alive on mobile.
 - **Idea / Gap 4:** **Lobby Economy, Shop & Monetization (`P3` Sustainability)** — Unify Match Rewards → Lobby Gold / Scrolls / Dust / Gems → Shop / Battlepass / Cosmetics while staying F2P-friendly and Roblox-policy compliant.
 

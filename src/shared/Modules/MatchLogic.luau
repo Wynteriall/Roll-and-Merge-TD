@@ -110,16 +110,20 @@ function MatchLogic.createInitialState(): MatchState
 	local tiles: { [number]: TileState? } = {}
 	return {
 		status = "Active",
+		endReason = "None",
 		wave = 0,
+		elapsedSeconds = 0,
 		nextWaveCountdown = GameConfig.INITIAL_WAVE_PREP_SECONDS,
+		overflowCountdown = 0,
 		pendingWaveSpawns = 0,
 		spawnCooldown = 0,
 		nextEnemyId = 1,
 		gold = GameConfig.STARTING_GOLD,
-		luckyStones = GameConfig.STARTING_LUCKY_STONES,
-		stoneGeneratorProgress = 0,
+		dice = GameConfig.STARTING_DICE,
+		diceGeneratorProgress = 0,
+		boardUnitCap = GameConfig.BOARD_UNIT_CAP,
 		upgrades = {
-			StoneGenerator = 1,
+			DiceGenerator = 1,
 			SummonOdds = 1,
 			BaseDamage = 1,
 			HighTierDamage = 1,
@@ -133,20 +137,35 @@ function MatchLogic.resetMatchState(): MatchState
 	return MatchLogic.createInitialState()
 end
 
-function MatchLogic.tickStoneGenerator(state: MatchState, dt: number): number
+function MatchLogic.tickDiceGenerator(state: MatchState, dt: number): number
 	if state.status ~= "Active" or dt <= 0 then
 		return 0
 	end
-	local rate = GameConfig.getStoneGeneratorRate(state.upgrades.StoneGenerator)
-	local nextProgress = state.stoneGeneratorProgress + dt * rate
+	local rate = GameConfig.getDiceGeneratorRate(state.upgrades.DiceGenerator)
+	local nextProgress = state.diceGeneratorProgress + dt * rate
 	local gained = math.floor(nextProgress)
 	if gained > 0 then
-		state.luckyStones += gained
-		state.stoneGeneratorProgress = nextProgress - gained
+		state.dice += gained
+		state.diceGeneratorProgress = nextProgress - gained
 	else
-		state.stoneGeneratorProgress = nextProgress
+		state.diceGeneratorProgress = nextProgress
 	end
 	return gained
+end
+
+function MatchLogic.getTotalBoardUnits(state: MatchReadView): number
+	local total = 0
+	for i = 1, GameConfig.GRID_SIZE do
+		local tile = state.tiles[i]
+		if tile ~= nil and tile.count > 0 then
+			total += tile.count
+		end
+	end
+	return total
+end
+
+function MatchLogic.hasBoardUnitCapSpace(state: MatchReadView): boolean
+	return MatchLogic.getTotalBoardUnits(state) < state.boardUnitCap
 end
 
 function MatchLogic.isBoardFull(state: MatchReadView): boolean
@@ -162,7 +181,7 @@ function MatchLogic.hasAnySummonSlot(state: MatchReadView): boolean
 		if tile ~= nil then
 			local unitId: UnitId = tile.unitId
 			local def = GameConfig.getUnitDef(unitId)
-			if def.rarity ~= "Mythic" and tile.count < def.maxStack then
+			if def.rarity ~= "Champion" and tile.count < def.maxStack then
 				return true
 			end
 		end
@@ -174,7 +193,10 @@ function MatchLogic.canSummon(state: MatchReadView): boolean
 	if state.status ~= "Active" then
 		return false
 	end
-	if state.luckyStones < GameConfig.SUMMON_COST then
+	if state.dice < GameConfig.SUMMON_COST then
+		return false
+	end
+	if not MatchLogic.hasBoardUnitCapSpace(state) then
 		return false
 	end
 	return MatchLogic.hasAnySummonSlot(state)
@@ -184,8 +206,11 @@ function MatchLogic.summon(state: MatchState, rng: RngFn?): ActionResult
 	if state.status ~= "Active" then
 		return fail("MatchNotActive")
 	end
-	if state.luckyStones < GameConfig.SUMMON_COST then
-		return fail("InsufficientLuckyStones")
+	if state.dice < GameConfig.SUMMON_COST then
+		return fail("InsufficientDice")
+	end
+	if not MatchLogic.hasBoardUnitCapSpace(state) then
+		return fail("BoardUnitCapReached")
 	end
 	if not MatchLogic.hasAnySummonSlot(state) then
 		return fail("BoardFull")
@@ -198,7 +223,7 @@ function MatchLogic.summon(state: MatchState, rng: RngFn?): ActionResult
 		return fail("NoSlotForRolledUnit")
 	end
 
-	state.luckyStones -= GameConfig.SUMMON_COST
+	state.dice -= GameConfig.SUMMON_COST
 	return succeed(placedIdx, unitId)
 end
 
@@ -330,7 +355,7 @@ function MatchLogic.canPeelRerollTile(state: MatchReadView, tileIdx: number): bo
 	local unitId: UnitId = tile.unitId
 	local def = GameConfig.getUnitDef(unitId)
 	local cost = GameConfig.PEEL_REROLL_COST_BY_RARITY[def.rarity]
-	if cost == nil or state.luckyStones < cost then
+	if cost == nil or state.dice < cost then
 		return false
 	end
 	if tile.count >= 2 and MatchLogic.isBoardFull(state) then
@@ -355,8 +380,8 @@ function MatchLogic.peelRerollTile(state: MatchState, tileIdx: number, rng: RngF
 	if cost == nil then
 		return fail("CannotRerollRarity")
 	end
-	if state.luckyStones < cost then
-		return fail("InsufficientLuckyStones")
+	if state.dice < cost then
+		return fail("InsufficientDice")
 	end
 	if tile.count >= 2 and MatchLogic.isBoardFull(state) then
 		return fail("BoardFullForPeel")
@@ -368,7 +393,7 @@ function MatchLogic.peelRerollTile(state: MatchState, tileIdx: number, rng: RngF
 	end
 	local chosenUnit: UnitId = nextUnit
 
-	state.luckyStones -= cost
+	state.dice -= cost
 
 	if tile.count == 1 then
 		tile.unitId = chosenUnit
@@ -396,7 +421,7 @@ function MatchLogic.sellTileUnit(state: MatchState, tileIdx: number): ActionResu
 	local unitId: UnitId = tile.unitId
 	local def = GameConfig.getUnitDef(unitId)
 	local refund = GameConfig.SELL_REFUND_BY_RARITY[def.rarity]
-	state.luckyStones += refund
+	state.dice += refund
 
 	tile.count -= 1
 	if tile.count <= 0 then
@@ -415,9 +440,9 @@ local function findUnitTile(tiles: { [number]: TileState? }, targetUnitId: UnitI
 	return nil
 end
 
-function MatchLogic.getMythicRecipeStatus(state: MatchReadView): { [UnitId]: boolean }
+function MatchLogic.getChampionRecipeStatus(state: MatchReadView): { [UnitId]: boolean }
 	local present: { [UnitId]: boolean } = {}
-	local recipe = GameConfig.getMythicRecipe()
+	local recipe = GameConfig.getChampionRecipe()
 	for i = 1, #recipe do
 		local ingredient: UnitId = recipe[i]
 		present[ingredient] = findUnitTile(state.tiles, ingredient) ~= nil
@@ -425,11 +450,11 @@ function MatchLogic.getMythicRecipeStatus(state: MatchReadView): { [UnitId]: boo
 	return present
 end
 
-function MatchLogic.canCraftMythic(state: MatchReadView): boolean
+function MatchLogic.canCraftChampion(state: MatchReadView): boolean
 	if state.status ~= "Active" then
 		return false
 	end
-	local recipe = GameConfig.getMythicRecipe()
+	local recipe = GameConfig.getChampionRecipe()
 	for i = 1, #recipe do
 		local ingredient: UnitId = recipe[i]
 		if findUnitTile(state.tiles, ingredient) == nil then
@@ -439,12 +464,12 @@ function MatchLogic.canCraftMythic(state: MatchReadView): boolean
 	return true
 end
 
-function MatchLogic.craftMythic(state: MatchState): ActionResult
+function MatchLogic.craftChampion(state: MatchState): ActionResult
 	if state.status ~= "Active" then
 		return fail("MatchNotActive")
 	end
 
-	local recipe = GameConfig.getMythicRecipe()
+	local recipe = GameConfig.getChampionRecipe()
 	local ingredientTiles: { number } = table.create(#recipe) :: { number }
 	for i = 1, #recipe do
 		local ingredient: UnitId = recipe[i]
@@ -455,7 +480,7 @@ function MatchLogic.craftMythic(state: MatchState): ActionResult
 		ingredientTiles[i] = foundIdx
 	end
 
-	-- Recipe[1] is LegendaryA: MythicX replaces that tile while other ingredients peel 1 copy
+	-- Recipe[1] is LegendaryA: ChampionX replaces that tile while other ingredients peel 1 copy
 	local spawnTileIdx = ingredientTiles[1]
 	for i = 2, #ingredientTiles do
 		local idx = ingredientTiles[i]
@@ -468,18 +493,18 @@ function MatchLogic.craftMythic(state: MatchState): ActionResult
 		end
 	end
 
-	local mythicUnit: UnitId = GameConfig.getMythicResultUnit()
+	local championUnit: UnitId = GameConfig.getChampionResultUnit()
 	state.tiles[spawnTileIdx] = {
-		unitId = mythicUnit,
+		unitId = championUnit,
 		count = 1,
 		attackCooldown = 0,
 	}
-	return succeed(spawnTileIdx, mythicUnit)
+	return succeed(spawnTileIdx, championUnit)
 end
 
 function MatchLogic.getUpgradeLevel(state: MatchReadView, track: UpgradeTrack): number?
-	if track == "StoneGenerator" then
-		return state.upgrades.StoneGenerator
+	if track == "DiceGenerator" then
+		return state.upgrades.DiceGenerator
 	elseif track == "SummonOdds" then
 		return state.upgrades.SummonOdds
 	elseif track == "BaseDamage" then
@@ -491,8 +516,8 @@ function MatchLogic.getUpgradeLevel(state: MatchReadView, track: UpgradeTrack): 
 end
 
 local function setUpgradeLevel(state: MatchState, track: UpgradeTrack, level: number): ()
-	if track == "StoneGenerator" then
-		state.upgrades.StoneGenerator = level
+	if track == "DiceGenerator" then
+		state.upgrades.DiceGenerator = level
 	elseif track == "SummonOdds" then
 		state.upgrades.SummonOdds = level
 	elseif track == "BaseDamage" then
@@ -518,7 +543,7 @@ function MatchLogic.canPurchaseUpgrade(state: MatchReadView, track: UpgradeTrack
 	if currency == "Gold" then
 		return state.gold >= cost
 	end
-	return state.luckyStones >= cost
+	return state.dice >= cost
 end
 
 function MatchLogic.purchaseUpgrade(state: MatchState, track: UpgradeTrack): ActionResult
@@ -541,10 +566,10 @@ function MatchLogic.purchaseUpgrade(state: MatchState, track: UpgradeTrack): Act
 		end
 		state.gold -= cost
 	else
-		if state.luckyStones < cost then
-			return fail("InsufficientLuckyStones")
+		if state.dice < cost then
+			return fail("InsufficientDice")
 		end
-		state.luckyStones -= cost
+		state.dice -= cost
 	end
 
 	setUpgradeLevel(state, track, currentLevel + 1)
