@@ -50,6 +50,7 @@ return {
 			onPeelReroll = function() end,
 			onSell = function() end,
 			onPurchaseUpgrade = function() end,
+			onSelectDraftPick = function() end,
 			onRestart = function() end,
 			onReturnToLobby = function() end,
 			onToggleSettings = function()

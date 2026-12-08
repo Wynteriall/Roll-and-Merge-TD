@@ -19,6 +19,7 @@ local SessionController = require("./SessionController")
 
 type MatchStatus = MatchTypes.MatchStatus
 type MatchEndReason = MatchTypes.MatchEndReason
+type BossArchetype = MatchTypes.BossArchetype
 type UnitId = MatchTypes.UnitId
 type UpgradeTrack = MatchTypes.UpgradeTrack
 type UpgradeLevels = MatchTypes.UpgradeLevels
@@ -41,6 +42,14 @@ export type ClientMatchView = {
 	endReason: MatchEndReason,
 	wave: number,
 	maxWaves: number,
+	chapter: number,
+	upcomingBossArchetype: BossArchetype,
+	upcomingBossWave: number,
+	bossTimerRemaining: number,
+	bossTimerMax: number,
+	draftActive: boolean,
+	draftRemainingSeconds: number,
+	draftChoices: { UnitId },
 	elapsedSeconds: number,
 	nextWaveCountdown: number,
 	overflowCountdown: number,
@@ -85,6 +94,14 @@ local function createDefaultView(): ClientMatchView
 		endReason = "None",
 		wave = 0,
 		maxWaves = GameConfig.MAX_WAVES,
+		chapter = 1,
+		upcomingBossArchetype = GameConfig.CHAPTER_ARCHETYPES[1],
+		upcomingBossWave = GameConfig.CHAPTER_SIZE,
+		bossTimerRemaining = 0,
+		bossTimerMax = 0,
+		draftActive = false,
+		draftRemainingSeconds = 0,
+		draftChoices = {},
 		elapsedSeconds = 0,
 		nextWaveCountdown = GameConfig.INITIAL_WAVE_PREP_SECONDS,
 		overflowCountdown = 0,
@@ -161,12 +178,26 @@ local function applySnapshot(payload: NetTypes.MatchSnapshotPayload): ()
 
 	local status: MatchStatus = payload.Status
 	local endReason: MatchEndReason = payload.EndReason
+	local upcomingBossArchetype: BossArchetype = payload.UpcomingBossArchetype
+	local draftChoices: { UnitId } = {}
+	for i = 1, #payload.DraftChoices do
+		local uid: UnitId = payload.DraftChoices[i]
+		draftChoices[i] = uid
+	end
 	local nextView: ClientMatchView = {
 		synced = true,
 		status = status,
 		endReason = endReason,
 		wave = payload.Wave,
 		maxWaves = payload.MaxWaves,
+		chapter = payload.Chapter,
+		upcomingBossArchetype = upcomingBossArchetype,
+		upcomingBossWave = payload.UpcomingBossWave,
+		bossTimerRemaining = payload.BossTimerRemaining,
+		bossTimerMax = payload.BossTimerMax,
+		draftActive = payload.DraftActive,
+		draftRemainingSeconds = payload.DraftRemainingSeconds,
+		draftChoices = draftChoices,
 		elapsedSeconds = payload.ElapsedSeconds,
 		nextWaveCountdown = payload.NextWaveCountdown,
 		overflowCountdown = payload.OverflowCountdown,
@@ -293,6 +324,12 @@ function MatchStateController.purchaseUpgrade(track: UpgradeTrack): ()
 	})
 end
 
+function MatchStateController.selectDraftPick(choiceIndex: number): ()
+	NetClient.SelectDraftPick.Fire({
+		ChoiceIndex = choiceIndex,
+	})
+end
+
 function MatchStateController.restartMatch(): ()
 	MatchStateController.selectedTileAtom(nil)
 	MatchStateController.setDragState(nil, nil)
@@ -374,6 +411,7 @@ if __STUDIO_DEV__ ~= false and RunService:IsStudio() then
 		peelRerollTile = MatchStateController.peelRerollTile,
 		sellTileUnit = MatchStateController.sellTileUnit,
 		purchaseUpgrade = MatchStateController.purchaseUpgrade,
+		selectDraftPick = MatchStateController.selectDraftPick,
 		restartMatch = MatchStateController.restartMatch,
 	})
 end

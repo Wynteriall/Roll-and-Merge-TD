@@ -1,0 +1,25 @@
+--!strict
+
+local Vide = require("@game/ReplicatedStorage/Packages/Vide")
+local HudHelpers = require("./HudHelpers")
+local PostBossDraftModal = require("./PostBossDraftModal")
+
+return {
+	vide = Vide,
+	controls = {
+		remainingSeconds = 12,
+	},
+	story = function(props: { controls: { [string]: any } })
+		local stateDerived = Vide.derive(function()
+			local mock = HudHelpers.createMockView()
+			mock.draftActive = true
+			mock.draftRemainingSeconds = HudHelpers.readControl(props.controls.remainingSeconds, 12)
+			mock.draftChoices = { "C2_Marksman", "C4_Scatter", "C6_Coolant" }
+			return mock
+		end)
+		return PostBossDraftModal({
+			matchState = stateDerived,
+			onSelectDraftPick = function(_idx: number) end,
+		})
+	end,
+}

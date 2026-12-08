@@ -41,6 +41,15 @@ export type MatchStatus = "Active" | "Won" | "Lost"
 
 export type MatchEndReason = "None" | "VictoryWave50" | "OverflowCountdown" | "BossTimer"
 
+export type BossArchetype = "None" | "Colossus" | "Blitz" | "Swarm" | "Disruptor"
+
+export type PostBossDraftState = {
+	chapter: number,
+	choices: { UnitId },
+	remainingSeconds: number,
+	upcomingBossArchetype: BossArchetype,
+}
+
 export type BoardSide = "Active" | "Dormant"
 
 export type RgbColor = {
@@ -194,6 +203,10 @@ export type EnemyState = {
 	totalDistanceTraveled: number,
 	killGold: number,
 	isBoss: boolean,
+	isMiniBoss: boolean?,
+	isChapterBoss: boolean?,
+	bossArchetype: BossArchetype?,
+	disruptorCooldown: number?,
 	specialization: EnemySpecialization,
 	debuffs: EnemyDebuffState,
 }
@@ -230,6 +243,9 @@ export type CombatStepResult = {
 	goldProcs: { GoldProcEvent },
 	waveStarted: number?,
 	waveGoldAwarded: number,
+	miniBossRewardUnitId: UnitId?,
+	miniBossBonusDice: number,
+	chapterBossDefeated: number?,
 	wonNow: boolean,
 	lostNow: boolean,
 }
@@ -238,6 +254,13 @@ export type MatchState = {
 	status: MatchStatus,
 	endReason: MatchEndReason,
 	wave: number,
+	chapter: number,
+	upcomingBossArchetype: BossArchetype,
+	upcomingBossWave: number,
+	activeBossEnemyId: number?,
+	bossTimerRemaining: number,
+	bossTimerMax: number,
+	pendingDraft: PostBossDraftState?,
 	elapsedSeconds: number,
 	nextWaveCountdown: number,
 	pendingWaveSpawns: number,

@@ -7,8 +7,10 @@ local Theme = require("@game/ReplicatedStorage/Shared/Devkit/Theme")
 local MatchTypes = require("@game/ReplicatedStorage/Shared/Modules/MatchTypes")
 local PlayerSettings = require("@game/ReplicatedStorage/Shared/Modules/PlayerSettings")
 local MatchStateController = require("../Controllers/MatchStateController")
+local BossWarningBanner = require("./BossWarningBanner")
 local BottomControlsBar = require("./BottomControlsBar")
 local MatchEndOverlay = require("./MatchEndOverlay")
+local PostBossDraftModal = require("./PostBossDraftModal")
 local SelectedTileBar = require("./SelectedTileBar")
 local SettingsModal = require("./SettingsModal")
 local TopStatusBar = require("./TopStatusBar")
@@ -32,6 +34,7 @@ export type MatchHudProps = {
 	onPeelReroll: (number) -> (),
 	onSell: (number) -> (),
 	onPurchaseUpgrade: (UpgradeTrack) -> (),
+	onSelectDraftPick: (number) -> (),
 	onRestart: () -> (),
 	onReturnToLobby: () -> (),
 	onToggleSettings: () -> (),
@@ -62,6 +65,15 @@ local function MatchHud(props: MatchHudProps): Frame
 			fpsPingText = props.fpsPingText,
 			onToggleSettings = props.onToggleSettings,
 			onReturnToLobby = props.onReturnToLobby,
+		}),
+
+		BossWarningBanner({
+			matchState = props.matchState,
+		}),
+
+		PostBossDraftModal({
+			matchState = props.matchState,
+			onSelectDraftPick = props.onSelectDraftPick,
 		}),
 
 		create("Frame")({

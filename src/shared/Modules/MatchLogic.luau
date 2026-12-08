@@ -183,12 +183,36 @@ function MatchLogic.markAurasDirty(state: MatchState): ()
 	state.aurasDirty = true
 end
 
+function MatchLogic.placeUnitOrGrantDice(
+	state: MatchState,
+	unitId: UnitId,
+	fallbackDice: number
+): number?
+	local cap = if state.boardUnitCap > 0 then state.boardUnitCap else GameConfig.BOARD_UNIT_CAP
+	if MatchLogic.getTotalBoardUnits(state) < cap then
+		local placedIdx = placeUnitAutoStack(state, unitId)
+		if placedIdx ~= nil then
+			state.aurasDirty = true
+			return placedIdx
+		end
+	end
+	state.dice += math.max(0, fallbackDice)
+	return nil
+end
+
 function MatchLogic.createInitialState(): MatchState
 	local tiles: { [number]: TileState? } = {}
 	return {
 		status = "Active",
 		endReason = "None",
 		wave = 0,
+		chapter = 1,
+		upcomingBossArchetype = GameConfig.CHAPTER_ARCHETYPES[1],
+		upcomingBossWave = GameConfig.CHAPTER_SIZE,
+		activeBossEnemyId = nil,
+		bossTimerRemaining = 0,
+		bossTimerMax = 0,
+		pendingDraft = nil,
 		elapsedSeconds = 0,
 		nextWaveCountdown = GameConfig.INITIAL_WAVE_PREP_SECONDS,
 		pendingWaveSpawns = 0,

@@ -53,6 +53,62 @@ GameConfig.BOSS_WAVE_INTERVAL = 5
 GameConfig.BOSS_HP_MULT = 3.2
 GameConfig.BOSS_SHIELD_RATIO = 0.6
 
+-- Boss Chapter & Post-Boss Draft constants
+GameConfig.CHAPTER_SIZE = 10
+GameConfig.CHAPTER_BOSS_TIMER_SECONDS = 45
+GameConfig.POST_BOSS_DRAFT_TIMEOUT_SECONDS = 15
+GameConfig.POST_BOSS_DRAFT_CHOICES = 3
+GameConfig.CHAPTER_BOSS_KILL_GOLD_BASE = 80
+GameConfig.CHAPTER_BOSS_KILL_DICE_BASE = 15
+GameConfig.DISRUPTOR_SILENCE_INTERVAL = 5.0
+GameConfig.DISRUPTOR_SILENCE_DURATION = 2.5
+GameConfig.SWARM_BOSS_ADD_COUNT = 3
+
+local CHAPTER_ARCHETYPES: { MatchTypes.BossArchetype } = {
+	"Colossus",
+	"Blitz",
+	"Swarm",
+	"Disruptor",
+	"Colossus",
+}
+table.freeze(CHAPTER_ARCHETYPES)
+GameConfig.CHAPTER_ARCHETYPES = CHAPTER_ARCHETYPES
+
+GameConfig.BOSS_ARCHETYPE_STATS = table.freeze({
+	Colossus = table.freeze({
+		title = "Colossus Dreadnought",
+		hpMult = 4.8,
+		speedMult = 0.85,
+		shieldRatio = 0.70,
+		timerSeconds = 45,
+		counterHint = "Counter: Boss Killers, Wounded & Acid shred",
+	}),
+	Blitz = table.freeze({
+		title = "Blitz Stalker",
+		hpMult = 2.8,
+		speedMult = 1.55,
+		shieldRatio = 0.40,
+		timerSeconds = 40,
+		counterHint = "Counter: Cryo Chill/Freeze, Stun & Root",
+	}),
+	Swarm = table.freeze({
+		title = "Swarm Broodmother",
+		hpMult = 3.5,
+		speedMult = 1.0,
+		shieldRatio = 0.55,
+		timerSeconds = 45,
+		counterHint = "Counter: Splash AoE & high Attack Speed",
+	}),
+	Disruptor = table.freeze({
+		title = "Disruptor Nullifier",
+		hpMult = 3.8,
+		speedMult = 1.0,
+		shieldRatio = 0.65,
+		timerSeconds = 45,
+		counterHint = "Counter: Zero-Energy units & Avatar cleanse",
+	}),
+})
+
 -- Combat constants
 GameConfig.EMP_SHIELD_BONUS_DEFAULT = 2.0
 GameConfig.WOUNDED_PHYSICAL_AMP_PER_STACK = 0.15

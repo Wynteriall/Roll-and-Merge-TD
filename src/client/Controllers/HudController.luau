@@ -179,6 +179,7 @@ function HudController.Start(): ()
 			onPurchaseUpgrade = function(track: UpgradeTrack)
 				MatchStateController.purchaseUpgrade(track)
 			end,
+			onSelectDraftPick = MatchStateController.selectDraftPick,
 			onRestart = MatchStateController.restartMatch,
 			onReturnToLobby = SessionController.requestReturnToLobby,
 			onToggleSettings = SettingsController.toggleOpen,

@@ -2,6 +2,7 @@
 -- Pure deterministic 3-damage-type combat engine, wave spawner, Tech Skills,
 -- debuff/aura simulation, and 10s Mob Cap overflow loss logic.
 
+local ChapterLogic = require("./ChapterLogic")
 local GameConfig = require("./GameConfig")
 local MatchTypes = require("./MatchTypes")
 local TrackGeometry = require("./TrackGeometry")
@@ -46,6 +47,9 @@ local function makeEmptyResult(): CombatStepResult
 		goldProcs = {},
 		waveStarted = nil,
 		waveGoldAwarded = 0,
+		miniBossRewardUnitId = nil,
+		miniBossBonusDice = 0,
+		chapterBossDefeated = nil,
 		wonNow = false,
 		lostNow = false,
 	}
@@ -455,11 +459,33 @@ end
 
 local function spawnOneEnemy(state: MatchState): ()
 	local baseHp = GameConfig.getWaveEnemyHp(state.wave)
-	local isBoss = (state.wave % GameConfig.BOSS_WAVE_INTERVAL == 0)
+	local isChapterBoss = (state.wave > 0)
+		and (state.wave % GameConfig.CHAPTER_SIZE == 0)
 		and (state.spawnedInWave == GameConfig.ENEMIES_PER_WAVE)
-	local maxHp = if isBoss then math.floor(baseHp * GameConfig.BOSS_HP_MULT) else baseHp
+	local isMiniBoss = not isChapterBoss
+		and (state.wave > 0)
+		and (state.wave % GameConfig.BOSS_WAVE_INTERVAL == 0)
+		and (state.spawnedInWave == GameConfig.ENEMIES_PER_WAVE)
+	local isBoss = isChapterBoss or isMiniBoss
+
+	local maxHp = baseHp
 	local maxShield = 0
-	if isBoss then
+	local baseSpeed = GameConfig.ENEMY_BASE_SPEED
+	local bossArchetype: MatchTypes.BossArchetype = "None"
+	local disruptorCooldown = 0
+
+	if isChapterBoss then
+		local chapter = ChapterLogic.getChapterForWave(state.wave)
+		bossArchetype = ChapterLogic.getChapterArchetype(chapter)
+		local stats = ChapterLogic.getArchetypeStats(bossArchetype)
+		maxHp = math.floor(baseHp * stats.hpMult)
+		maxShield = math.floor(maxHp * stats.shieldRatio)
+		baseSpeed = GameConfig.ENEMY_BASE_SPEED * stats.speedMult
+		if bossArchetype == "Disruptor" then
+			disruptorCooldown = GameConfig.DISRUPTOR_SILENCE_INTERVAL
+		end
+	elseif isMiniBoss then
+		maxHp = math.floor(baseHp * GameConfig.BOSS_HP_MULT)
 		maxShield = math.floor(maxHp * GameConfig.BOSS_SHIELD_RATIO)
 	elseif state.wave >= GameConfig.SHIELD_START_WAVE and (state.spawnedInWave % 3 == 0) then
 		maxShield = math.floor(maxHp * GameConfig.SHIELD_HP_RATIO)
@@ -471,15 +497,54 @@ local function spawnOneEnemy(state: MatchState): ()
 		maxHp = maxHp,
 		shield = maxShield,
 		maxShield = maxShield,
-		baseSpeed = GameConfig.ENEMY_BASE_SPEED,
+		baseSpeed = baseSpeed,
 		totalDistanceTraveled = 0,
 		killGold = GameConfig.getEnemyKillGold(state.wave),
 		isBoss = isBoss,
+		isMiniBoss = isMiniBoss,
+		isChapterBoss = isChapterBoss,
+		bossArchetype = bossArchetype,
+		disruptorCooldown = disruptorCooldown,
 		specialization = if maxShield > 0 then "Shielded" else "Basic",
 		debuffs = CombatLogic.createEnemyDebuffs(),
 	}
 	state.nextEnemyId += 1
 	table.insert(state.enemies, enemy)
+
+	if isChapterBoss then
+		local stats = ChapterLogic.getArchetypeStats(bossArchetype)
+		state.activeBossEnemyId = enemy.id
+		state.bossTimerRemaining = stats.timerSeconds
+		state.bossTimerMax = stats.timerSeconds
+
+		if bossArchetype == "Swarm" then
+			local addHp = math.max(10, math.floor(baseHp * 0.45))
+			for a = 1, GameConfig.SWARM_BOSS_ADD_COUNT do
+				local addEnemy: EnemyState = {
+					id = state.nextEnemyId,
+					hp = addHp,
+					maxHp = addHp,
+					shield = 0,
+					maxShield = 0,
+					baseSpeed = GameConfig.ENEMY_BASE_SPEED * 1.25,
+					totalDistanceTraveled = a * 1.5,
+					killGold = math.max(
+						1,
+						math.floor(GameConfig.getEnemyKillGold(state.wave) * 0.5)
+					),
+					isBoss = false,
+					isMiniBoss = false,
+					isChapterBoss = false,
+					bossArchetype = "None",
+					disruptorCooldown = 0,
+					specialization = "Runner",
+					debuffs = CombatLogic.createEnemyDebuffs(),
+				}
+				state.nextEnemyId += 1
+				table.insert(state.enemies, addEnemy)
+			end
+		end
+	end
 end
 
 local function compactAliveEnemies(enemies: { EnemyState }): ()
@@ -906,6 +971,25 @@ function CombatLogic.applyTypedDamage(
 			enemyId = enemy.id,
 			goldAwarded = enemy.killGold,
 		})
+
+		if enemy.isMiniBoss then
+			local unitId, bonusDice = ChapterLogic.grantMiniBossEnhancedPull(state, rng)
+			result.miniBossRewardUnitId = unitId :: UnitId?
+			result.miniBossBonusDice += bonusDice
+		elseif enemy.isChapterBoss then
+			local defeatedChapter = ChapterLogic.getChapterForWave(state.wave)
+			state.gold += GameConfig.CHAPTER_BOSS_KILL_GOLD_BASE * defeatedChapter
+			state.dice += GameConfig.CHAPTER_BOSS_KILL_DICE_BASE
+			if state.activeBossEnemyId == enemy.id then
+				state.activeBossEnemyId = nil
+				state.bossTimerRemaining = 0
+				state.bossTimerMax = 0
+			end
+			result.chapterBossDefeated = defeatedChapter
+			if state.wave < GameConfig.MAX_WAVES then
+				ChapterLogic.openPostBossDraft(state, defeatedChapter, rng)
+			end
+		end
 	end
 
 	return appliedDamage, isCrit
@@ -1012,9 +1096,15 @@ function CombatLogic.stepCombat(state: MatchState, dt: number, rng: RngFn?): Com
 
 	state.elapsedSeconds += dt
 
-	-- 1. Recompute cached auras only when dirty, and tick tile surges / silences
+	-- 1. Recompute cached auras only when dirty, and tick tile surges / silences / draft timeout
 	if state.aurasDirty then
 		CombatLogic.recomputeBoardAuras(state)
+	end
+	if state.pendingDraft ~= nil then
+		state.pendingDraft.remainingSeconds -= dt
+		if state.pendingDraft.remainingSeconds <= 0 then
+			ChapterLogic.selectDraftPick(state, 1)
+		end
 	end
 	for tileIdx = 1, GameConfig.GRID_SIZE do
 		local surge = state.tileSurges[tileIdx]
@@ -1177,6 +1267,33 @@ function CombatLogic.stepCombat(state: MatchState, dt: number, rng: RngFn?): Com
 						then 0
 						else enemy.baseSpeed * math.max(0, 1 - debuffs.chillSlow)
 					enemy.totalDistanceTraveled += effectiveSpeed * dt
+
+					-- Disruptor Chapter Boss periodically silences an Energy tile unless Stunned/Frozen
+					if
+						enemy.isChapterBoss
+						and enemy.bossArchetype == "Disruptor"
+						and debuffs.stunTimer <= 0
+						and debuffs.freezeTimer <= 0
+					then
+						local cd = (
+							enemy.disruptorCooldown or GameConfig.DISRUPTOR_SILENCE_INTERVAL
+						) - dt
+						if cd <= 0 then
+							for tIdx = 1, GameConfig.GRID_SIZE do
+								if
+									CombatLogic.applyTileSilence(
+										state,
+										tIdx,
+										GameConfig.DISRUPTOR_SILENCE_DURATION
+									)
+								then
+									break
+								end
+							end
+							cd = GameConfig.DISRUPTOR_SILENCE_INTERVAL
+						end
+						enemy.disruptorCooldown = cd
+					end
 				end
 			end
 		end
@@ -1187,6 +1304,9 @@ function CombatLogic.stepCombat(state: MatchState, dt: number, rng: RngFn?): Com
 		state.nextWaveCountdown -= dt
 		if state.nextWaveCountdown <= 0 then
 			state.wave += 1
+			if state.pendingDraft == nil then
+				ChapterLogic.syncChapterForecast(state, state.wave)
+			end
 			if state.wave >= GameConfig.MAX_WAVES then
 				state.nextWaveCountdown = 0
 			else
@@ -1738,6 +1858,17 @@ function CombatLogic.stepCombat(state: MatchState, dt: number, rng: RngFn?): Com
 		compactAliveEnemies(state.enemies)
 	end
 
+	-- 7b. Chapter Boss lethal timer
+	if state.activeBossEnemyId ~= nil then
+		state.bossTimerRemaining = math.max(0, state.bossTimerRemaining - dt)
+		if state.bossTimerRemaining <= 0 then
+			state.status = "Lost"
+			state.endReason = "BossTimer"
+			result.lostNow = true
+			return result
+		end
+	end
+
 	-- 8. 10s Mob Cap overflow countdown & Wave-50 Victory check
 	if #state.enemies >= GameConfig.MOB_CAP then
 		if state.overflowCountdown <= 0 then
@@ -1756,6 +1887,7 @@ function CombatLogic.stepCombat(state: MatchState, dt: number, rng: RngFn?): Com
 			state.wave >= GameConfig.MAX_WAVES
 			and state.pendingWaveSpawns <= 0
 			and #state.enemies == 0
+			and state.activeBossEnemyId == nil
 		then
 			state.status = "Won"
 			state.endReason = "VictoryWave50"

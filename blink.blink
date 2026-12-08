@@ -22,6 +22,14 @@ enum MatchEndReasonEnum = {
     BossTimer,
 }
 
+enum BossArchetypeEnum = {
+    None,
+    Colossus,
+    Blitz,
+    Swarm,
+    Disruptor,
+}
+
 enum UpgradeTrackEnum = {
     DiceGenerator,
     SummonOdds,
@@ -190,6 +198,10 @@ struct PurchaseUpgradePayload {
     Track: UpgradeTrackEnum,
 }
 
+struct SelectDraftPickPayload {
+    ChoiceIndex: u8,
+}
+
 struct TileSnapshot {
     TileIndex: u8,
     UnitId: UnitIdEnum,
@@ -202,6 +214,14 @@ struct MatchSnapshotPayload {
     EndReason: MatchEndReasonEnum,
     Wave: u16,
     MaxWaves: u16,
+    Chapter: u8,
+    UpcomingBossArchetype: BossArchetypeEnum,
+    UpcomingBossWave: u16,
+    BossTimerRemaining: f32,
+    BossTimerMax: f32,
+    DraftActive: boolean,
+    DraftRemainingSeconds: f32,
+    DraftChoices: UnitIdEnum[],
     ElapsedSeconds: f32,
     NextWaveCountdown: f32,
     OverflowCountdown: f32,
@@ -384,6 +404,13 @@ event PurchaseUpgrade {
     Type: Reliable,
     Call: SingleSync,
     Data: PurchaseUpgradePayload,
+}
+
+event SelectDraftPick {
+    From: Client,
+    Type: Reliable,
+    Call: SingleSync,
+    Data: SelectDraftPickPayload,
 }
 
 event RestartMatch {

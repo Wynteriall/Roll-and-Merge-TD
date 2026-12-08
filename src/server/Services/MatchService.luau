@@ -10,6 +10,7 @@ local PerfMonitor = require("@game/ReplicatedStorage/Shared/Devkit/PerfMonitor")
 local StudioBridge = require("@game/ReplicatedStorage/Shared/Devkit/StudioBridge")
 local NetServer = require("@game/ReplicatedStorage/Shared/Generated/Net/Server")
 local NetTypes = require("@game/ReplicatedStorage/Shared/Generated/Net/Types")
+local ChapterLogic = require("@game/ReplicatedStorage/Shared/Modules/ChapterLogic")
 local CombatLogic = require("@game/ReplicatedStorage/Shared/Modules/CombatLogic")
 local GameConfig = require("@game/ReplicatedStorage/Shared/Modules/GameConfig")
 local MatchLogic = require("@game/ReplicatedStorage/Shared/Modules/MatchLogic")
@@ -72,11 +73,27 @@ local function buildSnapshotPayload(state: MatchState): NetTypes.MatchSnapshotPa
 		end
 	end
 
+	local draft = state.pendingDraft
+	local draftChoices: { NetTypes.UnitIdEnum } = {}
+	if draft ~= nil then
+		for i = 1, #draft.choices do
+			draftChoices[i] = draft.choices[i]
+		end
+	end
+
 	return {
 		Status = state.status,
 		EndReason = state.endReason,
 		Wave = state.wave,
 		MaxWaves = GameConfig.MAX_WAVES,
+		Chapter = state.chapter,
+		UpcomingBossArchetype = state.upcomingBossArchetype,
+		UpcomingBossWave = state.upcomingBossWave,
+		BossTimerRemaining = math.max(0, state.bossTimerRemaining),
+		BossTimerMax = math.max(0, state.bossTimerMax),
+		DraftActive = draft ~= nil,
+		DraftRemainingSeconds = if draft ~= nil then math.max(0, draft.remainingSeconds) else 0,
+		DraftChoices = draftChoices,
 		ElapsedSeconds = math.max(0, state.elapsedSeconds),
 		NextWaveCountdown = math.max(0, state.nextWaveCountdown),
 		OverflowCountdown = math.max(0, state.overflowCountdown),
@@ -192,6 +209,8 @@ local function stepSession(session: PlayerSession, dt: number): ()
 		or step.waveStarted ~= nil
 		or #step.kills > 0
 		or #step.goldProcs > 0
+		or step.miniBossRewardUnitId ~= nil
+		or step.chapterBossDefeated ~= nil
 		or step.wonNow
 		or step.lostNow
 		or #state.enemies ~= session.lastEnemyCount
@@ -300,6 +319,16 @@ function MatchService.Start(): ()
 				runPlayerAction(player, function(session: PlayerSession)
 					local track: UpgradeTrack = payload.Track
 					return MatchLogic.purchaseUpgrade(session.state, track)
+				end)
+			end
+		)
+	)
+
+	serviceTrove:Add(
+		NetServer.SelectDraftPick.On(
+			function(player: Player, payload: NetTypes.SelectDraftPickPayload)
+				runPlayerAction(player, function(session: PlayerSession)
+					return ChapterLogic.selectDraftPick(session.state, payload.ChoiceIndex)
 				end)
 			end
 		)
