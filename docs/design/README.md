@@ -10,6 +10,7 @@ This directory contains the adapted game design for *Roll and Merge TD* on Roblo
 - [Board Mechanics](./core/board-mechanics.md) — 3-stacking, 20-unit board cap, peel rerolling, selling, 3D visuals, and Performance Mode.
 - [Field Manual, Testing Sandbox & Combat Telemetry](./core/codex-sandbox-and-telemetry.md) — Zero-guesswork keyword tooltips, searchable Codex/Bestiary, live 3D Unit Skill Preview, full `6×3` Strategy Sandbox, and multi-role `Battle Stats` / `Match Report`.
 - [Settings, Accessibility & Performance Mode](./core/settings-and-accessibility.md) — 4-tab player customization (`Display & HUD`, `Accessibility`, `Performance`, `Audio & Controls`), colorblind palettes, presets, and mobile safe-action guards.
+- [Player Save Schema & Persistence](./core/save-schema-and-persistence.md) — Versioned `ProfileStore` schema, Dev/Live store separation, sequential migrations, per-device settings buckets, MatchRewards crediting, and receipt idempotency.
 
 ### Avatar & Classes
 - [Active Player Avatar](./avatar-and-classes/player-avatar.md) — Grid placement, movement boundaries, dual gameplay role, and design guardrails.

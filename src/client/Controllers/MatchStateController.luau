@@ -11,12 +11,17 @@ local NetClient = require("@game/ReplicatedStorage/Shared/Generated/Net/Client")
 local NetTypes = require("@game/ReplicatedStorage/Shared/Generated/Net/Types")
 local GameConfig = require("@game/ReplicatedStorage/Shared/Modules/GameConfig")
 local MatchTypes = require("@game/ReplicatedStorage/Shared/Modules/MatchTypes")
+local PlayerProfile = require("@game/ReplicatedStorage/Shared/Modules/PlayerProfile")
+local PlayerSettings = require("@game/ReplicatedStorage/Shared/Modules/PlayerSettings")
 
 type MatchStatus = MatchTypes.MatchStatus
 type MatchEndReason = MatchTypes.MatchEndReason
 type UnitId = MatchTypes.UnitId
 type UpgradeTrack = MatchTypes.UpgradeTrack
 type UpgradeLevels = MatchTypes.UpgradeLevels
+type ProfileSummaryView = PlayerProfile.ProfileSummaryView
+type DeviceBucket = PlayerSettings.DeviceBucket
+type PlayerSettingsData = PlayerSettings.PlayerSettingsData
 
 export type ClientTileView = MatchTypes.TileState
 
@@ -86,11 +91,15 @@ local controllerTrove = Trove.new()
 local started = false
 
 MatchStateController.matchStateAtom = Charm.atom(createDefaultView())
+MatchStateController.profileSummaryAtom = Charm.atom(nil :: ProfileSummaryView?)
 MatchStateController.selectedTileAtom = Charm.atom(nil :: number?)
 MatchStateController.draggingFromTileAtom = Charm.atom(nil :: number?)
 MatchStateController.hoveredDragTargetAtom = Charm.atom(nil :: number?)
 
 MatchStateController.onShotBatch = LemonSignal.new()
+MatchStateController.onPlayerSettingsSync = (
+	LemonSignal.new() :: any
+) :: LemonSignal.Signal<DeviceBucket, PlayerSettingsData>
 
 local latestEnemies: { ClientEnemyView } = {}
 local latestEnemiesById: { [number]: ClientEnemyView } = {}
@@ -228,6 +237,23 @@ function MatchStateController.restartMatch(): ()
 	NetClient.RestartMatch.Fire()
 end
 
+function MatchStateController.requestProfileSync(deviceBucket: DeviceBucket): ()
+	NetClient.RequestProfileSync.Fire({
+		DeviceBucket = deviceBucket,
+	})
+end
+
+function MatchStateController.savePlayerSettings(
+	deviceBucket: DeviceBucket,
+	settings: PlayerSettingsData
+): ()
+	local payload: NetTypes.PlayerSettingsPayload = PlayerSettings.toNetPayload(settings)
+	NetClient.SavePlayerSettings.Fire({
+		DeviceBucket = deviceBucket,
+		Settings = payload,
+	})
+end
+
 function MatchStateController.Init(_registry: { [string]: any }): ()
 	debug.setmemorycategory("MatchStateController")
 end
@@ -251,6 +277,18 @@ function MatchStateController.Start(): ()
 		end
 		MatchStateController.onShotBatch:Fire(shots)
 	end))
+	controllerTrove:Add(
+		NetClient.ProfileSummary.On(function(payload: NetTypes.ProfileSummaryPayload)
+			MatchStateController.profileSummaryAtom(PlayerProfile.fromNetSummaryPayload(payload))
+		end)
+	)
+	controllerTrove:Add(
+		NetClient.PlayerSettingsSync.On(function(payload: NetTypes.PlayerSettingsSyncPayload)
+			local bucket: DeviceBucket = PlayerSettings.sanitizeDeviceBucket(payload.DeviceBucket)
+			local decoded = PlayerSettings.fromNetPayload(payload.Settings)
+			MatchStateController.onPlayerSettingsSync:Fire(bucket, decoded)
+		end)
+	)
 
 	NetClient.RequestInitialSync.Fire()
 end
@@ -259,6 +297,9 @@ if __STUDIO_DEV__ ~= false and RunService:IsStudio() then
 	StudioBridge.expose("MatchStateController", {
 		getSnapshot = function(): ClientMatchView
 			return MatchStateController.matchStateAtom()
+		end,
+		getProfileSummary = function(): ProfileSummaryView?
+			return MatchStateController.profileSummaryAtom()
 		end,
 		getSelectedTile = function(): number?
 			return MatchStateController.selectedTileAtom()

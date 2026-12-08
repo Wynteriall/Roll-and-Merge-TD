@@ -33,6 +33,7 @@ This directory organizes the game documentation into three top-level entry point
   - [Board Mechanics, Stacking, Rerolling & Visuals](./design/core/board-mechanics.md)
   - [Field Manual (Codex), Testing Sandbox & Combat Telemetry](./design/core/codex-sandbox-and-telemetry.md)
   - [Settings, Accessibility & Performance Mode](./design/core/settings-and-accessibility.md)
+  - [Player Save Schema & Persistence](./design/core/save-schema-and-persistence.md)
 - **Avatar & Classes**
   - [Active Player Avatar](./design/avatar-and-classes/player-avatar.md)
   - [Classes & Progression](./design/avatar-and-classes/classes.md)

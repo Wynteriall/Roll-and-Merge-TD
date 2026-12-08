@@ -174,6 +174,216 @@ event EnemyFrame {
     Data: EnemyFramePayload,
 }
 
+enum DeviceBucketEnum = {
+    Touch,
+    Desktop,
+    Gamepad,
+}
+
+enum ClassIdEnum = {
+    Tactician,
+    Breaker,
+    Broker,
+}
+
+enum HudScalePresetEnum = {
+    Compact,
+    Standard,
+    Large,
+}
+
+enum DamageNumbersModeEnum = {
+    All,
+    CritsAndSkills,
+    Off,
+}
+
+enum EnemyHealthBarModeEnum = {
+    Always,
+    DamagedOnly,
+    BossesOnly,
+    Off,
+}
+
+enum UnitBadgeModeEnum = {
+    NameAndStack,
+    StackOnly,
+    Off,
+}
+
+enum RangeRingModeEnum = {
+    OnSelect,
+    DragAndSelect,
+    Off,
+}
+
+enum StackVisualModeEnum = {
+    Trio3D,
+    SingleCompact,
+}
+
+enum GridContrastModeEnum = {
+    Subtle,
+    HighContrast,
+}
+
+enum CoopVfxModeEnum = {
+    Full,
+    Dimmed,
+    Hidden,
+}
+
+enum BannerDensityModeEnum = {
+    Full,
+    Compact,
+}
+
+enum ColorblindModeEnum = {
+    Off,
+    Deuteranopia,
+    Protanopia,
+    Tritanopia,
+}
+
+enum TextSizeModeEnum = {
+    Normal,
+    Large,
+}
+
+enum PerformancePresetEnum = {
+    Quality,
+    Balanced,
+    BatterySaver,
+    Custom,
+}
+
+enum VfxDensityModeEnum = {
+    Full,
+    Reduced,
+    Minimal,
+}
+
+enum SafeSellGuardModeEnum = {
+    Off,
+    LegendaryAndChampion,
+    EpicPlus,
+}
+
+enum TooltipTriggerModeEnum = {
+    Tap,
+    Hold,
+    Off,
+}
+
+enum HapticsModeEnum = {
+    On,
+    BossAndMerge,
+    Off,
+}
+
+enum DragSnapModeEnum = {
+    Standard,
+    Magnetic,
+}
+
+struct DeviceBucketPayload {
+    DeviceBucket: DeviceBucketEnum,
+}
+
+struct PlayerSettingsPayload {
+    Version: u16,
+    HudScale: HudScalePresetEnum,
+    DamageNumbers: DamageNumbersModeEnum,
+    EnemyHealthBars: EnemyHealthBarModeEnum,
+    UnitBadges: UnitBadgeModeEnum,
+    RangeRing: RangeRingModeEnum,
+    StackVisuals: StackVisualModeEnum,
+    GridContrast: GridContrastModeEnum,
+    CoopVfx: CoopVfxModeEnum,
+    BannerDensity: BannerDensityModeEnum,
+    ColorblindMode: ColorblindModeEnum,
+    ShapeBadges: boolean,
+    HighContrastText: boolean,
+    TextSize: TextSizeModeEnum,
+    ReducedMotion: boolean,
+    VisualAudioCues: boolean,
+    PerformancePreset: PerformancePresetEnum,
+    VfxDensity: VfxDensityModeEnum,
+    ShadowsAndPostFx: boolean,
+    ShowFpsPing: boolean,
+    MasterVolume: u8,
+    MasterMuted: boolean,
+    MusicVolume: u8,
+    MusicMuted: boolean,
+    CombatSfxVolume: u8,
+    CombatSfxMuted: boolean,
+    UiSfxVolume: u8,
+    UiSfxMuted: boolean,
+    AlertSfxVolume: u8,
+    AlertSfxMuted: boolean,
+    SafeSellGuard: SafeSellGuardModeEnum,
+    ConfirmLegendaryPeel: boolean,
+    KeywordTooltips: TooltipTriggerModeEnum,
+    MobileHaptics: HapticsModeEnum,
+    DefaultDoubleSpeed: boolean,
+    DragSnapAssist: DragSnapModeEnum,
+}
+
+struct SavePlayerSettingsPayload {
+    DeviceBucket: DeviceBucketEnum,
+    Settings: PlayerSettingsPayload,
+}
+
+struct PlayerSettingsSyncPayload {
+    DeviceBucket: DeviceBucketEnum,
+    Settings: PlayerSettingsPayload,
+}
+
+struct ProfileSummaryPayload {
+    SchemaVersion: u16,
+    ProfileLevel: u16,
+    ProfileXp: u32,
+    NextLevelXp: u32,
+    LobbyGold: u32,
+    Gems: u32,
+    Scrolls: u32,
+    CharmDust: u32,
+    DoubleTickets: u16,
+    CoalitionPassOwned: boolean,
+    HighestWave: u16,
+    TotalMatches: u32,
+    TotalWins: u32,
+    SelectedClassId: ClassIdEnum,
+}
+
+event RequestProfileSync {
+    From: Client,
+    Type: Reliable,
+    Call: SingleSync,
+    Data: DeviceBucketPayload,
+}
+
+event SavePlayerSettings {
+    From: Client,
+    Type: Reliable,
+    Call: SingleSync,
+    Data: SavePlayerSettingsPayload,
+}
+
+event ProfileSummary {
+    From: Server,
+    Type: Reliable,
+    Call: SingleSync,
+    Data: ProfileSummaryPayload,
+}
+
+event PlayerSettingsSync {
+    From: Server,
+    Type: Reliable,
+    Call: SingleSync,
+    Data: PlayerSettingsSyncPayload,
+}
+
 event ShotBatch {
     From: Server,
     Type: Unreliable,

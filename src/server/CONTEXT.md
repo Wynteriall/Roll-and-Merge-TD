@@ -4,13 +4,13 @@ Maps to `ServerScriptService/Server` (never replicated to clients).
 
 ## Scope & Boundaries
 
-- **`Services/`** owns authoritative match state, per-player sessions, Blink RPC validation, and persistence (`Devkit/DataService.luau`).
-- Delegate deterministic match, economy, and combat math to `src/shared/Modules/` rather than duplicating rules in services.
-- Keep `init.server.luau` as the single explicit startup registry (`Init(registry)` then `Start()`).
+- **`Services/`** owns authoritative match state (`MatchService.luau`), player profile persistence/sync (`ProfileService.luau`), per-player sessions, Blink RPC validation, and ProfileStore session management (`Devkit/DataService.luau`).
+- Delegate deterministic match, economy, combat, and profile schema/migration logic to `src/shared/Modules/` rather than duplicating rules in services.
+- Keep `init.server.luau` as the single explicit startup registry (`ProfileService` must boot before `DataService` so it configures the store name, template, and migrations prior to store creation).
 
 ## Read Before Editing
 
-- `init.server.luau` — service boot order and Studio-only `PerfService` registration.
+- `init.server.luau` — service boot order (`ProfileService` → `DataService` → `MatchService`) and Studio-only `PerfService` registration.
 - `blink.blink` — authoritative client-to-server and server-to-client schemas.
 - `CODING_STANDARDS.md` — lifecycle, `Trove`, `__STUDIO_DEV__` guard, and `PerfMonitor` rules.
 
@@ -18,6 +18,7 @@ Maps to `ServerScriptService/Server` (never replicated to clients).
 
 - Adding a Service requires registering it in `modules` inside `init.server.luau`.
 - Adding or changing RPC payloads requires running `blink blink.blink --yes` and updating `src/client/Controllers/MatchStateController.luau`.
+- Changing saved player profile fields requires updating `src/shared/Modules/PlayerProfile.luau` (and adding a sequential migrator when bumping `SCHEMA_VERSION`) plus `tests/unit/player_profile.spec.luau`.
 
 ## Done When
 

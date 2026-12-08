@@ -54,8 +54,8 @@
   `assets/` is empty (`.gitkeep` only). No 3D unit/bug art spec, animation plan, combat VFX/telegraph spec, SFX/Music list, or UI icon style guide yet.
 
 - **9. Live-Game Tech, Save Data & Release Ops** (`P1–P3`)
-  `Design: Missing · Code: Scaffold · Assets: N/A`
-  Strong devkit foundation (`DataService`, `PerfMonitor`, `WorldAuditCore`, unit tests, release build script), but Save Schema, Sub-place Matchmaking, Robux/Compliance rules, and Telemetry are Missing.
+  `Design: Partial · Code: Built · Assets: N/A`
+  Strong devkit + persistence foundation (`PlayerProfile` v1 schema/migrations, `ProfileService`, `DataService` Dev/Live separation, per-device `PlayerSettings` sync, `MatchRewards` server crediting, `PerfMonitor`, `WorldAuditCore`, `36` unit tests, release build script); Sub-place Matchmaking, Robux/Compliance rules, and Telemetry are still Missing.
 
 ---
 
@@ -64,8 +64,8 @@
 ### 1. Biggest Unstarted Blind Spots (No Design Doc Yet)
 - **FTUE / First-Time Player Onboarding** (`P2`) — How a brand-new Roblox player learns Dice vs. Match Gold, 3-stacking, Peel-Rerolling, Avatar dragging, and Boss counters in their first 3 minutes.
 - **Audio, VFX & Combat Feedback Spec** (`P2`) — Hit feedback, merge juice, Boss telegraph warnings, and full audio/art asset list (zero assets exist yet).
-- **Player Save Schema (`DataService`)** (`P2`) — `DataService.luau` wraps ProfileStore, but `template` is still `{ Version = 1 }` with zero persisted currencies, units, charms, classes, settings, or stats.
 - **Lobby Economy & Monetization / Roblox Compliance** (`P3`) — Shop, Battlepass, Cosmetics, Gamepasses, exact Scroll/Gold/Gem sinks, and Roblox Paid Random Items (loot-box odds/regional rules) compliance.
+- **Matchmaking & Sub-Place Server Architecture** (`P2`) — Lobby vs. Match sub-place topology (`TeleportService`, reconnect tokens, `MessagingService` Server Buffs / Live Spectating).
 
 ### 2. Core Gameplay Content Still Undesigned
 - **Enemies & Bosses (`0/8` Bosses, `0` Enemies)** (`P1`) — Blocking real Wave 1–50 implementation; 6 Enemy Specializations are locked in [Roster Coverage](./design/content/roster-coverage.md), ready for Chapter Enemy/Boss drafting.
@@ -259,14 +259,14 @@
 
 - **End-of-Match Victory / Defeat & Rewards Flow** · `P2 · Vertical Slice`
   `Design: Locked · Code: Built · Assets: Placeholder`
-  Have: Locked end-of-match rules & pure `MatchRewards.luau` calculator (`Wave 5+` anti-suicide threshold, `10/20/30/40` milestones, Wave-50 Victory bonus, `2x` multiplier) + unified `MatchEndOverlay.luau` (`Rewards` & `Match Report` stub tabs, Play Again / Return to HQ) + UI story + unit tests.
-  Lack: `DataService` reward crediting persistence, full P2 Combat Telemetry inside `Match Report`, Co-op squad rematch vote UI, and live Sky-Carrier HQ teleport.
+  Have: Locked end-of-match rules & pure `MatchRewards.luau` calculator (`Wave 5+` anti-suicide threshold, `10/20/30/40` milestones, Wave-50 Victory bonus, `2x` multiplier) + automatic server crediting into `ProfileStore` (`MatchService` → `ProfileService`) + unified `MatchEndOverlay.luau` (`Rewards` & `Match Report` stub tabs, Play Again / Return to HQ) + UI story + unit tests.
+  Lack: Full P2 Combat Telemetry inside `Match Report`, Co-op squad rematch vote UI, and live Sky-Carrier HQ teleport.
   Ref: [End-of-Match & Rewards](./design/match-flow/end-of-match-and-rewards.md)
 
 - **Settings, Accessibility & Performance Mode** · `P3 · Soft Launch`
   `Design: Locked · Code: Built · Assets: Placeholder`
-  Have: Locked 4-tab customization spec + pure `PlayerSettings.luau` schema/sanitization/palettes/presets + `SettingsController.luau` + interactive `SettingsModal.luau` + live wiring for HUD Scale, Colorblind Palettes, Shape Badges, High-Contrast Text/Grid, Text Size Boost, 3D Trio vs. SingleCompact stacks, Enemy HP Bars, Range Ring, VFX Density, Global Shadows, FPS/Ping overlay, Visual Audio Cues, Magnetic Drag Snap, and Safe-Sell / Legendary Peel guards + UI story + unit tests.
-  Lack: `DataService` cross-session settings persistence and live audio/haptics playback hooks once SFX/music assets land.
+  Have: Locked 4-tab customization spec + pure `PlayerSettings.luau` schema/sanitization/palettes/presets/per-device buckets + `SettingsController.luau` (auto device-bucket detection, server hydration, debounced Blink persistence) + interactive `SettingsModal.luau` + live wiring for HUD Scale, Colorblind Palettes, Shape Badges, High-Contrast Text/Grid, Text Size Boost, 3D Trio vs. SingleCompact stacks, Enemy HP Bars, Range Ring, VFX Density, Global Shadows, FPS/Ping overlay, Visual Audio Cues, Magnetic Drag Snap, and Safe-Sell / Legendary Peel guards + UI story + unit tests.
+  Lack: Live audio/haptics playback hooks once SFX/music assets land.
   Ref: [Settings & Accessibility](./design/core/settings-and-accessibility.md)
 
 ---
@@ -299,15 +299,15 @@
 
 - **Engineering, Perf Audits & CI/Verify Tooling** · `P1 · Core Match`
   `Design: Locked · Code: Built · Assets: N/A`
-  Have: `scripts/verify.ps1`, `scripts/build-release.ps1`, `darklua.release.json`, `PerfMonitor`, `PerfBudget`, `WorldAuditCore`, Blink networking, and offline Lune/frktest unit tests (`6` spec suites, `30` tests).
+  Have: `scripts/verify.ps1`, `scripts/build-release.ps1`, `darklua.release.json`, `PerfMonitor`, `PerfBudget`, `WorldAuditCore`, Blink networking, and offline Lune/frktest unit tests (`7` spec suites, `36` tests).
   Lack: Automated integration tests for multi-player/combat abilities as P1 systems land.
   Ref: [Coding Standards](../CODING_STANDARDS.md) · [Repo Context](../CONTEXT.md)
 
-- **Player Persistence & Save Schema (`DataService`)** · `P2 · Vertical Slice`
-  `Design: Missing · Code: Scaffold · Assets: N/A`
-  Have: `DataService.luau` wrapping `ProfileStore` with Studio mock, session locking, and reconcile.
-  Lack: Actual player profile schema (currencies, owned units/levels, 3 Charm sheets + pity/wishlist counters, classes, quests, AFK timestamp, breach highest deck, `PlayerSettings` persistence, version migration tests).
-  Ref: [DataService](../src/server/Devkit/DataService.luau)
+- **Player Persistence & Save Schema (`DataService` + `ProfileService`)** · `P2 · Vertical Slice`
+  `Design: Locked · Code: Built · Assets: N/A`
+  Have: Versioned pure-Luau `PlayerProfile.luau` (`schemaVersion = 1`, sequential `migrate()`, Dev/Live store separation `PlayerData_Dev_v1` vs. `PlayerData_v1`, 4 currencies + 2x tickets, Coalition Pass, Units, 3-Sheet Charms + pity/wishlist, Classes, AFK Patrol, per-device `Touch`/`Desktop`/`Gamepad` Settings buckets, FIFO `processedReceipts`), `DataService.luau` migration + `onProfileLoaded` + Studio-only `resetProfile`, `ProfileService.luau` Blink sync, automatic `MatchRewards` crediting, and offline migration/reward/settings unit tests.
+  Lack: Lobby UI wiring for Wallet/Units/Charms/AFK Patrol endpoints and live Roblox `ProcessReceipt` handler once Robux products exist.
+  Ref: [Save Schema & Persistence](./design/core/save-schema-and-persistence.md) · [PlayerProfile](../src/shared/Modules/PlayerProfile.luau) · [ProfileService](../src/server/Services/ProfileService.luau)
 
 - **Matchmaking, Sub-Place Teleport & Server Architecture** · `P2 · Vertical Slice`
   `Design: Missing · Code: None · Assets: N/A`

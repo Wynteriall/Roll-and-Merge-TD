@@ -79,9 +79,74 @@ export type PlayerSettingsData = {
 	dragSnapAssist: DragSnapMode,
 }
 
+export type DeviceBucket = "Touch" | "Desktop" | "Gamepad"
+
+export type DeviceSettingsOverride = {
+	hudScale: HudScalePreset,
+	performancePreset: PerformancePreset,
+	vfxDensity: VfxDensityMode,
+	stackVisuals: StackVisualMode,
+	shadowsAndPostFx: boolean,
+	showFpsPing: boolean,
+}
+
+export type SharedPlayerSettings = {
+	-- Account-wide Display & HUD
+	damageNumbers: DamageNumbersMode,
+	enemyHealthBars: EnemyHealthBarMode,
+	unitBadges: UnitBadgeMode,
+	rangeRing: RangeRingMode,
+	gridContrast: GridContrastMode,
+	coopVfx: CoopVfxMode,
+	bannerDensity: BannerDensityMode,
+
+	-- Account-wide Accessibility
+	colorblindMode: ColorblindMode,
+	shapeBadges: boolean,
+	highContrastText: boolean,
+	textSize: TextSizeMode,
+	reducedMotion: boolean,
+	visualAudioCues: boolean,
+
+	-- Account-wide Audio & Controls
+	masterVolume: number,
+	masterMuted: boolean,
+	musicVolume: number,
+	musicMuted: boolean,
+	combatSfxVolume: number,
+	combatSfxMuted: boolean,
+	uiSfxVolume: number,
+	uiSfxMuted: boolean,
+	alertSfxVolume: number,
+	alertSfxMuted: boolean,
+	safeSellGuard: SafeSellGuardMode,
+	confirmLegendaryPeel: boolean,
+	keywordTooltips: TooltipTriggerMode,
+	mobileHaptics: HapticsMode,
+	defaultDoubleSpeed: boolean,
+	dragSnapAssist: DragSnapMode,
+}
+
+export type StoredPlayerSettings = {
+	version: number,
+	shared: SharedPlayerSettings,
+	byDevice: {
+		Touch: DeviceSettingsOverride,
+		Desktop: DeviceSettingsOverride,
+		Gamepad: DeviceSettingsOverride,
+	},
+}
+
 local PlayerSettings = {}
 
 PlayerSettings.SETTINGS_VERSION = 1
+
+local DEVICE_BUCKETS: { DeviceBucket } = {
+	"Touch",
+	"Desktop",
+	"Gamepad",
+}
+PlayerSettings.DEVICE_BUCKETS = DEVICE_BUCKETS
 
 local HUD_SCALE_MULTIPLIERS: { [HudScalePreset]: number } = {
 	Compact = 0.9,
@@ -520,6 +585,450 @@ function PlayerSettings.getEffectiveVolume(
 		end
 		return master * (settings.alertSfxVolume / 100)
 	end
+end
+
+local VALID_DEVICE_BUCKET = makeValidSet({ "Touch", "Desktop", "Gamepad" })
+
+local function inferDevicePerformancePreset(
+	vfxDensity: VfxDensityMode,
+	stackVisuals: StackVisualMode,
+	shadowsAndPostFx: boolean
+): PerformancePreset
+	if vfxDensity == "Full" and stackVisuals == "Trio3D" and shadowsAndPostFx == true then
+		return "Quality"
+	elseif vfxDensity == "Reduced" and stackVisuals == "Trio3D" and shadowsAndPostFx == false then
+		return "Balanced"
+	elseif
+		vfxDensity == "Minimal"
+		and stackVisuals == "SingleCompact"
+		and shadowsAndPostFx == false
+	then
+		return "BatterySaver"
+	end
+	return "Custom"
+end
+
+local function extractShared(flat: PlayerSettingsData): SharedPlayerSettings
+	return {
+		damageNumbers = flat.damageNumbers,
+		enemyHealthBars = flat.enemyHealthBars,
+		unitBadges = flat.unitBadges,
+		rangeRing = flat.rangeRing,
+		gridContrast = flat.gridContrast,
+		coopVfx = flat.coopVfx,
+		bannerDensity = flat.bannerDensity,
+
+		colorblindMode = flat.colorblindMode,
+		shapeBadges = flat.shapeBadges,
+		highContrastText = flat.highContrastText,
+		textSize = flat.textSize,
+		reducedMotion = flat.reducedMotion,
+		visualAudioCues = flat.visualAudioCues,
+
+		masterVolume = flat.masterVolume,
+		masterMuted = flat.masterMuted,
+		musicVolume = flat.musicVolume,
+		musicMuted = flat.musicMuted,
+		combatSfxVolume = flat.combatSfxVolume,
+		combatSfxMuted = flat.combatSfxMuted,
+		uiSfxVolume = flat.uiSfxVolume,
+		uiSfxMuted = flat.uiSfxMuted,
+		alertSfxVolume = flat.alertSfxVolume,
+		alertSfxMuted = flat.alertSfxMuted,
+		safeSellGuard = flat.safeSellGuard,
+		confirmLegendaryPeel = flat.confirmLegendaryPeel,
+		keywordTooltips = flat.keywordTooltips,
+		mobileHaptics = flat.mobileHaptics,
+		defaultDoubleSpeed = flat.defaultDoubleSpeed,
+		dragSnapAssist = flat.dragSnapAssist,
+	}
+end
+
+local function extractDeviceOverride(flat: PlayerSettingsData): DeviceSettingsOverride
+	return {
+		hudScale = flat.hudScale,
+		performancePreset = inferDevicePerformancePreset(
+			flat.vfxDensity,
+			flat.stackVisuals,
+			flat.shadowsAndPostFx
+		),
+		vfxDensity = flat.vfxDensity,
+		stackVisuals = flat.stackVisuals,
+		shadowsAndPostFx = flat.shadowsAndPostFx,
+		showFpsPing = flat.showFpsPing,
+	}
+end
+
+function PlayerSettings.sanitizeDeviceBucket(raw: any): DeviceBucket
+	return sanitizeEnum(raw, VALID_DEVICE_BUCKET, "Desktop")
+end
+
+function PlayerSettings.resolveDeviceBucket(
+	touchEnabled: boolean,
+	keyboardEnabled: boolean,
+	gamepadEnabled: boolean,
+	lastInputTypeName: string?
+): DeviceBucket
+	if touchEnabled and not keyboardEnabled then
+		return "Touch"
+	elseif gamepadEnabled and not keyboardEnabled then
+		return "Gamepad"
+	elseif type(lastInputTypeName) == "string" then
+		if string.sub(lastInputTypeName, 1, 7) == "Gamepad" then
+			return "Gamepad"
+		elseif lastInputTypeName == "Touch" then
+			return "Touch"
+		end
+	end
+	return "Desktop"
+end
+
+function PlayerSettings.createDefaultDeviceOverride(): DeviceSettingsOverride
+	local defaults = PlayerSettings.createDefault()
+	return extractDeviceOverride(defaults)
+end
+
+function PlayerSettings.createDefaultShared(): SharedPlayerSettings
+	local defaults = PlayerSettings.createDefault()
+	return extractShared(defaults)
+end
+
+function PlayerSettings.createDefaultStored(): StoredPlayerSettings
+	local defaults = PlayerSettings.createDefault()
+	return {
+		version = PlayerSettings.SETTINGS_VERSION,
+		shared = extractShared(defaults),
+		byDevice = {
+			Touch = extractDeviceOverride(defaults),
+			Desktop = extractDeviceOverride(defaults),
+			Gamepad = extractDeviceOverride(defaults),
+		},
+	}
+end
+
+function PlayerSettings.cloneStored(stored: StoredPlayerSettings): StoredPlayerSettings
+	return {
+		version = stored.version,
+		shared = table.clone(stored.shared),
+		byDevice = {
+			Touch = table.clone(stored.byDevice.Touch),
+			Desktop = table.clone(stored.byDevice.Desktop),
+			Gamepad = table.clone(stored.byDevice.Gamepad),
+		},
+	}
+end
+
+function PlayerSettings.sanitizeDeviceOverride(raw: any): DeviceSettingsOverride
+	local defaults = PlayerSettings.createDefaultDeviceOverride()
+	if type(raw) ~= "table" then
+		return defaults
+	end
+	local src = raw :: { [string]: any }
+	local vfxDensity: VfxDensityMode =
+		sanitizeEnum(src.vfxDensity, VALID_VFX_DENSITY, defaults.vfxDensity)
+	local stackVisuals: StackVisualMode =
+		sanitizeEnum(src.stackVisuals, VALID_STACK_VISUALS, defaults.stackVisuals)
+	local shadowsAndPostFx = sanitizeBool(src.shadowsAndPostFx, defaults.shadowsAndPostFx)
+
+	return {
+		hudScale = sanitizeEnum(src.hudScale, VALID_HUD_SCALE, defaults.hudScale),
+		performancePreset = inferDevicePerformancePreset(
+			vfxDensity,
+			stackVisuals,
+			shadowsAndPostFx
+		),
+		vfxDensity = vfxDensity,
+		stackVisuals = stackVisuals,
+		shadowsAndPostFx = shadowsAndPostFx,
+		showFpsPing = sanitizeBool(src.showFpsPing, defaults.showFpsPing),
+	}
+end
+
+function PlayerSettings.sanitizeStored(raw: any): StoredPlayerSettings
+	local defaults = PlayerSettings.createDefaultStored()
+	if type(raw) ~= "table" then
+		return defaults
+	end
+	local src = raw :: { [string]: any }
+
+	-- Backwards-compatible upgrade from legacy flat PlayerSettingsData tables
+	if type(src.shared) ~= "table" and type(src.byDevice) ~= "table" then
+		local flat = PlayerSettings.sanitize(src)
+		return {
+			version = PlayerSettings.SETTINGS_VERSION,
+			shared = extractShared(flat),
+			byDevice = {
+				Touch = extractDeviceOverride(flat),
+				Desktop = extractDeviceOverride(flat),
+				Gamepad = extractDeviceOverride(flat),
+			},
+		}
+	end
+
+	local sharedFlat =
+		PlayerSettings.sanitize(if type(src.shared) == "table" then src.shared else {})
+	local rawByDevice: { [string]: any } = if type(src.byDevice) == "table"
+		then src.byDevice :: { [string]: any }
+		else {}
+
+	return {
+		version = PlayerSettings.SETTINGS_VERSION,
+		shared = extractShared(sharedFlat),
+		byDevice = {
+			Touch = PlayerSettings.sanitizeDeviceOverride(rawByDevice.Touch),
+			Desktop = PlayerSettings.sanitizeDeviceOverride(rawByDevice.Desktop),
+			Gamepad = PlayerSettings.sanitizeDeviceOverride(rawByDevice.Gamepad),
+		},
+	}
+end
+
+function PlayerSettings.getDeviceOverride(
+	stored: StoredPlayerSettings,
+	bucket: DeviceBucket
+): DeviceSettingsOverride
+	if bucket == "Touch" then
+		return stored.byDevice.Touch
+	elseif bucket == "Gamepad" then
+		return stored.byDevice.Gamepad
+	end
+	return stored.byDevice.Desktop
+end
+
+function PlayerSettings.resolveForDevice(
+	stored: StoredPlayerSettings,
+	bucket: DeviceBucket
+): PlayerSettingsData
+	local cleanStored = PlayerSettings.sanitizeStored(stored)
+	local shared = cleanStored.shared
+	local device = PlayerSettings.getDeviceOverride(cleanStored, bucket)
+
+	return {
+		version = PlayerSettings.SETTINGS_VERSION,
+
+		-- Per-device overrides merged with shared display settings
+		hudScale = device.hudScale,
+		damageNumbers = shared.damageNumbers,
+		enemyHealthBars = shared.enemyHealthBars,
+		unitBadges = shared.unitBadges,
+		rangeRing = shared.rangeRing,
+		stackVisuals = device.stackVisuals,
+		gridContrast = shared.gridContrast,
+		coopVfx = shared.coopVfx,
+		bannerDensity = shared.bannerDensity,
+
+		-- Account-wide Accessibility
+		colorblindMode = shared.colorblindMode,
+		shapeBadges = shared.shapeBadges,
+		highContrastText = shared.highContrastText,
+		textSize = shared.textSize,
+		reducedMotion = shared.reducedMotion,
+		visualAudioCues = shared.visualAudioCues,
+
+		-- Per-device Performance & Graphics
+		performancePreset = device.performancePreset,
+		vfxDensity = device.vfxDensity,
+		shadowsAndPostFx = device.shadowsAndPostFx,
+		showFpsPing = device.showFpsPing,
+
+		-- Account-wide Audio & Controls
+		masterVolume = shared.masterVolume,
+		masterMuted = shared.masterMuted,
+		musicVolume = shared.musicVolume,
+		musicMuted = shared.musicMuted,
+		combatSfxVolume = shared.combatSfxVolume,
+		combatSfxMuted = shared.combatSfxMuted,
+		uiSfxVolume = shared.uiSfxVolume,
+		uiSfxMuted = shared.uiSfxMuted,
+		alertSfxVolume = shared.alertSfxVolume,
+		alertSfxMuted = shared.alertSfxMuted,
+		safeSellGuard = shared.safeSellGuard,
+		confirmLegendaryPeel = shared.confirmLegendaryPeel,
+		keywordTooltips = shared.keywordTooltips,
+		mobileHaptics = shared.mobileHaptics,
+		defaultDoubleSpeed = shared.defaultDoubleSpeed,
+		dragSnapAssist = shared.dragSnapAssist,
+	}
+end
+
+function PlayerSettings.applyForDevice(
+	stored: StoredPlayerSettings,
+	flatSettings: PlayerSettingsData,
+	bucket: DeviceBucket
+): StoredPlayerSettings
+	local nextStored = PlayerSettings.sanitizeStored(stored)
+	local cleanFlat = PlayerSettings.sanitize(flatSettings)
+	nextStored.shared = extractShared(cleanFlat)
+
+	local deviceOverride = extractDeviceOverride(cleanFlat)
+	if bucket == "Touch" then
+		nextStored.byDevice.Touch = deviceOverride
+	elseif bucket == "Gamepad" then
+		nextStored.byDevice.Gamepad = deviceOverride
+	else
+		nextStored.byDevice.Desktop = deviceOverride
+	end
+
+	return nextStored
+end
+
+function PlayerSettings.areEqual(a: PlayerSettingsData, b: PlayerSettingsData): boolean
+	return a.hudScale == b.hudScale
+		and a.damageNumbers == b.damageNumbers
+		and a.enemyHealthBars == b.enemyHealthBars
+		and a.unitBadges == b.unitBadges
+		and a.rangeRing == b.rangeRing
+		and a.stackVisuals == b.stackVisuals
+		and a.gridContrast == b.gridContrast
+		and a.coopVfx == b.coopVfx
+		and a.bannerDensity == b.bannerDensity
+		and a.colorblindMode == b.colorblindMode
+		and a.shapeBadges == b.shapeBadges
+		and a.highContrastText == b.highContrastText
+		and a.textSize == b.textSize
+		and a.reducedMotion == b.reducedMotion
+		and a.visualAudioCues == b.visualAudioCues
+		and a.performancePreset == b.performancePreset
+		and a.vfxDensity == b.vfxDensity
+		and a.shadowsAndPostFx == b.shadowsAndPostFx
+		and a.showFpsPing == b.showFpsPing
+		and a.masterVolume == b.masterVolume
+		and a.masterMuted == b.masterMuted
+		and a.musicVolume == b.musicVolume
+		and a.musicMuted == b.musicMuted
+		and a.combatSfxVolume == b.combatSfxVolume
+		and a.combatSfxMuted == b.combatSfxMuted
+		and a.uiSfxVolume == b.uiSfxVolume
+		and a.uiSfxMuted == b.uiSfxMuted
+		and a.alertSfxVolume == b.alertSfxVolume
+		and a.alertSfxMuted == b.alertSfxMuted
+		and a.safeSellGuard == b.safeSellGuard
+		and a.confirmLegendaryPeel == b.confirmLegendaryPeel
+		and a.keywordTooltips == b.keywordTooltips
+		and a.mobileHaptics == b.mobileHaptics
+		and a.defaultDoubleSpeed == b.defaultDoubleSpeed
+		and a.dragSnapAssist == b.dragSnapAssist
+end
+
+export type PlayerSettingsNetPayload = {
+	Version: number,
+	HudScale: HudScalePreset,
+	DamageNumbers: DamageNumbersMode,
+	EnemyHealthBars: EnemyHealthBarMode,
+	UnitBadges: UnitBadgeMode,
+	RangeRing: RangeRingMode,
+	StackVisuals: StackVisualMode,
+	GridContrast: GridContrastMode,
+	CoopVfx: CoopVfxMode,
+	BannerDensity: BannerDensityMode,
+	ColorblindMode: ColorblindMode,
+	ShapeBadges: boolean,
+	HighContrastText: boolean,
+	TextSize: TextSizeMode,
+	ReducedMotion: boolean,
+	VisualAudioCues: boolean,
+	PerformancePreset: PerformancePreset,
+	VfxDensity: VfxDensityMode,
+	ShadowsAndPostFx: boolean,
+	ShowFpsPing: boolean,
+	MasterVolume: number,
+	MasterMuted: boolean,
+	MusicVolume: number,
+	MusicMuted: boolean,
+	CombatSfxVolume: number,
+	CombatSfxMuted: boolean,
+	UiSfxVolume: number,
+	UiSfxMuted: boolean,
+	AlertSfxVolume: number,
+	AlertSfxMuted: boolean,
+	SafeSellGuard: SafeSellGuardMode,
+	ConfirmLegendaryPeel: boolean,
+	KeywordTooltips: TooltipTriggerMode,
+	MobileHaptics: HapticsMode,
+	DefaultDoubleSpeed: boolean,
+	DragSnapAssist: DragSnapMode,
+}
+
+function PlayerSettings.toNetPayload(settings: PlayerSettingsData): PlayerSettingsNetPayload
+	local clean = PlayerSettings.sanitize(settings)
+	return {
+		Version = clean.version,
+		HudScale = clean.hudScale,
+		DamageNumbers = clean.damageNumbers,
+		EnemyHealthBars = clean.enemyHealthBars,
+		UnitBadges = clean.unitBadges,
+		RangeRing = clean.rangeRing,
+		StackVisuals = clean.stackVisuals,
+		GridContrast = clean.gridContrast,
+		CoopVfx = clean.coopVfx,
+		BannerDensity = clean.bannerDensity,
+		ColorblindMode = clean.colorblindMode,
+		ShapeBadges = clean.shapeBadges,
+		HighContrastText = clean.highContrastText,
+		TextSize = clean.textSize,
+		ReducedMotion = clean.reducedMotion,
+		VisualAudioCues = clean.visualAudioCues,
+		PerformancePreset = clean.performancePreset,
+		VfxDensity = clean.vfxDensity,
+		ShadowsAndPostFx = clean.shadowsAndPostFx,
+		ShowFpsPing = clean.showFpsPing,
+		MasterVolume = clean.masterVolume,
+		MasterMuted = clean.masterMuted,
+		MusicVolume = clean.musicVolume,
+		MusicMuted = clean.musicMuted,
+		CombatSfxVolume = clean.combatSfxVolume,
+		CombatSfxMuted = clean.combatSfxMuted,
+		UiSfxVolume = clean.uiSfxVolume,
+		UiSfxMuted = clean.uiSfxMuted,
+		AlertSfxVolume = clean.alertSfxVolume,
+		AlertSfxMuted = clean.alertSfxMuted,
+		SafeSellGuard = clean.safeSellGuard,
+		ConfirmLegendaryPeel = clean.confirmLegendaryPeel,
+		KeywordTooltips = clean.keywordTooltips,
+		MobileHaptics = clean.mobileHaptics,
+		DefaultDoubleSpeed = clean.defaultDoubleSpeed,
+		DragSnapAssist = clean.dragSnapAssist,
+	}
+end
+
+function PlayerSettings.fromNetPayload(payload: PlayerSettingsNetPayload): PlayerSettingsData
+	return PlayerSettings.sanitize({
+		version = payload.Version,
+		hudScale = payload.HudScale,
+		damageNumbers = payload.DamageNumbers,
+		enemyHealthBars = payload.EnemyHealthBars,
+		unitBadges = payload.UnitBadges,
+		rangeRing = payload.RangeRing,
+		stackVisuals = payload.StackVisuals,
+		gridContrast = payload.GridContrast,
+		coopVfx = payload.CoopVfx,
+		bannerDensity = payload.BannerDensity,
+		colorblindMode = payload.ColorblindMode,
+		shapeBadges = payload.ShapeBadges,
+		highContrastText = payload.HighContrastText,
+		textSize = payload.TextSize,
+		reducedMotion = payload.ReducedMotion,
+		visualAudioCues = payload.VisualAudioCues,
+		performancePreset = payload.PerformancePreset,
+		vfxDensity = payload.VfxDensity,
+		shadowsAndPostFx = payload.ShadowsAndPostFx,
+		showFpsPing = payload.ShowFpsPing,
+		masterVolume = payload.MasterVolume,
+		masterMuted = payload.MasterMuted,
+		musicVolume = payload.MusicVolume,
+		musicMuted = payload.MusicMuted,
+		combatSfxVolume = payload.CombatSfxVolume,
+		combatSfxMuted = payload.CombatSfxMuted,
+		uiSfxVolume = payload.UiSfxVolume,
+		uiSfxMuted = payload.UiSfxMuted,
+		alertSfxVolume = payload.AlertSfxVolume,
+		alertSfxMuted = payload.AlertSfxMuted,
+		safeSellGuard = payload.SafeSellGuard,
+		confirmLegendaryPeel = payload.ConfirmLegendaryPeel,
+		keywordTooltips = payload.KeywordTooltips,
+		mobileHaptics = payload.MobileHaptics,
+		defaultDoubleSpeed = payload.DefaultDoubleSpeed,
+		dragSnapAssist = payload.DragSnapAssist,
+	})
 end
 
 table.freeze(PlayerSettings)

@@ -1,6 +1,6 @@
 # Settings, Accessibility & Performance Mode
 
-> **Status:** **Locked** *(4-tab player customization model, accessibility palettes & display controls, performance presets, and safety guards; persistent cross-session storage hooks into `DataService` once Player Save Schema lands in `P2`).*
+> **Status:** **Locked & Built** *(4-tab player customization model, accessibility palettes & display controls, performance presets, safety guards, and per-device `ProfileStore` sync via `ProfileService` / Blink).*
 
 ## 1. Core Philosophy — Player-Controlled Clarity
 
@@ -77,11 +77,12 @@ Audio channel mixing, mobile thumb ergonomics, and mistake-prevention guards:
 
 ## 6. Persistence & Validation Contract
 
-- All settings live in a versioned, pure-Luau schema (`src/shared/Modules/PlayerSettings.luau`) with `sanitize(raw)` clamping and enum validation so corrupted or partial saved profiles always reconcile safely to valid defaults.
-- When `DataService` player persistence ships in `P2`, `profile.Data.Settings` stores this exact schema verbatim.
+- All settings live in a versioned, pure-Luau schema (`src/shared/Modules/PlayerSettings.luau`) with `sanitize(raw)` / `sanitizeStored(raw)` clamping and enum validation so corrupted or partial saved profiles always reconcile safely to valid defaults.
+- Persisted inside `profile.settings` (`PlayerProfile.luau` / `ProfileService.luau`) using **per-device buckets** (`settings.shared` for account-wide gameplay, accessibility, and audio preferences; `settings.byDevice[Touch | Desktop | Gamepad]` for `hudScale`, `performancePreset`, `vfxDensity`, `stackVisuals`, `shadowsAndPostFx`, and `showFpsPing`), synced over Blink (`RequestProfileSync` / `PlayerSettingsSync` / `SavePlayerSettings`).
 
 ## Cross-References
 
 - **Board Performance Visuals:** [Board Mechanics](./board-mechanics.md#3d-visuals--performance)
 - **Zero-Guesswork Tooltips:** [Codex, Sandbox & Telemetry](./codex-sandbox-and-telemetry.md)
 - **2x Speed Eligibility:** [QoL Benefits, Tactical AFK Patrol & Quests](../lobby-and-liveops/retention-and-benefits.md)
+- **Save Schema & Persistence:** [Player Save Schema & Persistence](./save-schema-and-persistence.md)
