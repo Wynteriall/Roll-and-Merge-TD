@@ -335,7 +335,7 @@ function MatchLogic.summon(state: MatchState, rng: RngFn?): ActionResult
 	if state.dice < GameConfig.SUMMON_COST then
 		return fail("InsufficientDice")
 	end
-	if MatchLogic.getTotalBoardUnits(state) >= GameConfig.BOARD_UNIT_CAP then
+	if MatchLogic.getTotalBoardUnits(state) >= state.boardUnitCap then
 		return fail("BoardUnitCapReached")
 	end
 	if not MatchLogic.hasAnySummonSlot(state) then

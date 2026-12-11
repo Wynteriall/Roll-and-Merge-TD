@@ -99,6 +99,7 @@ local cachedDamageColors: { [DamageType]: Color3 } = {
 	EMP = Theme.Combat.Emp,
 	Elemental = Theme.Combat.Elemental,
 }
+local lastColorblindMode: PlayerSettings.ColorblindMode? = nil
 
 local visualsRoot: Folder? = nil
 local unitSlots: { [number]: UnitSlotVisual } = {}
@@ -375,6 +376,11 @@ local function createIndicators(parent: Instance): ()
 end
 
 local function refreshCombatPalette(settings: PlayerSettings.PlayerSettingsData): ()
+	if lastColorblindMode == settings.colorblindMode then
+		return
+	end
+	lastColorblindMode = settings.colorblindMode
+
 	local pal = PlayerSettings.getCombatStatusColors(settings.colorblindMode)
 	cachedHpColor = toColor3(pal.hp)
 	cachedShieldColor = toColor3(pal.shield)
@@ -448,8 +454,16 @@ local function refreshBoardAndIndicators(): ()
 				end
 
 				slot.anchor.CFrame = CFrame.new(tileWorldPos)
-				slot.label.Text = string.format("%s x%d", def.displayName, tile.count)
-				slot.label.TextColor3 = toColor3(GameConfig.RARITY_COLORS[def.rarity])
+				local badgeText =
+					PlayerSettings.formatUnitBadge(settings, unitId, def.rarity, tile.count)
+				if badgeText ~= nil then
+					slot.label.Text = badgeText
+					slot.label.TextColor3 =
+						toColor3(PlayerSettings.getRarityColor(def.rarity, settings.colorblindMode))
+					slot.billboard.Enabled = true
+				else
+					slot.billboard.Enabled = false
+				end
 
 				if def.energyCost > 0 then
 					slot.energyBg.Visible = true
@@ -459,7 +473,6 @@ local function refreshBoardAndIndicators(): ()
 					slot.energyBg.Visible = false
 				end
 
-				slot.billboard.Enabled = settings.unitBadges ~= "Off"
 				slot.visible = true
 			elseif slot.visible then
 				clearUnitSlotRig(slot)
@@ -483,18 +496,18 @@ local function refreshBoardAndIndicators(): ()
 	end
 
 	if ringPart ~= nil then
-		local rangeMode = settings.rangeRing
-		local showRing = if rangeMode == "Off"
-			then false
-			elseif rangeMode == "OnSelect" then selectedTile ~= nil and draggingFrom == nil
-			else true
+		local showRing =
+			PlayerSettings.shouldShowRangeRing(settings, selectedTile ~= nil, draggingFrom ~= nil)
 		local rangeTileIdx = if draggingFrom ~= nil then draggingFrom else selectedTile
 		local tile = if rangeTileIdx ~= nil then state.tiles[rangeTileIdx] else nil
 		if showRing and rangeTileIdx ~= nil and tile ~= nil then
 			local unitId: UnitId = tile.unitId
 			local def = GameConfig.getUnitDef(unitId)
 			local pos = TrackGeometry.getTilePosition("Active", rangeTileIdx)
-			local diameter = def.range * 2
+			local rangeBonus = if state.avatarTileIndex == rangeTileIdx
+				then GameConfig.getClassDef(state.avatarClassId).rangeBonus
+				else 0
+			local diameter = (def.range + rangeBonus) * 2
 			ringPart.Size = Vector3.new(0.12, diameter, diameter)
 			ringPart.CFrame = CFrame.new(origin + Vector3.new(pos.x, pos.y + 0.26, pos.z))
 				* CFrame.Angles(0, 0, math.pi * 0.5)
@@ -773,6 +786,7 @@ end
 local function exitMatchVisuals(): ()
 	visualsActive = false
 	visualsRoot = nil
+	lastColorblindMode = nil
 	unitSlots = {}
 	enemyPool = {}
 	shotPool = {}

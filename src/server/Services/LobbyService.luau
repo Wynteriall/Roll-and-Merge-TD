@@ -20,6 +20,7 @@ export type LaunchCallback = (player: Player, padId: string) -> ()
 local LobbyService = {}
 
 local serviceTrove = Trove.new()
+local playerTroves: { [Player]: any } = {}
 local initialized = false
 local started = false
 local worldFolder: Folder? = nil
@@ -76,8 +77,19 @@ local function onCharacterAdded(player: Player, character: Model): ()
 	end
 end
 
+local function onPlayerRemoving(player: Player): ()
+	local trove = playerTroves[player]
+	if trove ~= nil then
+		trove:Clean()
+		playerTroves[player] = nil
+	end
+end
+
 local function onPlayerAdded(player: Player): ()
-	serviceTrove:Connect(player.CharacterAdded, function(character: Model)
+	onPlayerRemoving(player)
+	local pTrove = serviceTrove:Extend()
+	playerTroves[player] = pTrove
+	pTrove:Connect(player.CharacterAdded, function(character: Model)
 		onCharacterAdded(player, character)
 	end)
 	if player.Character ~= nil then
@@ -181,6 +193,7 @@ function LobbyService.Start(): ()
 	buildWorld()
 
 	serviceTrove:Connect(Players.PlayerAdded, onPlayerAdded)
+	serviceTrove:Connect(Players.PlayerRemoving, onPlayerRemoving)
 	for _, player in ipairs(Players:GetPlayers()) do
 		onPlayerAdded(player)
 	end
@@ -188,6 +201,7 @@ end
 
 function LobbyService.Destroy(): ()
 	serviceTrove:Clean()
+	table.clear(playerTroves)
 	launchSignal:DisconnectAll()
 	worldFolder = nil
 	started = false

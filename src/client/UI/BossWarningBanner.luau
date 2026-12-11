@@ -63,7 +63,7 @@ local function BossWarningBanner(props: BossWarningBannerProps): Frame
 			FillDirection = Enum.FillDirection.Vertical,
 			HorizontalAlignment = Enum.HorizontalAlignment.Left,
 			VerticalAlignment = Enum.VerticalAlignment.Center,
-			Padding = UDim.new(0, 2),
+			Padding = UDim.new(0, Theme.Spacing.Xs),
 			SortOrder = Enum.SortOrder.LayoutOrder,
 		}),
 
@@ -73,7 +73,7 @@ local function BossWarningBanner(props: BossWarningBannerProps): Frame
 			Size = UDim2.new(1, 0, 0, 18),
 			BackgroundTransparency = 1,
 			Font = Theme.Typography.HeadingFont,
-			TextSize = Theme.Typography.CaptionSize + 1,
+			TextSize = Theme.Typography.BodySize,
 			TextXAlignment = Enum.TextXAlignment.Left,
 			TextTruncate = Enum.TextTruncate.AtEnd,
 			TextColor3 = Theme.Colors.TextPrimary,

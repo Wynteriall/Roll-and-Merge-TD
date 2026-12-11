@@ -196,4 +196,51 @@ test.suite("ChapterLogic", function()
 			check.equal(state.pendingDraft, nil)
 		end
 	)
+
+	test.case(
+		"Chapter Boss surviving past Wave 11 rollover keeps Chapter 1 forecast, payout, and Draft",
+		function()
+			local state = MatchLogic.createInitialState()
+			state.wave = 9
+			state.nextWaveCountdown = 0.5
+			-- Step into Wave 10 and spawn Ch 1 Colossus Boss
+			for _ = 1, 12 do
+				CombatLogic.stepCombat(state, 0.5, makeConstRng(0.5))
+			end
+			check.equal(state.wave, 10)
+			check.equal(state.chapter, 1)
+			check.equal(state.upcomingBossArchetype, "Colossus")
+			check.is_true(state.activeBossEnemyId ~= nil)
+
+			-- Advance past Wave 10 -> 11 rollover while Ch 1 Boss is still alive
+			for _ = 1, 20 do
+				CombatLogic.stepCombat(state, 0.5, makeConstRng(0.5))
+			end
+			check.is_true(state.wave >= 11)
+			check.equal(state.chapter, 1)
+			check.equal(state.upcomingBossArchetype, "Colossus")
+			check.is_true(state.activeBossEnemyId ~= nil)
+
+			-- Defeat Ch 1 Boss on Wave 11+ -> pays Ch 1 gold and opens Ch 1 -> Ch 2 Draft
+			state.gold = 0
+			local bossKillGold = 0
+			for _, enemy in ipairs(state.enemies) do
+				if enemy.isChapterBoss then
+					bossKillGold = enemy.killGold
+					enemy.hp = 1
+					enemy.shield = 0
+					CombatLogic.applyBurn(enemy, 100, 1.0)
+				end
+			end
+			local stepKill = CombatLogic.stepCombat(state, 0.1, makeConstRng(0.5))
+			check.equal(stepKill.chapterBossDefeated, 1)
+			check.equal(state.gold, bossKillGold + GameConfig.CHAPTER_BOSS_KILL_GOLD_BASE * 1)
+			check.is_true(state.pendingDraft ~= nil)
+			if state.pendingDraft ~= nil then
+				check.equal(state.pendingDraft.chapter, 1)
+				check.equal(state.pendingDraft.upcomingBossArchetype, "Blitz")
+			end
+			check.equal(state.upcomingBossArchetype, "Blitz")
+		end
+	)
 end)

@@ -177,6 +177,9 @@ function ChapterLogic.selectDraftPick(state: MatchState, choiceIndex: number): A
 
 	local placedIdx = MatchLogic.placeUnitOrGrantDice(state, chosenUnit, GameConfig.SUMMON_COST)
 	state.pendingDraft = nil
+	if state.activeBossEnemyId == nil and state.wave > draft.chapter * GameConfig.CHAPTER_SIZE then
+		ChapterLogic.syncChapterForecast(state, state.wave)
+	end
 	return {
 		ok = true,
 		tileIndex = placedIdx,

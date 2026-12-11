@@ -459,6 +459,7 @@ test.suite("CombatLogic", function()
 				goldProcs = {},
 				waveStarted = nil,
 				waveGoldAwarded = 0,
+				miniBossBonusDice = 0,
 				wonNow = false,
 				lostNow = false,
 			}
@@ -533,6 +534,7 @@ test.suite("CombatLogic", function()
 				goldProcs = {},
 				waveStarted = nil,
 				waveGoldAwarded = 0,
+				miniBossBonusDice = 0,
 				wonNow = false,
 				lostNow = false,
 			}
@@ -655,6 +657,7 @@ test.suite("CombatLogic", function()
 				goldProcs = {},
 				waveStarted = nil,
 				waveGoldAwarded = 0,
+				miniBossBonusDice = 0,
 				wonNow = false,
 				lostNow = false,
 			}
@@ -694,6 +697,7 @@ test.suite("CombatLogic", function()
 				goldProcs = {},
 				waveStarted = nil,
 				waveGoldAwarded = 0,
+				miniBossBonusDice = 0,
 				wonNow = false,
 				lostNow = false,
 			}

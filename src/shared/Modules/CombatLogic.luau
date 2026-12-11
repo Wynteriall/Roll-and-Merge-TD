@@ -474,11 +474,13 @@ local function spawnOneEnemy(state: MatchState): ()
 	local maxHp = baseHp
 	local maxShield = 0
 	local baseSpeed = GameConfig.ENEMY_BASE_SPEED
+	local bossChapter: number? = nil
 	local bossArchetype: MatchTypes.BossArchetype = "None"
 	local disruptorCooldown = 0
 
 	if isChapterBoss then
 		local chapter = ChapterLogic.getChapterForWave(state.wave)
+		bossChapter = chapter
 		bossArchetype = ChapterLogic.getChapterArchetype(chapter)
 		local stats = ChapterLogic.getArchetypeStats(bossArchetype)
 		maxHp = math.floor(baseHp * stats.hpMult)
@@ -506,6 +508,7 @@ local function spawnOneEnemy(state: MatchState): ()
 		isBoss = isBoss,
 		isMiniBoss = isMiniBoss,
 		isChapterBoss = isChapterBoss,
+		bossChapter = bossChapter,
 		bossArchetype = bossArchetype,
 		disruptorCooldown = disruptorCooldown,
 		specialization = if maxShield > 0 then "Shielded" else "Basic",
@@ -1007,7 +1010,7 @@ function CombatLogic.applyTypedDamage(
 			result.miniBossRewardUnitId = unitId :: UnitId?
 			result.miniBossBonusDice += bonusDice
 		elseif enemy.isChapterBoss then
-			local defeatedChapter = ChapterLogic.getChapterForWave(state.wave)
+			local defeatedChapter = enemy.bossChapter or ChapterLogic.getChapterForWave(state.wave)
 			state.gold += GameConfig.CHAPTER_BOSS_KILL_GOLD_BASE * defeatedChapter
 			state.dice += GameConfig.CHAPTER_BOSS_KILL_DICE_BASE
 			if state.activeBossEnemyId == enemy.id then
@@ -1016,7 +1019,7 @@ function CombatLogic.applyTypedDamage(
 				state.bossTimerMax = 0
 			end
 			result.chapterBossDefeated = defeatedChapter
-			if state.wave < GameConfig.MAX_WAVES then
+			if defeatedChapter * GameConfig.CHAPTER_SIZE < GameConfig.MAX_WAVES then
 				ChapterLogic.openPostBossDraft(state, defeatedChapter, rng)
 			end
 		end
@@ -1346,7 +1349,7 @@ function CombatLogic.stepCombat(state: MatchState, dt: number, rng: RngFn?): Com
 		state.nextWaveCountdown -= dt
 		if state.nextWaveCountdown <= 0 then
 			state.wave += 1
-			if state.pendingDraft == nil then
+			if state.pendingDraft == nil and state.activeBossEnemyId == nil then
 				ChapterLogic.syncChapterForecast(state, state.wave)
 			end
 			if state.wave >= GameConfig.MAX_WAVES then

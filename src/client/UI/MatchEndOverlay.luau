@@ -77,16 +77,35 @@ local function makeMetricRow(
 	})
 end
 
+local INACTIVE_REWARDS = table.freeze(MatchRewards.calculateRewards("Active", 1, false))
+local INACTIVE_BOARD_SUMMARY: HudHelpers.BoardSummary = table.freeze({
+	totalUnits = 0,
+	occupiedTiles = 0,
+	highestRarity = "None",
+	totalUpgradeLevels = 0,
+})
+
 local function MatchEndOverlay(props: MatchEndOverlayProps): Frame
 	local matchState = props.matchState
 	local settings = props.settings
 	local activeTab = Vide.source("Rewards" :: "Rewards" | "Report")
 
-	local function getRewards(): MatchRewards.MatchRewardBreakdown
+	local getRewards = Vide.derive(function(): MatchRewards.MatchRewardBreakdown
 		local s = matchState()
+		if s.status ~= "Won" and s.status ~= "Lost" then
+			return INACTIVE_REWARDS
+		end
 		local isDouble = if props.doubleRewards ~= nil then props.doubleRewards() else false
 		return MatchRewards.calculateRewards(s.status, s.wave, isDouble)
-	end
+	end)
+
+	local boardSummary = Vide.derive(function(): HudHelpers.BoardSummary
+		local s = matchState()
+		if s.status ~= "Won" and s.status ~= "Lost" then
+			return INACTIVE_BOARD_SUMMARY
+		end
+		return HudHelpers.summarizeBoard(s)
+	end)
 
 	local function isVictory(): boolean
 		return matchState().status == "Won"
@@ -367,21 +386,21 @@ local function MatchEndOverlay(props: MatchEndOverlayProps): Frame
 				}),
 
 				makeMetricRow("BoardUnitsRow", 1, "Final Units Placed", function()
-					local summary = HudHelpers.summarizeBoard(matchState())
+					local summary = boardSummary()
 					return string.format("%d / %d", summary.totalUnits, matchState().boardUnitCap)
 				end, Theme.Colors.TextPrimary, settings),
 
 				makeMetricRow("OccupiedTilesRow", 2, "Occupied Grid Tiles", function()
-					local summary = HudHelpers.summarizeBoard(matchState())
+					local summary = boardSummary()
 					return string.format("%d / 18", summary.occupiedTiles)
 				end, Theme.Colors.Accent, settings),
 
 				makeMetricRow("HighestRarityRow", 3, "Highest Rarity", function()
-					return HudHelpers.summarizeBoard(matchState()).highestRarity
+					return boardSummary().highestRarity
 				end, Theme.Colors.Warning, settings),
 
 				makeMetricRow("UpgradesBoughtRow", 4, "In-Match Upgrades Bought", function()
-					return tostring(HudHelpers.summarizeBoard(matchState()).totalUpgradeLevels)
+					return tostring(boardSummary().totalUpgradeLevels)
 				end, Theme.Colors.Success, settings),
 
 				create("TextLabel")({

@@ -148,18 +148,74 @@ function DataService.resetProfile(player: Player): boolean
 end
 
 function DataService.waitForData(player: Player, timeoutSec: number?): { [string]: any }?
-	local deadline = os.clock() + (timeoutSec or 10)
-	while os.clock() < deadline do
-		if player.Parent ~= Players then
-			return nil
-		end
-		local data = DataService.getData(player)
-		if data then
-			return data
-		end
-		task.wait(0.05)
+	local existing = DataService.getData(player)
+	if existing ~= nil then
+		return existing
 	end
-	return nil
+	if player.Parent ~= Players then
+		return nil
+	end
+
+	local thread = coroutine.running()
+	local settled = false
+	local loadedConn: LemonSignal.Connection? = nil
+	local removingConn: RBXScriptConnection? = nil
+	local timeoutThread: thread? = nil
+
+	local function cleanup(): ()
+		if loadedConn ~= nil then
+			loadedConn:Disconnect()
+			loadedConn = nil
+		end
+		if removingConn ~= nil then
+			removingConn:Disconnect()
+			removingConn = nil
+		end
+		if timeoutThread ~= nil then
+			pcall(task.cancel, timeoutThread)
+			timeoutThread = nil
+		end
+	end
+
+	local function finish(result: { [string]: any }?): ()
+		if settled then
+			return
+		end
+		settled = true
+		cleanup()
+		task.spawn(thread, result)
+	end
+
+	loadedConn = DataService.onProfileLoaded:Connect(
+		function(loadedPlayer: Player, data: { [string]: any })
+			if loadedPlayer == player then
+				finish(data)
+			end
+		end
+	)
+	removingConn = Players.PlayerRemoving:Connect(function(removingPlayer: Player)
+		if removingPlayer == player then
+			finish(nil)
+		end
+	end)
+
+	local ready = DataService.getData(player)
+	if ready ~= nil then
+		settled = true
+		cleanup()
+		return ready
+	end
+	if player.Parent ~= Players then
+		settled = true
+		cleanup()
+		return nil
+	end
+
+	timeoutThread = task.delay(timeoutSec or 10, function()
+		timeoutThread = nil
+		finish(nil)
+	end)
+	return coroutine.yield()
 end
 
 function DataService.Init(_registry: { [string]: any }?): ()

@@ -193,6 +193,10 @@ local function BottomControlsBar(props: BottomControlsBarProps): Frame
 				props.onToggleAvatarMoveMode()
 			end,
 
+			create("UIFlexItem")({
+				FlexMode = Enum.UIFlexMode.Fill,
+			}),
+
 			create("UICorner")({
 				CornerRadius = Theme.Radii.Small,
 			}),

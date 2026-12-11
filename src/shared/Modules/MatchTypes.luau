@@ -209,6 +209,7 @@ export type EnemyState = {
 	isMiniBoss: boolean?,
 	isChapterBoss: boolean?,
 	isBounty: boolean?,
+	bossChapter: number?,
 	bossArchetype: BossArchetype?,
 	disruptorCooldown: number?,
 	specialization: EnemySpecialization,

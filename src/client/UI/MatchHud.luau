@@ -76,14 +76,14 @@ local function MatchHud(props: MatchHudProps): Frame
 			matchState = props.matchState,
 		}),
 
-		PostBossDraftModal({
-			matchState = props.matchState,
-			onSelectDraftPick = props.onSelectDraftPick,
-		}),
-
 		BountyMissionBar({
 			matchState = props.matchState,
 			onTriggerBounty = props.onTriggerBounty,
+		}),
+
+		PostBossDraftModal({
+			matchState = props.matchState,
+			onSelectDraftPick = props.onSelectDraftPick,
 		}),
 
 		create("Frame")({

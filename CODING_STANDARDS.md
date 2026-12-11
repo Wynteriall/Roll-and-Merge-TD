@@ -15,13 +15,16 @@ Before adding new dependencies or custom systems, evaluate in order:
 
 - Every Service (`src/server/Services/`) and Controller (`src/client/Controllers/`) exports `Init(registry)` and `Start()`.
 - Call `debug.setmemorycategory(moduleName)` inside `Init()`.
-- Track connections, instances, and tasks with `Trove` so teardown is deterministic.
+- Track connections, instances, and tasks with `Trove` so teardown is deterministic; attach per-player listeners (e.g., `CharacterAdded`) to per-player child `Trove`s cleaned on `Players.PlayerRemoving`.
+- Prefer event-driven signal waits (`LemonSignal` / `RBXScriptSignal` + `task.delay`) over `task.wait(...)` polling loops.
 - Wrap all Studio-only hooks (`StudioBridge.expose`, `PerfService`, `PerfController`, `UiStoryMounter`, debug triggers) with `if __STUDIO_DEV__ ~= false and RunService:IsStudio() then` (enforced automatically by `scripts/verify.ps1`).
 
 ## 3. UI & Vide 0.4.1 Seams
 
 - Pull colors, typography, radii, and spacing from `src/shared/Devkit/Theme.luau` rather than inline magic numbers.
-- Enforce `ScreenInsets.CoreUISafeInsets`, flexbox layouts (`UIListLayout` + `UIFlexItem`), root viewport `UIScale`, and `>= 48x48` logical-pixel touch targets.
+- Enforce `ScreenInsets.CoreUISafeInsets`, flexbox layouts (`UIListLayout` + `UIFlexItem` across every flexible sibling), root viewport `UIScale`, and `>= 48x48` logical-pixel touch targets.
+- Memoize derived HUD calculations from 10 Hz `matchState` atoms with `Vide.derive` (short-circuiting while hidden), lazy-mount inactive modal tabs (`Vide.show`/`Vide.switch`), and prevent overlay overlap with explicit `Position`/`ZIndex` under `ZIndexBehavior.Sibling`.
+- Route unit badges, rarity colors, debuff tags, and range-ring visibility through `src/shared/Modules/PlayerSettings.luau` helpers instead of duplicating inline fallbacks.
 - Pair each HUD component with a companion `*.story.luau` **UI Story** compatible with UI Labs and `UiStoryMounter`.
 - Never nest `CanvasGroup`s; keep `ZIndexBehavior = Enum.ZIndexBehavior.Sibling` and sizes static.
 
@@ -29,4 +32,4 @@ Before adding new dependencies or custom systems, evaluate in order:
 
 - Wrap every `RunService` or polling loop with `PerfMonitor.wrapDt`, `PerfMonitor.wrapNoArg`, or `PerfMonitor.scope` (or justify with `-- perf-ignore: <reason>`).
 - Avoid per-frame `:GetDescendants()` and `RaycastParams.new()`; use `CollectionService` tags and module-level `PerfUtil.createExcludeRaycastParams()`.
-- Diff-guard frequent attribute writes via `PerfUtil.setAttributeIfChanged()`.
+- Diff-guard frequent property and attribute writes (`lastColorblindMode`, `PerfUtil.setAttributeIfChanged()`), and avoid per-frame scratch allocations or 3D rig rebuilds during drag.

@@ -163,9 +163,7 @@ end
 function MatchService.startMatchForPlayer(player: Player): ()
 	local randomGen = Random.new()
 	local profile = ProfileService.getProfile(player)
-	local classId: MatchTypes.ClassId? = if profile ~= nil
-		then profile.selectedClassId :: any
-		else nil
+	local classId: MatchTypes.ClassId? = if profile ~= nil then profile.selectedClassId else nil
 	local session: PlayerSession = {
 		player = player,
 		state = MatchLogic.createInitialState(classId),
@@ -351,9 +349,15 @@ function MatchService.Start(): ()
 	)
 
 	serviceTrove:Add(NetServer.TriggerBounty.On(function(player: Player)
-		runPlayerAction(player, function(session: PlayerSession)
-			return BountyMissionLogic.triggerBounty(session.state)
-		end)
+		local session = sessions[player]
+		if session == nil then
+			return
+		end
+		local res = BountyMissionLogic.triggerBounty(session.state)
+		if res.ok then
+			sendSnapshot(session)
+			sendEnemyFrame(session)
+		end
 	end))
 
 	serviceTrove:Add(
@@ -382,9 +386,7 @@ function MatchService.Start(): ()
 			return
 		end
 		local profile = ProfileService.getProfile(player)
-		local classId: MatchTypes.ClassId? = if profile ~= nil
-			then profile.selectedClassId :: any
-			else nil
+		local classId: MatchTypes.ClassId? = if profile ~= nil then profile.selectedClassId else nil
 		session.state = MatchLogic.resetMatchState(classId)
 		session.snapshotAccum = 0
 		session.enemyAccum = 0

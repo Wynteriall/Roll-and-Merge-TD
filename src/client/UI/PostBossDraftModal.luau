@@ -30,7 +30,7 @@ local function makeChoiceButton(
 		BorderSizePixel = 0,
 		Active = true,
 		Font = Theme.Typography.HeadingFont,
-		TextSize = Theme.Typography.CaptionSize + 1,
+		TextSize = Theme.Typography.BodySize,
 		TextColor3 = Theme.Colors.TextPrimary,
 		TextWrapped = true,
 		Visible = function()
@@ -69,11 +69,12 @@ local function PostBossDraftModal(props: PostBossDraftModalProps): Frame
 	return create("Frame")({
 		Name = "PostBossDraftModal",
 		AnchorPoint = Vector2.new(0.5, 0),
-		Position = UDim2.new(0.5, 0, 0, 124),
+		Position = UDim2.new(0.5, 0, 0, 184),
 		Size = UDim2.new(0.92, 0, 0, 152),
 		BackgroundColor3 = Theme.Colors.Surface,
 		BorderSizePixel = 0,
 		Active = true,
+		ZIndex = 20,
 		Visible = function()
 			local s = matchState()
 			return s.status == "Active" and s.draftActive and #s.draftChoices > 0

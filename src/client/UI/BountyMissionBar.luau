@@ -174,7 +174,7 @@ local function BountyMissionBar(props: BountyMissionBarProps): Frame
 					return if missionsOpen() then Theme.Colors.Accent else Theme.Colors.Surface
 				end,
 				BorderSizePixel = 0,
-				AutoButtonColor = bountyReady,
+				AutoButtonColor = true,
 				Active = true,
 				Font = Theme.Typography.HeadingFont,
 				TextSize = Theme.Typography.CaptionSize,
