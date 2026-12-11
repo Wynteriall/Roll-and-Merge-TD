@@ -1,0 +1,285 @@
+--!strict
+-- Pure internal target selection and 5-shape target resolution along the shared track.
+
+local GameConfig = require("../GameConfig")
+local MatchTypes = require("../MatchTypes")
+
+type AttackShape = MatchTypes.AttackShape
+type EnemyState = MatchTypes.EnemyState
+type TargetingMode = MatchTypes.TargetingMode
+type UnitDefinition = MatchTypes.UnitDefinition
+
+local TargetingShapes = {}
+
+local scratchVisited: { [number]: boolean } = {}
+
+function TargetingShapes.selectPrimaryTarget(
+	enemies: { EnemyState },
+	enemyX: { number },
+	enemyZ: { number },
+	tileX: number,
+	tileZ: number,
+	rangeSq: number,
+	targeting: TargetingMode
+): number?
+	local enemyCount = #enemies
+	local bestIdx: number? = nil
+
+	if targeting == "First" then
+		local bestDist = -1
+		for eIdx = 1, enemyCount do
+			local enemy = enemies[eIdx]
+			if enemy.hp > 0 then
+				local dx = enemyX[eIdx] - tileX
+				local dz = enemyZ[eIdx] - tileZ
+				if (dx * dx + dz * dz) <= rangeSq then
+					if enemy.totalDistanceTraveled > bestDist then
+						bestDist = enemy.totalDistanceTraveled
+						bestIdx = eIdx
+					end
+				end
+			end
+		end
+		return bestIdx
+	end
+
+	if targeting == "BossPriority" then
+		local bestBossIdx: number? = nil
+		local bestBossDist = -1
+		local bestStrongIdx: number? = nil
+		local bestStrongPool = -1
+		local bestStrongDist = -1
+
+		for eIdx = 1, enemyCount do
+			local enemy = enemies[eIdx]
+			if enemy.hp > 0 then
+				local dx = enemyX[eIdx] - tileX
+				local dz = enemyZ[eIdx] - tileZ
+				if (dx * dx + dz * dz) <= rangeSq then
+					if enemy.isBoss then
+						if enemy.totalDistanceTraveled > bestBossDist then
+							bestBossDist = enemy.totalDistanceTraveled
+							bestBossIdx = eIdx
+						end
+					end
+					local effectivePool = enemy.hp + enemy.shield
+					if
+						effectivePool > bestStrongPool
+						or (
+							effectivePool == bestStrongPool
+							and enemy.totalDistanceTraveled > bestStrongDist
+						)
+					then
+						bestStrongPool = effectivePool
+						bestStrongDist = enemy.totalDistanceTraveled
+						bestStrongIdx = eIdx
+					end
+				end
+			end
+		end
+
+		return if bestBossIdx ~= nil then bestBossIdx else bestStrongIdx
+	end
+
+	-- Strongest
+	local bestPool = -1
+	local bestDist = -1
+	for eIdx = 1, enemyCount do
+		local enemy = enemies[eIdx]
+		if enemy.hp > 0 then
+			local dx = enemyX[eIdx] - tileX
+			local dz = enemyZ[eIdx] - tileZ
+			if (dx * dx + dz * dz) <= rangeSq then
+				local effectivePool = enemy.hp + enemy.shield
+				if
+					effectivePool > bestPool
+					or (effectivePool == bestPool and enemy.totalDistanceTraveled > bestDist)
+				then
+					bestPool = effectivePool
+					bestDist = enemy.totalDistanceTraveled
+					bestIdx = eIdx
+				end
+			end
+		end
+	end
+	return bestIdx
+end
+
+function TargetingShapes.selectTargetsForShape(
+	enemies: { EnemyState },
+	enemyX: { number },
+	enemyZ: { number },
+	tileX: number,
+	tileZ: number,
+	primaryIdx: number,
+	def: UnitDefinition,
+	effectiveRangeOverride: number?,
+	outTargets: { number }?
+): { number }
+	local hits: { number }
+	if outTargets ~= nil then
+		table.clear(outTargets)
+		hits = outTargets
+	else
+		hits = {}
+	end
+
+	local enemyCount = #enemies
+	if primaryIdx < 1 or primaryIdx > enemyCount or enemies[primaryIdx].hp <= 0 then
+		return hits
+	end
+
+	local effectiveRange = if effectiveRangeOverride ~= nil
+		then effectiveRangeOverride
+		else def.range
+	local shape: AttackShape = def.shape
+
+	if shape == "Single" then
+		table.insert(hits, primaryIdx)
+		return hits
+	end
+
+	if shape == "Splash" then
+		local cx = enemyX[primaryIdx]
+		local cz = enemyZ[primaryIdx]
+		local radius = def.splashRadius
+		local radiusSq = radius * radius
+		for eIdx = 1, enemyCount do
+			if enemies[eIdx].hp > 0 then
+				local dx = enemyX[eIdx] - cx
+				local dz = enemyZ[eIdx] - cz
+				if (dx * dx + dz * dz) <= radiusSq then
+					table.insert(hits, eIdx)
+				end
+			end
+		end
+		return hits
+	end
+
+	if shape == "Line" then
+		local dxLine = enemyX[primaryIdx] - tileX
+		local dzLine = enemyZ[primaryIdx] - tileZ
+		local len = math.sqrt(dxLine * dxLine + dzLine * dzLine)
+		table.insert(hits, primaryIdx)
+		if len < 1e-5 then
+			return hits
+		end
+		local dirX = dxLine / len
+		local dirZ = dzLine / len
+		local maxLen = math.max(effectiveRange, len)
+		local halfWidth = (
+			if def.lineWidth ~= nil then def.lineWidth else GameConfig.DEFAULT_LINE_WIDTH
+		) * 0.5
+
+		for eIdx = 1, enemyCount do
+			if eIdx ~= primaryIdx and enemies[eIdx].hp > 0 then
+				local rx = enemyX[eIdx] - tileX
+				local rz = enemyZ[eIdx] - tileZ
+				local proj = rx * dirX + rz * dirZ
+				if proj >= 0 and proj <= maxLen then
+					local perp = math.abs(rx * dirZ - rz * dirX)
+					if perp <= halfWidth then
+						table.insert(hits, eIdx)
+					end
+				end
+			end
+		end
+		return hits
+	end
+
+	if shape == "Chain" then
+		local maxTargets = if def.chainTargets ~= nil
+			then def.chainTargets
+			else GameConfig.DEFAULT_CHAIN_TARGETS
+		local chainRadius = if def.chainRadius ~= nil
+			then def.chainRadius
+			else GameConfig.DEFAULT_CHAIN_RADIUS
+		local chainRadiusSq = chainRadius * chainRadius
+
+		table.clear(scratchVisited)
+		table.insert(hits, primaryIdx)
+		scratchVisited[primaryIdx] = true
+		local curIdx = primaryIdx
+
+		while #hits < maxTargets do
+			local cx = enemyX[curIdx]
+			local cz = enemyZ[curIdx]
+			local bestNext: number? = nil
+			local bestDistSq = math.huge
+			local bestProgress = -1
+
+			for eIdx = 1, enemyCount do
+				if not scratchVisited[eIdx] and enemies[eIdx].hp > 0 then
+					local dx = enemyX[eIdx] - cx
+					local dz = enemyZ[eIdx] - cz
+					local dSq = dx * dx + dz * dz
+					if dSq <= chainRadiusSq then
+						local prog = enemies[eIdx].totalDistanceTraveled
+						if
+							dSq < bestDistSq - 1e-4
+							or (math.abs(dSq - bestDistSq) <= 1e-4 and prog > bestProgress)
+						then
+							bestDistSq = dSq
+							bestProgress = prog
+							bestNext = eIdx
+						end
+					end
+				end
+			end
+
+			if bestNext == nil then
+				break
+			end
+			scratchVisited[bestNext] = true
+			table.insert(hits, bestNext)
+			curIdx = bestNext
+		end
+		return hits
+	end
+
+	-- MultiTarget: pick up to multiTargetCount distinct in-range enemies ordered by targeting priority
+	local maxCount = if def.multiTargetCount ~= nil
+		then def.multiTargetCount
+		else GameConfig.DEFAULT_MULTI_TARGET_COUNT
+	local rangeSq = effectiveRange * effectiveRange
+	table.clear(scratchVisited)
+	table.insert(hits, primaryIdx)
+	scratchVisited[primaryIdx] = true
+
+	while #hits < maxCount do
+		local bestIdx: number? = nil
+		local bestScore = -1
+		local bestProgress = -1
+		for eIdx = 1, enemyCount do
+			if not scratchVisited[eIdx] and enemies[eIdx].hp > 0 then
+				local dx = enemyX[eIdx] - tileX
+				local dz = enemyZ[eIdx] - tileZ
+				if (dx * dx + dz * dz) <= rangeSq then
+					local e = enemies[eIdx]
+					local score = if def.targeting == "First"
+						then e.totalDistanceTraveled
+						elseif def.targeting == "BossPriority" then (if e.isBoss
+							then 1e12
+							else 0) + e.hp + e.shield
+						else e.hp + e.shield
+					if
+						score > bestScore
+						or (score == bestScore and e.totalDistanceTraveled > bestProgress)
+					then
+						bestScore = score
+						bestProgress = e.totalDistanceTraveled
+						bestIdx = eIdx
+					end
+				end
+			end
+		end
+		if bestIdx == nil then
+			break
+		end
+		scratchVisited[bestIdx] = true
+		table.insert(hits, bestIdx)
+	end
+	return hits
+end
+
+return table.freeze(TargetingShapes)

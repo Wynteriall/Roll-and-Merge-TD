@@ -7,7 +7,6 @@ local BountyMissionLogic = require("./BountyMissionLogic")
 local ChapterLogic = require("./ChapterLogic")
 local CombatLogic = require("./CombatLogic")
 local GameConfig = require("./GameConfig")
-local DebuffRules = require("./MatchInternal/DebuffRules")
 local MatchLogic = require("./MatchLogic")
 local MatchRewards = require("./MatchRewards")
 local MatchTypes = require("./MatchTypes")
@@ -316,7 +315,7 @@ function MatchSession.step(session: Session, dt: number): StepOutput
 
 	local hadPendingDraft = state.pendingDraft ~= nil
 	local gainedDice = MatchLogic.tickDiceGenerator(state, dt)
-	local stepResult = CombatLogic.stepCombat(state, dt, session._rng)
+	local stepResult = CombatLogic.step(state, dt, session._rng)
 
 	local newlyCompletedMissions = EMPTY_MISSIONS
 	local midStepBoardChanged = stepResult.miniBossRewardUnitId ~= nil
@@ -458,7 +457,7 @@ function MatchSession.getEnemyFrame(session: Session): EnemyFrame
 			Shield = math.max(0, enemy.shield),
 			MaxShield = enemy.maxShield,
 			IsBoss = enemy.isBoss,
-			DebuffMask = DebuffRules.computeDebuffMask(enemy.debuffs),
+			DebuffMask = CombatLogic.computeDebuffMask(enemy.debuffs),
 		}
 	end
 	return {

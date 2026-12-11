@@ -220,7 +220,8 @@ export type ClassConfig = {
 	rangeBonus: number,
 	bossDamageBonus: number,
 	attackSpeedBonus: number,
-	procRateBonus: number,
+	controlProcBonus: number,
+	economyProcBonus: number,
 	accentColor: MatchTypes.RgbColor,
 }
 
@@ -246,7 +247,8 @@ local CLASS_DEFS: { [MatchTypes.ClassId]: ClassConfig } = table.freeze({
 		rangeBonus = 4.5,
 		bossDamageBonus = 0,
 		attackSpeedBonus = 0,
-		procRateBonus = 0.12,
+		controlProcBonus = 0.12,
+		economyProcBonus = 0,
 		accentColor = table.freeze({ r = 56, g = 189, b = 248 }),
 	}),
 	Breaker = table.freeze({
@@ -258,7 +260,8 @@ local CLASS_DEFS: { [MatchTypes.ClassId]: ClassConfig } = table.freeze({
 		rangeBonus = 0,
 		bossDamageBonus = 0.35,
 		attackSpeedBonus = 0,
-		procRateBonus = 0,
+		controlProcBonus = 0,
+		economyProcBonus = 0,
 		accentColor = table.freeze({ r = 239, g = 68, b = 68 }),
 	}),
 	Broker = table.freeze({
@@ -270,7 +273,8 @@ local CLASS_DEFS: { [MatchTypes.ClassId]: ClassConfig } = table.freeze({
 		rangeBonus = 0,
 		bossDamageBonus = 0,
 		attackSpeedBonus = 0.20,
-		procRateBonus = 0.15,
+		controlProcBonus = 0,
+		economyProcBonus = 0.15,
 		accentColor = table.freeze({ r = 250, g = 204, b = 21 }),
 	}),
 })
@@ -284,8 +288,6 @@ end
 GameConfig.EMP_SHIELD_BONUS_DEFAULT = 2.0
 GameConfig.WOUNDED_PHYSICAL_AMP_PER_STACK = 0.15
 GameConfig.WOUNDED_MAX_STACKS = 3
-GameConfig.WOUNDED_BASE_DURATION = 4.0
-GameConfig.WOUNDED_BURST_DURATION = 8.0
 GameConfig.ACID_ALL_AMP_PER_STACK = 0.12
 GameConfig.ACID_MAX_STACKS = 3
 GameConfig.ACID_BASE_DURATION = 4.0
@@ -300,9 +302,6 @@ GameConfig.POST_SHATTER_CHILL_SLOW = 0.22
 GameConfig.POST_SHATTER_CHILL_DURATION = 2.5
 GameConfig.BOSS_CC_DR_STEPS = table.freeze({ 1.0, 0.6, 0.3, 0.15 })
 GameConfig.BOSS_CC_DR_MIN = 0.15
-GameConfig.RELAY_ADJACENT_AS_BONUS = 0.12
-GameConfig.RELAY_SURGE_AS_BONUS = 0.35
-GameConfig.RELAY_SURGE_DURATION = 4.0
 GameConfig.MAX_ATTACK_SPEED_BONUS = 1.5
 GameConfig.MAX_ENERGY_RECHARGE_BONUS = 2.0
 GameConfig.MAX_CRIT_CHANCE = 0.95
@@ -311,16 +310,6 @@ GameConfig.DEFAULT_CHAIN_TARGETS = 3
 GameConfig.DEFAULT_CHAIN_RADIUS = 8.0
 GameConfig.DEFAULT_CHAIN_FALLOFF = 0.85
 GameConfig.DEFAULT_MULTI_TARGET_COUNT = 3
-GameConfig.COLLECTOR_PROC_CHANCE = 0.28
-GameConfig.COLLECTOR_PROC_GOLD = 3
-GameConfig.COOLANT_CHILL_SLOW = 0.22
-GameConfig.COOLANT_CHILL_DURATION = 3.0
-GameConfig.FROST_POCKET_SLOW = 0.40
-GameConfig.FROST_POCKET_SLOW_DURATION = 2.5
-GameConfig.FROST_POCKET_ZONE_DURATION = 3.5
-GameConfig.FROST_POCKET_RADIUS = 6.5
-GameConfig.BREACH_SALVO_RADIUS = 8.5
-GameConfig.TEMPO_OVERCLOCK_RADIUS = 6.0
 
 local RARITY_ORDER: { Rarity } = {
 	"Common",

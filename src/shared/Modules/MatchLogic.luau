@@ -163,7 +163,8 @@ local function createEmptyTileAuras(): { [number]: MatchTypes.TileAuraStats }
 			energyRechargeBonus = 0,
 			rangeBonus = 0,
 			bossDamageBonus = 0,
-			procRateBonus = 0,
+			controlProcBonus = 0,
+			economyProcBonus = 0,
 		}
 	end
 	return auras

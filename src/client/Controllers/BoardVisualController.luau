@@ -15,6 +15,7 @@ local GameConfig = require("@game/ReplicatedStorage/Shared/Modules/GameConfig")
 local MatchTypes = require("@game/ReplicatedStorage/Shared/Modules/MatchTypes")
 local PlayerSettings = require("@game/ReplicatedStorage/Shared/Modules/PlayerSettings")
 local TrackGeometry = require("@game/ReplicatedStorage/Shared/Modules/TrackGeometry")
+local UnitBehaviorRegistry = require("@game/ReplicatedStorage/Shared/Modules/UnitBehaviorRegistry")
 
 local UnitVisualRegistry = require("../Visuals/UnitVisualRegistry")
 local MatchStateController = require("./MatchStateController")
@@ -626,9 +627,11 @@ local function spawnShotBeam(shot: ClientShotEvent): ()
 	slot.active = true
 
 	if shot.radius > 0 and (shot.isSkill or vfxDensity == "Full") then
-		local ringDuration = if shot.isSkill and shot.damageType == "Elemental"
-			then GameConfig.FROST_POCKET_ZONE_DURATION
-			else RING_DURATION_SECONDS
+		local tile = state.tiles[shot.tileIndex]
+		local zoneDuration = if shot.isSkill and tile ~= nil
+			then UnitBehaviorRegistry.getSkillZoneDuration(tile.unitId)
+			else nil
+		local ringDuration = if zoneDuration ~= nil then zoneDuration else RING_DURATION_SECONDS
 		spawnAoeRing(
 			origin + Vector3.new(targetSample.x, targetSample.y + 0.35, targetSample.z),
 			shot.radius,

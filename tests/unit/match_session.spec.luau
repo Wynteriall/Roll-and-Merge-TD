@@ -1,7 +1,6 @@
 --!strict
 
 local frktest = require("../vendor/frktest/frktest")
-local CombatLogic = require("../../src/shared/Modules/CombatLogic")
 local GameConfig = require("../../src/shared/Modules/GameConfig")
 local MatchLogic = require("../../src/shared/Modules/MatchLogic")
 local MatchSession = require("../../src/shared/Modules/MatchSession")
@@ -226,7 +225,7 @@ test.suite("MatchSession", function()
 			check.equal(combineOut.newlyCompletedMissions[1], "triple_stack")
 
 			-- 2. MoveAvatar cleanses tile silence and dirties auras
-			CombatLogic.applyTileSilence(state, 5, 5.0)
+			state.tileSilences[5] = 5.0
 			state.aurasDirty = false
 			local moveAvatarOut = adapter.dispatch({ kind = "MoveAvatar", tileIndex = 5 })
 			check.is_true(moveAvatarOut.result.ok)
@@ -250,7 +249,8 @@ test.suite("MatchSession", function()
 			check.is_true(miniBoss ~= nil and miniBoss.isMiniBoss == true)
 			miniBoss.hp = 1
 			miniBoss.shield = 0
-			CombatLogic.applyBurn(miniBoss, 100, 1.0)
+			miniBoss.debuffs.burnDps = 100
+			miniBoss.debuffs.burnTimer = 1.0
 			stepState.aurasDirty = false
 
 			-- Chapter 1 Mini-Boss counter pull grants C2_Marksman (already on tile 5 -> becomes x2),
@@ -333,7 +333,8 @@ test.suite("MatchSession", function()
 			for _, enemy in ipairs(restartState.enemies) do
 				enemy.hp = 1
 				enemy.shield = 0
-				CombatLogic.applyBurn(enemy, 100, 1.0)
+				enemy.debuffs.burnDps = 100
+				enemy.debuffs.burnTimer = 1.0
 			end
 			local winStep = lossAdapter.step(0.1)
 			check.is_true(winStep.step ~= nil and winStep.step.wonNow)

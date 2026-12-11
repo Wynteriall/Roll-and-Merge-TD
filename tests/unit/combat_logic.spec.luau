@@ -1,11 +1,15 @@
 --!strict
 
 local frktest = require("../vendor/frktest/frktest")
+local DamageResolver = require("../../src/shared/Modules/CombatInternal/DamageResolver")
+local DebuffEngine = require("../../src/shared/Modules/CombatInternal/DebuffEngine")
 local CombatLogic = require("../../src/shared/Modules/CombatLogic")
 local GameConfig = require("../../src/shared/Modules/GameConfig")
+local DebuffRules = require("../../src/shared/Modules/MatchInternal/DebuffRules")
 local MatchLogic = require("../../src/shared/Modules/MatchLogic")
 local MatchTypes = require("../../src/shared/Modules/MatchTypes")
 local TrackGeometry = require("../../src/shared/Modules/TrackGeometry")
+local UnitBehaviorRegistry = require("../../src/shared/Modules/UnitBehaviorRegistry")
 
 local test = frktest.test
 local check = frktest.assert.check
@@ -75,7 +79,20 @@ local function makeEnemy(
 		killGold = killGold,
 		isBoss = isBoss,
 		specialization = specialization,
-		debuffs = CombatLogic.createEnemyDebuffs(),
+		debuffs = DebuffRules.createEnemyDebuffs(),
+	}
+end
+
+local function makeEmptyStepResult(): MatchTypes.CombatStepResult
+	return {
+		shots = {},
+		kills = {},
+		goldProcs = {},
+		waveStarted = nil,
+		waveGoldAwarded = 0,
+		miniBossBonusDice = 0,
+		wonNow = false,
+		lostNow = false,
 	}
 end
 
@@ -98,6 +115,18 @@ local function findNearestTrackDistance(tileIdx: number): number
 end
 
 test.suite("CombatLogic", function()
+	test.case("exposes only the slim 3-function combat seam", function()
+		local exportCount = 0
+		for key in pairs(CombatLogic :: { [string]: unknown }) do
+			exportCount += 1
+			check.is_true(key == "step" or key == "computeDebuffMask" or key == "getTileStats")
+		end
+		check.equal(exportCount, 3)
+		check.is_true(type(CombatLogic.step) == "function")
+		check.is_true(type(CombatLogic.computeDebuffMask) == "function")
+		check.is_true(type(CombatLogic.getTileStats) == "function")
+	end)
+
 	test.case(
 		"TrackGeometry wraps oval positions seamlessly and provides deterministic Active and Dormant 6x3 grids",
 		function()
@@ -109,8 +138,15 @@ test.suite("CombatLogic", function()
 			check.is_true(math.abs(startSample.x - wrappedSample.x) < 1e-4)
 			check.is_true(math.abs(startSample.z - wrappedSample.z) < 1e-4)
 
+			local sx, sz = TrackGeometry.sampleTrackXZ(0)
+			check.is_true(math.abs(sx - startSample.x) < 1e-4)
+			check.is_true(math.abs(sz - startSample.z) < 1e-4)
+
 			local active1 = TrackGeometry.getTilePosition("Active", 1)
 			local dormant1 = TrackGeometry.getTilePosition("Dormant", 1)
+			local ax, az = TrackGeometry.getTileXZ("Active", 1)
+			check.is_true(math.abs(ax - active1.x) < 1e-4)
+			check.is_true(math.abs(az - active1.z) < 1e-4)
 			check.equal(active1.col, 1)
 			check.equal(active1.row, 1)
 			check.is_true(math.abs(active1.x - dormant1.x) < 1e-4)
@@ -126,11 +162,11 @@ test.suite("CombatLogic", function()
 			local state = MatchLogic.createInitialState()
 
 			-- Wave 1 starts at 3.0s
-			local r0 = CombatLogic.stepCombat(state, 2.0, makeConstRng(0.99))
+			local r0 = CombatLogic.step(state, 2.0, makeConstRng(0.99))
 			check.equal(state.wave, 0)
 			check.equal(r0.waveStarted, nil)
 
-			local r1 = CombatLogic.stepCombat(state, 1.0, makeConstRng(0.99))
+			local r1 = CombatLogic.step(state, 1.0, makeConstRng(0.99))
 			check.equal(state.wave, 1)
 			check.equal(r1.waveStarted, 1)
 			check.equal(r1.waveGoldAwarded, GameConfig.getWaveSpawnGold(1))
@@ -141,9 +177,9 @@ test.suite("CombatLogic", function()
 			local w3 = MatchLogic.createInitialState()
 			w3.wave = 2
 			w3.nextWaveCountdown = 0.5
-			CombatLogic.stepCombat(w3, 0.5, makeConstRng(0.99)) -- spawns #1
+			CombatLogic.step(w3, 0.5, makeConstRng(0.99)) -- spawns #1
 			for _ = 1, 9 do
-				CombatLogic.stepCombat(w3, 0.5, makeConstRng(0.99))
+				CombatLogic.step(w3, 0.5, makeConstRng(0.99))
 			end
 			check.equal(w3.wave, 3)
 			check.equal(#w3.enemies, 10)
@@ -158,9 +194,9 @@ test.suite("CombatLogic", function()
 			local w5 = MatchLogic.createInitialState()
 			w5.wave = 4
 			w5.nextWaveCountdown = 0.5
-			CombatLogic.stepCombat(w5, 0.5, makeConstRng(0.99))
+			CombatLogic.step(w5, 0.5, makeConstRng(0.99))
 			for _ = 1, 9 do
-				CombatLogic.stepCombat(w5, 0.5, makeConstRng(0.99))
+				CombatLogic.step(w5, 0.5, makeConstRng(0.99))
 			end
 			check.equal(w5.wave, 5)
 			local boss = w5.enemies[10]
@@ -188,7 +224,7 @@ test.suite("CombatLogic", function()
 			tile.units[1].energy = 60
 			state.tiles[18] = tile
 
-			local step = CombatLogic.stepCombat(state, 0.1, makeConstRng(0.99))
+			local step = CombatLogic.step(state, 0.1, makeConstRng(0.99))
 			check.equal(#step.shots, 5)
 			check.is_true(step.shots[1].isSkill)
 			check.equal(step.shots[1].enemyId, 1)
@@ -211,6 +247,7 @@ test.suite("CombatLogic", function()
 			state.wave = 5
 			state.nextWaveCountdown = 100
 			local nearDist = findNearestTrackDistance(18)
+			local marksmanTuning = UnitBehaviorRegistry.getKit("C2_Marksman").tuning
 
 			state.enemies = {
 				makeEnemy(1, 5000, nearDist + 5, { isBoss = false }),
@@ -220,7 +257,7 @@ test.suite("CombatLogic", function()
 			state.tiles[18] = tile
 
 			-- Shot 1: targets Boss (id=2), deals 28 * 1.35 = 37.8, applies Wounded stack 1 (4s)
-			local s1 = CombatLogic.stepCombat(state, 0.05, makeConstRng(0.99))
+			local s1 = CombatLogic.step(state, 0.05, makeConstRng(0.99))
 			check.equal(s1.shots[1].enemyId, 2)
 			check.is_true(math.abs(s1.shots[1].damage - (28 * 1.35)) < 1e-4)
 			check.equal(state.enemies[2].debuffs.woundedStacks, 1)
@@ -231,22 +268,23 @@ test.suite("CombatLogic", function()
 
 			-- Shots 2 & 3 build Wounded to 3 stacks
 			tile.units[1].attackCooldown = 0
-			local s2 = CombatLogic.stepCombat(state, 0.05, makeConstRng(0.99))
+			local s2 = CombatLogic.step(state, 0.05, makeConstRng(0.99))
 			check.is_true(math.abs(s2.shots[1].damage - (28 * 1.15 * 1.35)) < 1e-4)
 			check.equal(state.enemies[2].debuffs.woundedStacks, 2)
 
 			tile.units[1].attackCooldown = 0
-			CombatLogic.stepCombat(state, 0.05, makeConstRng(0.99))
+			CombatLogic.step(state, 0.05, makeConstRng(0.99))
 			check.equal(state.enemies[2].debuffs.woundedStacks, 3)
 
 			-- Shot 4: Heavy Burst (1.9x) with 3 Wounded stacks (+45% Phys) and Boss mult (1.35x) + 8s Wounded
 			tile.units[1].attackCooldown = 0
-			local s4 = CombatLogic.stepCombat(state, 0.05, makeConstRng(0.99))
+			local s4 = CombatLogic.step(state, 0.05, makeConstRng(0.99))
 			local expectedBurst = 28 * 1.9 * 1.45 * 1.35
 			check.is_true(math.abs(s4.shots[1].damage - expectedBurst) < 1e-4)
 			check.is_true(
-				math.abs(state.enemies[2].debuffs.woundedTimer - GameConfig.WOUNDED_BURST_DURATION)
-					< 1e-4
+				math.abs(
+					state.enemies[2].debuffs.woundedTimer - marksmanTuning.woundedBurstDuration
+				) < 1e-4
 			)
 		end
 	)
@@ -260,7 +298,7 @@ test.suite("CombatLogic", function()
 		state.tiles[18] = makeTile("C3_Collector", 1)
 
 		-- rng[1] = 0.99 (no crit), rng[2] = 0.10 (< 0.28 -> Bounty Harvest proc!)
-		local step = CombatLogic.stepCombat(state, 0.05, makeSeqRng({ 0.99, 0.10 }))
+		local step = CombatLogic.step(state, 0.05, makeSeqRng({ 0.99, 0.10 }))
 		check.equal(state.gold, 3)
 		check.equal(#step.goldProcs, 1)
 		check.equal(step.goldProcs[1].amount, 3)
@@ -274,6 +312,7 @@ test.suite("CombatLogic", function()
 			state.wave = 1
 			state.nextWaveCountdown = 100
 			local nearDist = findNearestTrackDistance(18)
+			local scatterTuning = UnitBehaviorRegistry.getKit("C4_Scatter").tuning
 			state.enemies = {
 				makeEnemy(1, 500, nearDist),
 				makeEnemy(2, 500, nearDist + 3),
@@ -282,7 +321,7 @@ test.suite("CombatLogic", function()
 			state.tiles[18] = tile
 
 			-- Basic splash hits both enemies for 16 each
-			local s1 = CombatLogic.stepCombat(state, 0.05, makeConstRng(0.99))
+			local s1 = CombatLogic.step(state, 0.05, makeConstRng(0.99))
 			check.equal(s1.shots[1].shape, "Splash")
 			check.is_false(s1.shots[1].isSkill)
 			check.is_true(math.abs(state.enemies[1].hp - 484) < 1e-4)
@@ -292,9 +331,9 @@ test.suite("CombatLogic", function()
 			-- Cast Breach Salvo (2.2x = 35.2 each)
 			tile.units[1].energy = 65
 			tile.units[1].attackCooldown = 0
-			local s2 = CombatLogic.stepCombat(state, 0.05, makeConstRng(0.99))
+			local s2 = CombatLogic.step(state, 0.05, makeConstRng(0.99))
 			check.is_true(s2.shots[1].isSkill)
-			check.equal(s2.shots[1].radius, GameConfig.BREACH_SALVO_RADIUS)
+			check.equal(s2.shots[1].radius, scatterTuning.skillRadius)
 			check.is_true(math.abs(state.enemies[1].hp - (484 - 16 * 2.2)) < 1e-4)
 			check.is_true(math.abs(state.enemies[2].hp - (484 - 16 * 2.2)) < 1e-4)
 		end
@@ -316,12 +355,14 @@ test.suite("CombatLogic", function()
 
 			-- Adjacent tile 15 gets 3 * 0.12 = +36% AS; self (14) and distant (1) get 0%
 			check.is_true(
-				math.abs(CombatLogic.getTileAttackSpeedMultiplier(state, 15) - 1.36) < 1e-4
+				math.abs(CombatLogic.getTileStats(state, 15).attackSpeedMultiplier - 1.36) < 1e-4
 			)
 			check.is_true(
-				math.abs(CombatLogic.getTileAttackSpeedMultiplier(state, 14) - 1.0) < 1e-4
+				math.abs(CombatLogic.getTileStats(state, 14).attackSpeedMultiplier - 1.0) < 1e-4
 			)
-			check.is_true(math.abs(CombatLogic.getTileAttackSpeedMultiplier(state, 1) - 1.0) < 1e-4)
+			check.is_true(
+				math.abs(CombatLogic.getTileStats(state, 1).attackSpeedMultiplier - 1.0) < 1e-4
+			)
 
 			-- Test EMP 2x shield damage + leftover spill: 1 Relay unit deals 8 EMP -> 16 shield dmg.
 			-- Against 10 shield: breaks 10 shield (using 5 base dmg), spills 3 base dmg to HP (100 -> 97).
@@ -330,7 +371,7 @@ test.suite("CombatLogic", function()
 			state.tiles[15] = nil
 			MatchLogic.markAurasDirty(state)
 			state.enemies = { makeEnemy(1, 100, nearDist, { shield = 10 }) }
-			CombatLogic.stepCombat(state, 0.05, makeConstRng(0.99))
+			CombatLogic.step(state, 0.05, makeConstRng(0.99))
 			check.equal(state.enemies[1].shield, 0)
 			check.is_true(math.abs(state.enemies[1].hp - 97) < 1e-4)
 
@@ -341,19 +382,19 @@ test.suite("CombatLogic", function()
 				singleRelay.units[1].energy = 70
 				singleRelay.units[1].attackCooldown = 0
 			end
-			local sSkill = CombatLogic.stepCombat(state, 0.05, makeConstRng(0.99))
+			local sSkill = CombatLogic.step(state, 0.05, makeConstRng(0.99))
 			check.is_true(sSkill.shots[1].isSkill)
 			check.is_true(state.tileSurges[15] ~= nil)
 			check.equal(state.tileSurges[14], nil)
 			-- Adjacent tile 15 now has 1 Relay (+12%) + Surge (+35%) = +47%
 			check.is_true(
-				math.abs(CombatLogic.getTileAttackSpeedMultiplier(state, 15) - 1.47) < 1e-4
+				math.abs(CombatLogic.getTileStats(state, 15).attackSpeedMultiplier - 1.47) < 1e-4
 			)
 
 			-- Verify MAX_ATTACK_SPEED_BONUS clamp (1.5 -> max 2.5x)
 			state.tileSurges[15] = { remaining = 4.0, attackSpeedBonus = 5.0 }
 			check.is_true(
-				math.abs(CombatLogic.getTileAttackSpeedMultiplier(state, 15) - 2.5) < 1e-4
+				math.abs(CombatLogic.getTileStats(state, 15).attackSpeedMultiplier - 2.5) < 1e-4
 			)
 		end
 	)
@@ -365,22 +406,23 @@ test.suite("CombatLogic", function()
 			state.wave = 1
 			state.nextWaveCountdown = 100
 			local nearDist = findNearestTrackDistance(18)
+			local coolantTuning = UnitBehaviorRegistry.getKit("C6_Coolant").tuning
 
 			state.enemies = { makeEnemy(1, 500, nearDist, { baseSpeed = 10 }) }
 			local tile = makeTile("C6_Coolant", 1)
 			state.tiles[18] = tile
 
 			-- Basic hit with crit (0.01 < 0.08): 9 * 1.5 = 13.5 Elemental damage + 22% Chill
-			local s1 = CombatLogic.stepCombat(state, 0.05, makeConstRng(0.01))
+			local s1 = CombatLogic.step(state, 0.05, makeConstRng(0.01))
 			check.is_true(s1.shots[1].isCrit)
 			check.is_true(math.abs(s1.shots[1].damage - 13.5) < 1e-4)
 			check.is_true(
-				math.abs(state.enemies[1].debuffs.chillSlow - GameConfig.COOLANT_CHILL_SLOW) < 1e-4
+				math.abs(state.enemies[1].debuffs.chillSlow - coolantTuning.chillSlow) < 1e-4
 			)
 
 			-- Next tick moves at 78% speed (10 * 0.78 * 0.5 = 3.9)
 			local distBefore = state.enemies[1].totalDistanceTraveled
-			CombatLogic.stepCombat(state, 0.5, makeConstRng(0.99))
+			CombatLogic.step(state, 0.5, makeConstRng(0.99))
 			check.is_true(
 				math.abs((state.enemies[1].totalDistanceTraveled - distBefore) - 3.9) < 1e-4
 			)
@@ -388,17 +430,17 @@ test.suite("CombatLogic", function()
 			-- Cast Frost Pocket: spawns TrackZoneState and applies 40% Chill
 			tile.units[1].energy = 65
 			tile.units[1].attackCooldown = 0
-			local s2 = CombatLogic.stepCombat(state, 0.05, makeConstRng(0.99))
+			local s2 = CombatLogic.step(state, 0.05, makeConstRng(0.99))
 			check.is_true(s2.shots[1].isSkill)
 			check.equal(#state.trackZones, 1)
 			check.equal(state.trackZones[1].kind, "FrostPocket")
 			check.is_true(
-				math.abs(state.enemies[1].debuffs.chillSlow - GameConfig.FROST_POCKET_SLOW) < 1e-4
+				math.abs(state.enemies[1].debuffs.chillSlow - coolantTuning.frostSlow) < 1e-4
 			)
 
 			-- Moves at 60% speed inside Frost Pocket (10 * 0.60 * 0.5 = 3.0)
 			local distFrost = state.enemies[1].totalDistanceTraveled
-			CombatLogic.stepCombat(state, 0.5, makeConstRng(0.99))
+			CombatLogic.step(state, 0.5, makeConstRng(0.99))
 			check.is_true(
 				math.abs((state.enemies[1].totalDistanceTraveled - distFrost) - 3.0) < 1e-4
 			)
@@ -416,31 +458,31 @@ test.suite("CombatLogic", function()
 			end
 
 			-- 4.0s at 60 enemies -> overflowCountdown = 6.0, still Active
-			local step1 = CombatLogic.stepCombat(state, 4.0, makeConstRng(0.99))
+			local step1 = CombatLogic.step(state, 4.0, makeConstRng(0.99))
 			check.is_false(step1.lostNow)
 			check.equal(state.status, "Active")
 			check.is_true(math.abs(state.overflowCountdown - 6.0) < 1e-4)
 
 			-- Drop below MOB_CAP -> resets countdown to 0
 			table.remove(state.enemies)
-			CombatLogic.stepCombat(state, 0.5, makeConstRng(0.99))
+			CombatLogic.step(state, 0.5, makeConstRng(0.99))
 			check.equal(state.overflowCountdown, 0)
 			check.equal(state.status, "Active")
 
 			-- Push back to MOB_CAP and let full 10s elapse -> Lost
 			table.insert(state.enemies, makeEnemy(999, 100, 1, { baseSpeed = 10 }))
-			local stepHalf = CombatLogic.stepCombat(state, 5.0, makeConstRng(0.99))
+			local stepHalf = CombatLogic.step(state, 5.0, makeConstRng(0.99))
 			check.is_false(stepHalf.lostNow)
 			check.is_true(math.abs(state.overflowCountdown - 5.0) < 1e-4)
 
-			local stepLose = CombatLogic.stepCombat(state, 5.0, makeConstRng(0.99))
+			local stepLose = CombatLogic.step(state, 5.0, makeConstRng(0.99))
 			check.is_true(stepLose.lostNow)
 			check.equal(state.status, "Lost")
 			check.equal(state.overflowCountdown, 0)
 
 			-- Subsequent ticks are halted
 			local distBefore = state.enemies[1].totalDistanceTraveled
-			local postLoss = CombatLogic.stepCombat(state, 5.0, makeConstRng(0.99))
+			local postLoss = CombatLogic.step(state, 5.0, makeConstRng(0.99))
 			check.is_false(postLoss.lostNow)
 			check.equal(state.enemies[1].totalDistanceTraveled, distBefore)
 			check.equal(MatchLogic.tickDiceGenerator(state, 5.0), 0)
@@ -453,64 +495,45 @@ test.suite("CombatLogic", function()
 			local state = MatchLogic.createInitialState()
 			state.wave = 3
 			state.nextWaveCountdown = 100
-			local result: MatchTypes.CombatStepResult = {
-				shots = {},
-				kills = {},
-				goldProcs = {},
-				waveStarted = nil,
-				waveGoldAwarded = 0,
-				miniBossBonusDice = 0,
-				wonNow = false,
-				lostNow = false,
-			}
+			local nearDist = findNearestTrackDistance(18)
 
-			local enemy = makeEnemy(1, 50, 10, { shield = 40, specialization = "Shielded" })
+			local enemy = makeEnemy(1, 50, nearDist, { shield = 40, specialization = "Shielded" })
 			state.enemies = { enemy }
 
-			-- Physical hits Shield at 1x (40 -> 30)
-			CombatLogic.applyTypedDamage(
-				state,
-				enemy,
-				10,
-				"Physical",
-				nil,
-				result,
-				makeConstRng(0.99)
-			)
-			check.is_true(math.abs(enemy.shield - 30) < 1e-4)
+			-- Physical hits Shield at 1x (C1_Trooper: 14 dmg -> 40 -> 26)
+			state.tiles[18] = makeTile("C1_Trooper", 1)
+			CombatLogic.step(state, 0.05, makeConstRng(0.99))
+			check.is_true(math.abs(enemy.shield - 26) < 1e-4)
 			check.equal(enemy.hp, 50)
 
-			-- Elemental hits Shield at 1x (30 -> 20)
-			CombatLogic.applyTypedDamage(
-				state,
-				enemy,
-				10,
-				"Elemental",
-				nil,
-				result,
-				makeConstRng(0.99)
-			)
-			check.is_true(math.abs(enemy.shield - 20) < 1e-4)
+			-- Elemental hits Shield at 1x (C6_Coolant: 9 dmg -> 26 -> 17)
+			state.tiles[18] = makeTile("C6_Coolant", 1)
+			CombatLogic.step(state, 0.05, makeConstRng(0.99))
+			check.is_true(math.abs(enemy.shield - 17) < 1e-4)
 			check.equal(enemy.hp, 50)
 
-			-- EMP deals 2x to Shield (10 base -> 20 shield dmg -> breaks Shield cleanly to 0, 0 spill)
-			CombatLogic.applyTypedDamage(state, enemy, 10, "EMP", nil, result, makeConstRng(0.99))
+			-- EMP deals 2x to Shield (C5_Relay: 8 base -> 16 shield dmg -> 17 -> 1)
+			state.tiles[18] = makeTile("C5_Relay", 1)
+			CombatLogic.step(state, 0.05, makeConstRng(0.99))
+			check.is_true(math.abs(enemy.shield - 1) < 1e-4)
+			check.equal(enemy.hp, 50)
+
+			-- Second EMP hit breaks remaining 1 shield (0.5 base) and spills 7.5 base to HP (50 -> 42.5)
+			local relayTile = state.tiles[18]
+			if relayTile ~= nil then
+				relayTile.units[1].attackCooldown = 0
+			end
+			CombatLogic.step(state, 0.05, makeConstRng(0.99))
 			check.equal(enemy.shield, 0)
-			check.equal(enemy.hp, 50)
+			check.is_true(math.abs(enemy.hp - 42.5) < 1e-4)
 
-			-- Overkill clamps HP and Shield strictly to >= 0
-			CombatLogic.applyTypedDamage(
-				state,
-				enemy,
-				999,
-				"Physical",
-				nil,
-				result,
-				makeConstRng(0.99)
-			)
+			-- Overkill clamps HP and Shield strictly >= 0 and records kill cleanly
+			enemy.hp = 5
+			state.tiles[18] = makeTile("C2_Marksman", 1)
+			local killStep = CombatLogic.step(state, 0.05, makeConstRng(0.99))
 			check.equal(enemy.shield, 0)
 			check.equal(enemy.hp, 0)
-			check.equal(#result.kills, 1)
+			check.equal(#killStep.kills, 1)
 		end
 	)
 
@@ -520,65 +543,40 @@ test.suite("CombatLogic", function()
 			local state = MatchLogic.createInitialState()
 			state.wave = 2
 			state.nextWaveCountdown = 100
-			local enemy = makeEnemy(1, 500, 10)
-			state.enemies = { enemy }
+			local nearDist = findNearestTrackDistance(18)
 
-			CombatLogic.applyAcid(enemy, 2.0, 10, 2)
-			check.equal(enemy.debuffs.acidStacks, 2)
-			check.equal(CombatLogic.computeDebuffMask(enemy.debuffs), MatchTypes.DebuffFlags.ACID)
+			-- 2 Acid stacks = +24% all damage across Physical (Trooper), EMP (Relay), and Elemental (Coolant)
+			local target = makeEnemy(1, 500, nearDist)
+			DebuffEngine.applyAcid(target, 5.0, 10, 2)
+			check.equal(target.debuffs.acidStacks, 2)
+			check.equal(CombatLogic.computeDebuffMask(target.debuffs), MatchTypes.DebuffFlags.ACID)
 
-			-- 2 Acid stacks = +24% all damage across Physical, EMP, and Elemental
-			local result: MatchTypes.CombatStepResult = {
-				shots = {},
-				kills = {},
-				goldProcs = {},
-				waveStarted = nil,
-				waveGoldAwarded = 0,
-				miniBossBonusDice = 0,
-				wonNow = false,
-				lostNow = false,
-			}
-			local physDmg = CombatLogic.applyTypedDamage(
-				state,
-				enemy,
-				10,
-				"Physical",
-				nil,
-				result,
-				makeConstRng(0.99)
-			)
-			local empDmg = CombatLogic.applyTypedDamage(
-				state,
-				enemy,
-				10,
-				"EMP",
-				nil,
-				result,
-				makeConstRng(0.99)
-			)
-			local elemDmg = CombatLogic.applyTypedDamage(
-				state,
-				enemy,
-				10,
-				"Elemental",
-				nil,
-				result,
-				makeConstRng(0.99)
-			)
-			check.is_true(math.abs(physDmg - 12.4) < 1e-4)
-			check.is_true(math.abs(empDmg - 12.4) < 1e-4)
-			check.is_true(math.abs(elemDmg - 12.4) < 1e-4)
+			state.enemies = { target }
+			state.tiles[16] = makeTile("C1_Trooper", 1)
+			state.tiles[17] = makeTile("C5_Relay", 1)
+			state.tiles[18] = makeTile("C6_Coolant", 1)
+			local ampStep = CombatLogic.step(state, 0.05, makeConstRng(0.99))
+			check.equal(#ampStep.shots, 3)
+			check.is_true(math.abs(ampStep.shots[1].damage - (14 * 1.24)) < 1e-4)
+			check.is_true(math.abs(ampStep.shots[2].damage - (8 * 1.24)) < 1e-4)
+			check.is_true(math.abs(ampStep.shots[3].damage - (9 * 1.24)) < 1e-4)
 
-			-- Acid DoT ticks in stepCombat (10 dps * 1.0s * 1.24 Acid amp = 12.4)
-			local hpBefore = enemy.hp
-			CombatLogic.stepCombat(state, 1.0, makeConstRng(0.99))
-			check.is_true(math.abs((hpBefore - enemy.hp) - 12.4) < 1e-4)
+			-- Acid DoT ticks in step (10 dps * 1.0s * 1.24 Acid amp = 12.4) and expires cleanly
+			state.tiles[16] = nil
+			state.tiles[17] = nil
+			state.tiles[18] = nil
+			local dotEnemy = makeEnemy(2, 500, nearDist)
+			DebuffEngine.applyAcid(dotEnemy, 2.0, 10, 2)
+			state.enemies = { dotEnemy }
+			local hpBefore = dotEnemy.hp
+			CombatLogic.step(state, 1.0, makeConstRng(0.99))
+			check.is_true(math.abs((hpBefore - dotEnemy.hp) - 12.4) < 1e-4)
 
 			-- Expiry clears stacks, dps, and mask
-			CombatLogic.stepCombat(state, 1.5, makeConstRng(0.99))
-			check.equal(enemy.debuffs.acidStacks, 0)
-			check.equal(enemy.debuffs.acidTimer, 0)
-			check.equal(CombatLogic.computeDebuffMask(enemy.debuffs), 0)
+			CombatLogic.step(state, 1.5, makeConstRng(0.99))
+			check.equal(dotEnemy.debuffs.acidStacks, 0)
+			check.equal(dotEnemy.debuffs.acidTimer, 0)
+			check.equal(CombatLogic.computeDebuffMask(dotEnemy.debuffs), 0)
 		end
 	)
 
@@ -595,10 +593,10 @@ test.suite("CombatLogic", function()
 			state.enemies = { dying, nearby, farAway }
 
 			-- 20 dps Burn with 50% crit chance (2.0x crit) -> 0.5s tick with crit = 20 dmg -> kills enemy 1!
-			CombatLogic.applyBurn(dying, 20, 3.0, 0.5, 2.0)
+			DebuffEngine.applyBurn(dying, 20, 3.0, 0.5, 2.0)
 			check.equal(CombatLogic.computeDebuffMask(dying.debuffs), MatchTypes.DebuffFlags.BURN)
 
-			local step = CombatLogic.stepCombat(state, 0.5, makeConstRng(0.1))
+			local step = CombatLogic.step(state, 0.5, makeConstRng(0.1))
 			check.equal(#step.kills, 1)
 			check.equal(step.kills[1].enemyId, 1)
 			check.equal(dying.hp, 0)
@@ -618,13 +616,18 @@ test.suite("CombatLogic", function()
 			local state = MatchLogic.createInitialState()
 			state.wave = 2
 			state.nextWaveCountdown = 100
-			local enemy = makeEnemy(1, 300, 10, { baseSpeed = 10 })
+			local nearDist = findNearestTrackDistance(18)
+			local enemy = makeEnemy(1, 300, nearDist, { baseSpeed = 10 })
 			state.enemies = { enemy }
 
-			-- 3 Chill applications trigger Freeze
-			check.is_false(CombatLogic.applyChill(enemy, 0.22, 3.0, 1))
-			check.is_false(CombatLogic.applyChill(enemy, 0.22, 3.0, 1))
-			check.is_true(CombatLogic.applyChill(enemy, 0.22, 3.0, 1))
+			-- 3 C6_Coolant Frost Pocket casts apply 3 Chill stacks -> triggers Freeze!
+			local coolantStack = makeTile("C6_Coolant", 3)
+			for i = 1, 3 do
+				coolantStack.units[i].energy = 65
+			end
+			state.tiles[18] = coolantStack
+			local freezeStep = CombatLogic.step(state, 0.05, makeConstRng(0.99))
+			check.equal(#freezeStep.shots, 3)
 			check.is_true(enemy.debuffs.freezeTimer > 0)
 			check.is_true(
 				bit32.band(
@@ -633,43 +636,38 @@ test.suite("CombatLogic", function()
 				) ~= 0
 			)
 
+			-- Remove units/zones so only Freeze + Shatter behavior is isolated during expiry
+			state.tiles[18] = nil
+			table.clear(state.trackZones)
+
 			-- Frozen enemy cannot move
 			local distFrozen = enemy.totalDistanceTraveled
-			CombatLogic.stepCombat(state, 0.5, makeConstRng(0.99))
+			CombatLogic.step(state, 0.5, makeConstRng(0.99))
 			check.equal(enemy.totalDistanceTraveled, distFrozen)
 
 			-- Natural expiry deals SHATTER_BASE_DAMAGE and drops back to baseline Chill
 			local hpBeforeShatter = enemy.hp
-			CombatLogic.stepCombat(state, GameConfig.FREEZE_DURATION, makeConstRng(0.99))
+			CombatLogic.step(state, GameConfig.FREEZE_DURATION, makeConstRng(0.99))
 			check.equal(enemy.debuffs.freezeTimer, 0)
 			check.is_true(
 				math.abs((hpBeforeShatter - enemy.hp) - GameConfig.SHATTER_BASE_DAMAGE) < 1e-4
 			)
 			check.is_true(enemy.debuffs.chillTimer > 0)
 
-			-- Re-freeze and trigger early Shatter with heavy Physical hit (1.5x Shatter + drop to Chill)
-			CombatLogic.applyChill(enemy, 0.22, 3.0, GameConfig.CHILL_FREEZE_THRESHOLD)
+			-- Re-freeze and trigger early Shatter with heavy Physical hit via structured DamageContext
+			DebuffEngine.applyChill(enemy, 0.22, 3.0, GameConfig.CHILL_FREEZE_THRESHOLD)
 			check.is_true(enemy.debuffs.freezeTimer > 0)
 			local hpBeforeEarly = enemy.hp
-			local res: MatchTypes.CombatStepResult = {
-				shots = {},
-				kills = {},
-				goldProcs = {},
-				waveStarted = nil,
-				waveGoldAwarded = 0,
-				miniBossBonusDice = 0,
-				wonNow = false,
-				lostNow = false,
-			}
-			CombatLogic.applyTypedDamage(
-				state,
-				enemy,
-				20,
-				"Physical",
-				{ breaksFreeze = true },
-				res,
-				makeConstRng(0.99)
-			)
+			local res = makeEmptyStepResult()
+			DamageResolver.applyDamage({
+				state = state,
+				enemy = enemy,
+				rawDamage = 20,
+				damageType = "Physical",
+				breaksFreeze = true,
+				result = res,
+				rng = makeConstRng(0.99),
+			})
 			local expectedDrop = 20 + GameConfig.SHATTER_BASE_DAMAGE * GameConfig.EARLY_SHATTER_MULT
 			check.equal(enemy.debuffs.freezeTimer, 0)
 			check.is_true(math.abs((hpBeforeEarly - enemy.hp) - expectedDrop) < 1e-4)
@@ -682,7 +680,7 @@ test.suite("CombatLogic", function()
 			local doomed = makeEnemy(2, 50, 10, { killGold = 9 })
 			state.enemies = { doomed }
 			state.gold = 0
-			CombatLogic.applyChill(
+			DebuffEngine.applyChill(
 				doomed,
 				0.40,
 				3.0,
@@ -691,25 +689,16 @@ test.suite("CombatLogic", function()
 				1.0,
 				2.0
 			)
-			local killRes: MatchTypes.CombatStepResult = {
-				shots = {},
-				kills = {},
-				goldProcs = {},
-				waveStarted = nil,
-				waveGoldAwarded = 0,
-				miniBossBonusDice = 0,
-				wonNow = false,
-				lostNow = false,
-			}
-			CombatLogic.applyTypedDamage(
-				state,
-				doomed,
-				10,
-				"Physical",
-				{ breaksFreeze = true },
-				killRes,
-				makeConstRng(0.1)
-			)
+			local killRes = makeEmptyStepResult()
+			DamageResolver.applyDamage({
+				state = state,
+				enemy = doomed,
+				rawDamage = 10,
+				damageType = "Physical",
+				breaksFreeze = true,
+				result = killRes,
+				rng = makeConstRng(0.1),
+			})
 			check.equal(doomed.hp, 0)
 			check.equal(#killRes.kills, 1)
 			check.equal(state.gold, 9)
@@ -717,7 +706,7 @@ test.suite("CombatLogic", function()
 	)
 
 	test.case(
-		"Stun and Root immobilize enemies in stepCombat, expire cleanly, and use independent Boss DR buckets",
+		"Stun and Root immobilize enemies in step, expire cleanly, and use independent Boss DR buckets",
 		function()
 			local state = MatchLogic.createInitialState()
 			state.wave = 2
@@ -727,27 +716,27 @@ test.suite("CombatLogic", function()
 			state.enemies = { normal, boss }
 
 			-- Non-boss always gets full duration
-			check.is_true(math.abs(CombatLogic.applyStun(normal, 1.0) - 1.0) < 1e-4)
-			check.is_true(math.abs(CombatLogic.applyStun(normal, 1.0) - 1.0) < 1e-4)
+			check.is_true(math.abs(DebuffEngine.applyStun(normal, 1.0) - 1.0) < 1e-4)
+			check.is_true(math.abs(DebuffEngine.applyStun(normal, 1.0) - 1.0) < 1e-4)
 
 			-- Stun immobilizes normal enemy during duration, then expires and movement resumes
 			local startDist = normal.totalDistanceTraveled
-			CombatLogic.stepCombat(state, 0.5, makeConstRng(0.99))
+			CombatLogic.step(state, 0.5, makeConstRng(0.99))
 			check.equal(normal.totalDistanceTraveled, startDist)
-			CombatLogic.stepCombat(state, 0.6, makeConstRng(0.99))
+			CombatLogic.step(state, 0.6, makeConstRng(0.99))
 			check.equal(normal.debuffs.stunTimer, 0)
-			CombatLogic.stepCombat(state, 0.5, makeConstRng(0.99))
+			CombatLogic.step(state, 0.5, makeConstRng(0.99))
 			check.is_true(normal.totalDistanceTraveled > startDist)
 
 			-- Boss Stun diminishes: 1.0 -> 0.6 -> 0.3 -> 0.15
-			check.is_true(math.abs(CombatLogic.applyStun(boss, 2.0) - 2.0) < 1e-4)
-			check.is_true(math.abs(CombatLogic.applyStun(boss, 2.0) - 1.2) < 1e-4)
-			check.is_true(math.abs(CombatLogic.applyStun(boss, 2.0) - 0.6) < 1e-4)
-			check.is_true(math.abs(CombatLogic.applyStun(boss, 2.0) - 0.3) < 1e-4)
+			check.is_true(math.abs(DebuffEngine.applyStun(boss, 2.0) - 2.0) < 1e-4)
+			check.is_true(math.abs(DebuffEngine.applyStun(boss, 2.0) - 1.2) < 1e-4)
+			check.is_true(math.abs(DebuffEngine.applyStun(boss, 2.0) - 0.6) < 1e-4)
+			check.is_true(math.abs(DebuffEngine.applyStun(boss, 2.0) - 0.3) < 1e-4)
 
 			-- Boss Root has its own independent DR bucket (starts at 1.0 despite 4 Stuns!)
-			check.is_true(math.abs(CombatLogic.applyRoot(boss, 3.0) - 3.0) < 1e-4)
-			check.is_true(math.abs(CombatLogic.applyRoot(boss, 3.0) - 1.8) < 1e-4)
+			check.is_true(math.abs(DebuffEngine.applyRoot(boss, 3.0) - 3.0) < 1e-4)
+			check.is_true(math.abs(DebuffEngine.applyRoot(boss, 3.0) - 1.8) < 1e-4)
 
 			local mask = CombatLogic.computeDebuffMask(boss.debuffs)
 			check.is_true(bit32.band(mask, MatchTypes.DebuffFlags.STUN) ~= 0)

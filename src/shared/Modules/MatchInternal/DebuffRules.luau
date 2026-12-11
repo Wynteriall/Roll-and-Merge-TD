@@ -109,6 +109,100 @@ function DebuffRules.applyWounded(enemy: EnemyState, duration: number, stacks: n
 	debuffs.woundedTimer = math.max(debuffs.woundedTimer, duration)
 end
 
+function DebuffRules.applyAcid(
+	enemy: EnemyState,
+	duration: number,
+	dps: number?,
+	stacks: number?,
+	critChance: number?,
+	critMult: number?
+): ()
+	if enemy.hp <= 0 or duration <= 0 then
+		return
+	end
+	local addStacks = if stacks ~= nil then math.max(1, math.floor(stacks)) else 1
+	local appliedDps = if dps ~= nil then math.max(0, dps) else GameConfig.ACID_BASE_DPS
+	local debuffs = enemy.debuffs
+	debuffs.acidStacks = math.min(GameConfig.ACID_MAX_STACKS, debuffs.acidStacks + addStacks)
+	debuffs.acidDps = math.max(debuffs.acidDps, appliedDps)
+	if critChance ~= nil and critChance > debuffs.acidCritChance then
+		debuffs.acidCritChance = critChance
+	end
+	if critMult ~= nil and critMult > debuffs.acidCritMult then
+		debuffs.acidCritMult = critMult
+	end
+	debuffs.acidTimer = math.max(debuffs.acidTimer, duration)
+end
+
+function DebuffRules.applyBurn(
+	enemy: EnemyState,
+	dps: number,
+	duration: number,
+	critChance: number?,
+	critMult: number?
+): ()
+	if enemy.hp <= 0 or duration <= 0 or dps <= 0 then
+		return
+	end
+	local debuffs = enemy.debuffs
+	if dps >= debuffs.burnDps then
+		debuffs.burnDps = dps
+	end
+	debuffs.burnTimer = math.max(debuffs.burnTimer, duration)
+	if critChance ~= nil and critChance > debuffs.burnCritChance then
+		debuffs.burnCritChance = critChance
+	end
+	if critMult ~= nil and critMult > debuffs.burnCritMult then
+		debuffs.burnCritMult = critMult
+	end
+end
+
+function DebuffRules.applyChill(
+	enemy: EnemyState,
+	slowPercent: number,
+	duration: number,
+	chillStacks: number?,
+	shatterDamage: number?,
+	shatterCritChance: number?,
+	shatterCritMult: number?
+): boolean
+	if enemy.hp <= 0 or duration <= 0 then
+		return false
+	end
+	local debuffs = enemy.debuffs
+	if debuffs.chillTimer <= 0 or slowPercent > debuffs.chillSlow then
+		debuffs.chillSlow = slowPercent
+		debuffs.chillTimer = duration
+	elseif slowPercent == debuffs.chillSlow then
+		debuffs.chillTimer = math.max(debuffs.chillTimer, duration)
+	end
+
+	local addStacks = if chillStacks ~= nil then math.max(0, math.floor(chillStacks)) else 0
+	if addStacks > 0 and debuffs.freezeTimer <= 0 then
+		debuffs.chillStacks += addStacks
+		if debuffs.chillStacks >= GameConfig.CHILL_FREEZE_THRESHOLD then
+			debuffs.chillStacks = 0
+			local mult = DebuffRules.getBossControlMultiplier(enemy.isBoss, debuffs.hardCcDrCount)
+			if enemy.isBoss then
+				debuffs.hardCcDrCount += 1
+			end
+			debuffs.freezeTimer = math.max(debuffs.freezeTimer, GameConfig.FREEZE_DURATION * mult)
+			debuffs.freezeShatterDamage = math.max(
+				debuffs.freezeShatterDamage,
+				if shatterDamage ~= nil then shatterDamage else GameConfig.SHATTER_BASE_DAMAGE
+			)
+			if shatterCritChance ~= nil and shatterCritChance > debuffs.freezeCritChance then
+				debuffs.freezeCritChance = shatterCritChance
+			end
+			if shatterCritMult ~= nil and shatterCritMult > debuffs.freezeCritMult then
+				debuffs.freezeCritMult = shatterCritMult
+			end
+			return true
+		end
+	end
+	return false
+end
+
 function DebuffRules.applyStun(enemy: EnemyState, duration: number): number
 	if enemy.hp <= 0 or duration <= 0 then
 		return 0

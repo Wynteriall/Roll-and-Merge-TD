@@ -77,7 +77,22 @@ export type TileAuraStats = {
 	energyRechargeBonus: number,
 	rangeBonus: number,
 	bossDamageBonus: number,
-	procRateBonus: number,
+	controlProcBonus: number,
+	economyProcBonus: number,
+}
+
+export type TileCombatStats = {
+	aura: TileAuraStats,
+	attackBonus: number,
+	attackSpeedMultiplier: number,
+	energyRechargeMultiplier: number,
+	critChanceBonus: number,
+	critDamageBonus: number,
+	rangeBonus: number,
+	bossDamageBonus: number,
+	controlProcBonus: number,
+	economyProcBonus: number,
+	isSilenced: boolean,
 }
 
 export type UnitDefinition = {

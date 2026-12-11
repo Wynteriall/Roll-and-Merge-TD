@@ -1,8 +1,11 @@
 --!strict
 
 local frktest = require("../vendor/frktest/frktest")
+local DebuffEngine = require("../../src/shared/Modules/CombatInternal/DebuffEngine")
+local TargetingShapes = require("../../src/shared/Modules/CombatInternal/TargetingShapes")
 local CombatLogic = require("../../src/shared/Modules/CombatLogic")
 local GameConfig = require("../../src/shared/Modules/GameConfig")
+local DebuffRules = require("../../src/shared/Modules/MatchInternal/DebuffRules")
 local MatchLogic = require("../../src/shared/Modules/MatchLogic")
 local MatchSession = require("../../src/shared/Modules/MatchSession")
 local MatchTypes = require("../../src/shared/Modules/MatchTypes")
@@ -56,7 +59,7 @@ local function makeEnemy(id: number, hp: number, dist: number): EnemyState
 		killGold = 5,
 		isBoss = false,
 		specialization = "Basic",
-		debuffs = CombatLogic.createEnemyDebuffs(),
+		debuffs = DebuffRules.createEnemyDebuffs(),
 	}
 end
 
@@ -97,19 +100,82 @@ test.suite("EnergyShapesAuras", function()
 				energyRechargeBonus = 0.5,
 			}
 			check.is_true(
-				math.abs(CombatLogic.getTileEnergyRechargeMultiplier(state, 15) - 1.5) < 1e-4
+				math.abs(CombatLogic.getTileStats(state, 15).energyRechargeMultiplier - 1.5) < 1e-4
 			)
 
 			-- C5_Relay has energyPerSec = 4, energyOnHit = 10 -> 1.0s step + 1 hit => (4*1 + 10) * 1.5 = 21 energy
-			CombatLogic.stepCombat(state, 1.0, makeConstRng(0.99))
+			CombatLogic.step(state, 1.0, makeConstRng(0.99))
 			check.is_true(math.abs(relay.units[1].energy - 21) < 1e-4)
 
 			-- Push to energyCost (70) -> next ready shot casts Tech Skill and resets energy to 0
 			relay.units[1].energy = 70
 			relay.units[1].attackCooldown = 0
-			local step = CombatLogic.stepCombat(state, 0.05, makeConstRng(0.99))
+			local step = CombatLogic.step(state, 0.05, makeConstRng(0.99))
 			check.is_true(step.shots[1].isSkill)
 			check.equal(relay.units[1].energy, 0)
+		end
+	)
+
+	test.case(
+		"C5_Relay Lv 12 Tempo Overclock wires live Energy Recharge surge without Lv 1 clobbering and clamps at MAX_ENERGY_RECHARGE_BONUS",
+		function()
+			local state = MatchLogic.createInitialState()
+			state.wave = 1
+			state.nextWaveCountdown = 100
+			local nearDist = findNearestTrackDistance(15)
+			state.enemies = { makeEnemy(1, 5000, nearDist) }
+
+			-- Lv 1 Relay on tile 8 only grants AS surge (energyRechargeMultiplier stays 1.0)
+			local lv1Relay = makeTile("C5_Relay", 1)
+			lv1Relay.units[1].energy = 70
+			state.tiles[8] = lv1Relay
+			local trooper = makeTile("C1_Trooper", 1)
+			trooper.units[1].attackCooldown = 10 -- hold Trooper shot for Lv 1 check
+			state.tiles[15] = trooper
+			MatchLogic.markAurasDirty(state)
+
+			CombatLogic.step(state, 0.05, makeConstRng(0.99))
+			check.is_true(CombatLogic.getTileStats(state, 15).attackSpeedMultiplier > 1.35)
+			check.is_true(
+				math.abs(CombatLogic.getTileStats(state, 15).energyRechargeMultiplier - 1.0) < 1e-4
+			)
+
+			-- Clear surge, place Lv 12 Relay on tile 14 (adjacent to tile 15)
+			state.tileSurges[15] = nil
+			local lv12Relay = makeTile("C5_Relay", 1)
+			lv12Relay.units[1].level = 12
+			lv12Relay.units[1].energy = 70
+			state.tiles[14] = lv12Relay
+			trooper.units[1].energy = 0
+			trooper.units[1].attackCooldown = 0
+			MatchLogic.markAurasDirty(state)
+
+			-- Lv 12 Tempo Overclock activates before tile 15 in the same step:
+			-- tile 15 receives +25% Energy Recharge -> Trooper gains 12 * 1.25 = 15 energy!
+			CombatLogic.step(state, 0.05, makeConstRng(0.99))
+			check.is_true(
+				math.abs(CombatLogic.getTileStats(state, 15).energyRechargeMultiplier - 1.25) < 1e-4
+			)
+			check.is_true(math.abs(trooper.units[1].energy - 15) < 1e-4)
+
+			-- Lv 1 Relay casting again on tile 8 must NOT clobber active Lv 12 Energy Recharge surge
+			lv1Relay.units[1].energy = 70
+			lv1Relay.units[1].attackCooldown = 0
+			CombatLogic.step(state, 0.05, makeConstRng(0.99))
+			check.is_true(
+				math.abs(CombatLogic.getTileStats(state, 15).energyRechargeMultiplier - 1.25) < 1e-4
+			)
+
+			-- Verify MAX_ENERGY_RECHARGE_BONUS clamp (2.0 -> max 3.0x)
+			if state.tileSurges[15] ~= nil then
+				state.tileSurges[15].energyRechargeBonus = 5.0
+			end
+			check.is_true(
+				math.abs(
+					CombatLogic.getTileStats(state, 15).energyRechargeMultiplier
+						- (1 + GameConfig.MAX_ENERGY_RECHARGE_BONUS)
+				) < 1e-4
+			)
 		end
 	)
 
@@ -125,9 +191,10 @@ test.suite("EnergyShapesAuras", function()
 			-- Zero-Energy unit (C2_Marksman) on tile 18
 			local marksman = makeTile("C2_Marksman", 1)
 			state.tiles[18] = marksman
-			check.is_false(CombatLogic.applyEnergyDrain(state, 18, 25))
-			check.is_false(CombatLogic.applyTileSilence(state, 18, 3.0))
+			check.is_false(DebuffEngine.applyEnergyDrain(state, 18, 25))
+			check.is_false(DebuffEngine.applyTileSilence(state, 18, 3.0))
 			check.equal(state.tileSilences[18], nil)
+			check.is_false(CombatLogic.getTileStats(state, 18).isSilenced)
 
 			-- Energy unit (C1_Trooper) on tile 17
 			local trooper = makeTile("C1_Trooper", 1)
@@ -135,13 +202,14 @@ test.suite("EnergyShapesAuras", function()
 			state.tiles[17] = trooper
 
 			-- Drain reduces energy cleanly (clamped >= 0)
-			check.is_true(CombatLogic.applyEnergyDrain(state, 17, 25))
+			check.is_true(DebuffEngine.applyEnergyDrain(state, 17, 25))
 			check.equal(trooper.units[1].energy, 35)
 
 			-- Silence prevents Energy gain and Tech Skill casting while active
 			trooper.units[1].energy = 60
-			check.is_true(CombatLogic.applyTileSilence(state, 17, 2.0))
-			local stepSilenced = CombatLogic.stepCombat(state, 0.05, makeConstRng(0.99))
+			check.is_true(DebuffEngine.applyTileSilence(state, 17, 2.0))
+			check.is_true(CombatLogic.getTileStats(state, 17).isSilenced)
+			local stepSilenced = CombatLogic.step(state, 0.05, makeConstRng(0.99))
 			local trooperShot: MatchTypes.ShotEvent? = nil
 			for _, s in ipairs(stepSilenced.shots) do
 				if s.tileIndex == 17 then
@@ -157,7 +225,8 @@ test.suite("EnergyShapesAuras", function()
 
 			-- After Silence expires, Tech Skill fires normally
 			trooper.units[1].attackCooldown = 0
-			local stepReady = CombatLogic.stepCombat(state, 2.1, makeConstRng(0.99))
+			local stepReady = CombatLogic.step(state, 2.1, makeConstRng(0.99))
+			check.is_false(CombatLogic.getTileStats(state, 17).isSilenced)
 			local castSkill = false
 			for _, s in ipairs(stepReady.shots) do
 				if s.tileIndex == 17 and s.isSkill then
@@ -199,8 +268,8 @@ test.suite("EnergyShapesAuras", function()
 			-- 1. Single
 			local singleDef = table.clone(baseDef)
 			singleDef.shape = "Single"
-			local singleTargets = CombatLogic.selectTargetsForShape(
-				state,
+			local singleTargets = TargetingShapes.selectTargetsForShape(
+				state.enemies,
 				enemyX,
 				enemyZ,
 				tilePos.x,
@@ -215,8 +284,8 @@ test.suite("EnergyShapesAuras", function()
 			local splashDef = table.clone(baseDef)
 			splashDef.shape = "Splash"
 			splashDef.splashRadius = 5.0
-			local splashTargets = CombatLogic.selectTargetsForShape(
-				state,
+			local splashTargets = TargetingShapes.selectTargetsForShape(
+				state.enemies,
 				enemyX,
 				enemyZ,
 				tilePos.x,
@@ -230,8 +299,8 @@ test.suite("EnergyShapesAuras", function()
 			local lineDef = table.clone(baseDef)
 			lineDef.shape = "Line"
 			lineDef.lineWidth = 4.0
-			local lineTargets = CombatLogic.selectTargetsForShape(
-				state,
+			local lineTargets = TargetingShapes.selectTargetsForShape(
+				state.enemies,
 				enemyX,
 				enemyZ,
 				tilePos.x,
@@ -247,8 +316,8 @@ test.suite("EnergyShapesAuras", function()
 			chainDef.shape = "Chain"
 			chainDef.chainTargets = 3
 			chainDef.chainRadius = 5.0
-			local chainTargets = CombatLogic.selectTargetsForShape(
-				state,
+			local chainTargets = TargetingShapes.selectTargetsForShape(
+				state.enemies,
 				enemyX,
 				enemyZ,
 				tilePos.x,
@@ -266,8 +335,8 @@ test.suite("EnergyShapesAuras", function()
 			multiDef.shape = "MultiTarget"
 			multiDef.multiTargetCount = 2
 			multiDef.range = 10
-			local multiTargets = CombatLogic.selectTargetsForShape(
-				state,
+			local multiTargets = TargetingShapes.selectTargetsForShape(
+				state.enemies,
 				enemyX,
 				enemyZ,
 				tilePos.x,
@@ -293,11 +362,8 @@ test.suite("EnergyShapesAuras", function()
 			-- x3 C3_Collector: unit 1 procs (0.10), unit 2 misses (0.90), unit 3 procs (0.10)
 			-- Each unit rolls crit first (0.99 -> no crit), then proc
 			state.tiles[18] = makeTile("C3_Collector", 3)
-			local stepGold = CombatLogic.stepCombat(
-				state,
-				0.05,
-				makeSeqRng({ 0.99, 0.10, 0.99, 0.90, 0.99, 0.10 })
-			)
+			local stepGold =
+				CombatLogic.step(state, 0.05, makeSeqRng({ 0.99, 0.10, 0.99, 0.90, 0.99, 0.10 }))
 			check.equal(#stepGold.goldProcs, 2)
 			check.equal(state.gold, 6)
 
@@ -308,7 +374,7 @@ test.suite("EnergyShapesAuras", function()
 			troo.units[2].energy = 0
 			troo.units[3].energy = 0
 			state.tiles[18] = troo
-			local stepSkill = CombatLogic.stepCombat(state, 0.05, makeConstRng(0.99))
+			local stepSkill = CombatLogic.step(state, 0.05, makeConstRng(0.99))
 			local skillShots = 0
 			local basicShots = 0
 			for _, s in ipairs(stepSkill.shots) do
@@ -337,10 +403,10 @@ test.suite("EnergyShapesAuras", function()
 			MatchLogic.markAurasDirty(state)
 
 			local aura15Ref = state.tileAuras[15]
-			local stats15 = CombatLogic.getTileAuraStats(state, 15)
-			check.equal(stats15, aura15Ref)
+			local stats15 = CombatLogic.getTileStats(state, 15)
+			check.equal(stats15.aura, aura15Ref)
 			check.is_false(state.aurasDirty)
-			check.is_true(math.abs(stats15.attackSpeedBonus - 0.24) < 1e-4)
+			check.is_true(math.abs(stats15.aura.attackSpeedBonus - 0.24) < 1e-4)
 
 			-- Move Relay from tile 14 to tile 1 -> marks dirty, recompute clears tile 15 and buffs tile 2
 			local moveOut = MatchSession.dispatch(session, {
@@ -351,11 +417,11 @@ test.suite("EnergyShapesAuras", function()
 			check.is_true(moveOut.result.ok)
 			check.is_true(state.aurasDirty)
 
-			local after15 = CombatLogic.getTileAuraStats(state, 15)
-			local after2 = CombatLogic.getTileAuraStats(state, 2)
-			check.equal(after15, aura15Ref) -- reused table, zero reallocation
-			check.is_true(math.abs(after15.attackSpeedBonus - 0) < 1e-4)
-			check.is_true(math.abs(after2.attackSpeedBonus - 0.24) < 1e-4)
+			local after15 = CombatLogic.getTileStats(state, 15)
+			local after2 = CombatLogic.getTileStats(state, 2)
+			check.equal(after15.aura, aura15Ref) -- reused table, zero reallocation
+			check.is_true(math.abs(after15.aura.attackSpeedBonus - 0) < 1e-4)
+			check.is_true(math.abs(after2.aura.attackSpeedBonus - 0.24) < 1e-4)
 
 			-- Selling 1 Relay unit drops tile 2 bonus from 0.24 to 0.12
 			local sellOut = MatchSession.dispatch(session, {
@@ -365,7 +431,7 @@ test.suite("EnergyShapesAuras", function()
 			check.is_true(sellOut.result.ok)
 			check.is_true(state.aurasDirty)
 			check.is_true(
-				math.abs(CombatLogic.getTileAuraStats(state, 2).attackSpeedBonus - 0.12) < 1e-4
+				math.abs(CombatLogic.getTileStats(state, 2).aura.attackSpeedBonus - 0.12) < 1e-4
 			)
 		end
 	)

@@ -4,8 +4,10 @@ local frktest = require("../vendor/frktest/frktest")
 local AvatarClassLogic = require("../../src/shared/Modules/AvatarClassLogic")
 local CombatLogic = require("../../src/shared/Modules/CombatLogic")
 local GameConfig = require("../../src/shared/Modules/GameConfig")
+local DebuffRules = require("../../src/shared/Modules/MatchInternal/DebuffRules")
 local MatchLogic = require("../../src/shared/Modules/MatchLogic")
 local MatchTypes = require("../../src/shared/Modules/MatchTypes")
+local TrackGeometry = require("../../src/shared/Modules/TrackGeometry")
 
 local test = frktest.test
 local check = frktest.assert.check
@@ -13,6 +15,18 @@ local check = frktest.assert.check
 local function makeConstRng(value: number): () -> number
 	return function(): number
 		return value
+	end
+end
+
+local function makeSeqRng(values: { number }): () -> number
+	local idx = 0
+	return function(): number
+		idx += 1
+		local v = values[idx]
+		if v == nil then
+			return 0.99
+		end
+		return v
 	end
 end
 
@@ -47,8 +61,26 @@ local function makeEnemy(
 		killGold = 5,
 		isBoss = isBoss,
 		specialization = if shield > 0 then "Shielded" else "Basic",
-		debuffs = CombatLogic.createEnemyDebuffs(),
+		debuffs = DebuffRules.createEnemyDebuffs(),
 	}
+end
+
+local function findNearestTrackDistance(tileIdx: number): number
+	local tilePos = TrackGeometry.getTilePosition("Active", tileIdx)
+	local loopLen = TrackGeometry.getLoopLength()
+	local nearDist = 0
+	local bestDistSq = math.huge
+	for d = 0, math.floor(loopLen), 1 do
+		local p = TrackGeometry.sampleTrackPosition(d)
+		local dx = p.x - tilePos.x
+		local dz = p.z - tilePos.z
+		local dSq = dx * dx + dz * dz
+		if dSq < bestDistSq then
+			bestDistSq = dSq
+			nearDist = d
+		end
+	end
+	return nearDist
 end
 
 test.suite("AvatarClassLogic", function()
@@ -81,33 +113,102 @@ test.suite("AvatarClassLogic", function()
 	test.case(
 		"Tile Captain passive aura updates immediately on Avatar movement and cleanses tile silence",
 		function()
-			-- Tactician: range + procRate boost on occupied tile
+			-- Tactician: range + controlProcBonus (and 0 economyProcBonus) on occupied tile
 			local tact = MatchLogic.createInitialState("Tactician")
 			tact.tiles[15] = makeTile("C1_Trooper", 1)
 			tact.tiles[14] = makeTile("C1_Trooper", 1)
-			CombatLogic.applyTileSilence(tact, 14, 5.0)
+			tact.tileSilences[14] = 5.0
 			check.is_true(tact.tileSilences[14] ~= nil)
 
-			local aura15 = CombatLogic.getTileAuraStats(tact, 15)
-			check.is_true(aura15.rangeBonus > 0)
-			check.is_true(aura15.procRateBonus > 0)
-			check.equal(CombatLogic.getTileAuraStats(tact, 14).rangeBonus, 0)
+			local stats15 = CombatLogic.getTileStats(tact, 15)
+			check.is_true(stats15.rangeBonus > 0)
+			check.is_true(stats15.controlProcBonus > 0)
+			check.equal(stats15.economyProcBonus, 0)
+			check.equal(CombatLogic.getTileStats(tact, 14).rangeBonus, 0)
 
 			-- Move Tactician to tile 14 -> cleanses silence and transfers aura immediately
 			AvatarClassLogic.moveAvatarToTile(tact, 14)
 			check.equal(tact.tileSilences[14], nil)
-			check.equal(CombatLogic.getTileAuraStats(tact, 15).rangeBonus, 0)
-			check.is_true(CombatLogic.getTileAuraStats(tact, 14).rangeBonus > 0)
+			check.equal(CombatLogic.getTileStats(tact, 15).rangeBonus, 0)
+			check.is_true(CombatLogic.getTileStats(tact, 14).rangeBonus > 0)
 
-			-- Breaker: Boss damage boost on occupied tile
+			-- Breaker: Boss damage boost on occupied tile, zero proc boosts
 			local breaker = MatchLogic.createInitialState("Breaker")
-			check.is_true(CombatLogic.getTileAuraStats(breaker, 15).bossDamageBonus > 0)
+			local breakerStats = CombatLogic.getTileStats(breaker, 15)
+			check.is_true(breakerStats.bossDamageBonus > 0)
+			check.equal(breakerStats.controlProcBonus, 0)
+			check.equal(breakerStats.economyProcBonus, 0)
 
-			-- Broker: Attack Speed + proc boost on occupied tile
+			-- Broker: Attack Speed + economyProcBonus (and 0 controlProcBonus) on occupied tile
 			local broker = MatchLogic.createInitialState("Broker")
-			local brokerAura = CombatLogic.getTileAuraStats(broker, 15)
-			check.is_true(brokerAura.attackSpeedBonus > 0)
-			check.is_true(brokerAura.procRateBonus > 0)
+			local brokerStats = CombatLogic.getTileStats(broker, 15)
+			check.is_true(brokerStats.attackSpeedMultiplier > 1.0)
+			check.is_true(brokerStats.economyProcBonus > 0)
+			check.equal(brokerStats.controlProcBonus, 0)
+		end
+	)
+
+	test.case(
+		"Tactician boosts Control procs (Chill & Frost Pocket) without boosting Collector Gold, while Broker boosts Collector Gold without boosting Control",
+		function()
+			local nearDist = findNearestTrackDistance(15)
+
+			-- 1. Collector roll 0.35 sits between base 0.28 and Broker-boosted 0.43:
+			-- Tactician must NOT trigger Bounty Harvest, Broker MUST trigger Bounty Harvest.
+			local tactEco = MatchLogic.createInitialState("Tactician")
+			tactEco.wave = 1
+			tactEco.nextWaveCountdown = 100
+			tactEco.gold = 0
+			tactEco.tiles[15] = makeTile("C3_Collector", 1)
+			tactEco.enemies = { makeEnemy(1, 500, nearDist) }
+			local tactEcoStep = CombatLogic.step(tactEco, 0.05, makeSeqRng({ 0.99, 0.35 }))
+			check.equal(tactEco.gold, 0)
+			check.equal(#tactEcoStep.goldProcs, 0)
+
+			local brokerEco = MatchLogic.createInitialState("Broker")
+			brokerEco.wave = 1
+			brokerEco.nextWaveCountdown = 100
+			brokerEco.gold = 0
+			brokerEco.tiles[15] = makeTile("C3_Collector", 1)
+			brokerEco.enemies = { makeEnemy(1, 500, nearDist) }
+			local brokerEcoStep = CombatLogic.step(brokerEco, 0.05, makeSeqRng({ 0.99, 0.35 }))
+			check.equal(brokerEco.gold, 3)
+			check.equal(#brokerEcoStep.goldProcs, 1)
+
+			-- 2. Coolant Chill & Frost Pocket duration:
+			-- Broker adds 0 control bonus (3.0s basic, 2.5s Frost Pocket).
+			local brokerCtrl = MatchLogic.createInitialState("Broker")
+			brokerCtrl.wave = 1
+			brokerCtrl.nextWaveCountdown = 100
+			local brokerCoolant = makeTile("C6_Coolant", 1)
+			brokerCtrl.tiles[15] = brokerCoolant
+			brokerCtrl.enemies = { makeEnemy(1, 1000, nearDist) }
+			CombatLogic.step(brokerCtrl, 0.05, makeConstRng(0.99))
+			check.is_true(math.abs(brokerCtrl.enemies[1].debuffs.chillTimer - 3.0) < 1e-4)
+
+			brokerCoolant.units[1].energy = 65
+			brokerCoolant.units[1].attackCooldown = 0
+			CombatLogic.step(brokerCtrl, 0.05, makeConstRng(0.99))
+			check.is_true(math.abs(brokerCtrl.enemies[1].debuffs.chillTimer - 2.5) < 1e-4)
+			check.equal(#brokerCtrl.trackZones, 1)
+			check.is_true(math.abs(brokerCtrl.trackZones[1].slowDuration - 2.5) < 1e-4)
+
+			-- Tactician adds +12% controlProcBonus (3.36s basic, 2.8s Frost Pocket & zone).
+			local tactCtrl = MatchLogic.createInitialState("Tactician")
+			tactCtrl.wave = 1
+			tactCtrl.nextWaveCountdown = 100
+			local tactCoolant = makeTile("C6_Coolant", 1)
+			tactCtrl.tiles[15] = tactCoolant
+			tactCtrl.enemies = { makeEnemy(1, 1000, nearDist) }
+			CombatLogic.step(tactCtrl, 0.05, makeConstRng(0.99))
+			check.is_true(math.abs(tactCtrl.enemies[1].debuffs.chillTimer - 3.36) < 1e-4)
+
+			tactCoolant.units[1].energy = 65
+			tactCoolant.units[1].attackCooldown = 0
+			CombatLogic.step(tactCtrl, 0.05, makeConstRng(0.99))
+			check.is_true(math.abs(tactCtrl.enemies[1].debuffs.chillTimer - 2.8) < 1e-4)
+			check.equal(#tactCtrl.trackZones, 1)
+			check.is_true(math.abs(tactCtrl.trackZones[1].slowDuration - 2.8) < 1e-4)
 		end
 	)
 
@@ -155,7 +256,6 @@ test.suite("AvatarClassLogic", function()
 			local zone = broker.trackZones[1]
 			local victim = makeEnemy(1, 5, 0)
 			-- Find a track distance inside the zone
-			local TrackGeometry = require("../../src/shared/Modules/TrackGeometry")
 			local bestDist = 0
 			local bestD2 = math.huge
 			for d = 0, math.floor(TrackGeometry.getLoopLength()), 1 do
@@ -169,8 +269,9 @@ test.suite("AvatarClassLogic", function()
 			end
 			victim.totalDistanceTraveled = bestDist
 			broker.enemies = { victim }
-			CombatLogic.applyBurn(victim, 100, 1.0)
-			CombatLogic.stepCombat(broker, 0.1, makeConstRng(0.99))
+			victim.debuffs.burnDps = 100
+			victim.debuffs.burnTimer = 1.0
+			CombatLogic.step(broker, 0.1, makeConstRng(0.99))
 			check.is_true(broker.gold > victim.killGold)
 			check.is_true(broker.dice >= 1)
 		end

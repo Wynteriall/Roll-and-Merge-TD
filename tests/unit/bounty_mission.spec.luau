@@ -57,8 +57,9 @@ test.suite("BountyMissionLogic", function()
 			local killGold = state.enemies[1].killGold
 			state.enemies[1].hp = 1
 			state.enemies[1].shield = 0
-			CombatLogic.applyBurn(state.enemies[1], 100, 1.0)
-			CombatLogic.stepCombat(state, 0.1, makeConstRng(0.99))
+			state.enemies[1].debuffs.burnDps = 100
+			state.enemies[1].debuffs.burnTimer = 1.0
+			CombatLogic.step(state, 0.1, makeConstRng(0.99))
 
 			check.equal(state.activeBountyEnemyId, nil)
 			check.equal(state.bountyTier, 2)
@@ -68,7 +69,7 @@ test.suite("BountyMissionLogic", function()
 			check.is_false(BountyMissionLogic.canTriggerBounty(state))
 
 			-- After cooldown ticks down, Tier 2 is ready
-			CombatLogic.stepCombat(state, tier1.cooldownSeconds + 1, makeConstRng(0.99))
+			CombatLogic.step(state, tier1.cooldownSeconds + 1, makeConstRng(0.99))
 			check.is_true(BountyMissionLogic.canTriggerBounty(state))
 		end
 	)
@@ -85,7 +86,7 @@ test.suite("BountyMissionLogic", function()
 			local diceBefore = state.dice
 
 			local tier1 = GameConfig.BOUNTY_TIERS[1]
-			local step = CombatLogic.stepCombat(state, tier1.timerSeconds + 0.5, makeConstRng(0.99))
+			local step = CombatLogic.step(state, tier1.timerSeconds + 0.5, makeConstRng(0.99))
 			check.is_false(step.lostNow)
 			check.equal(state.status, "Active")
 			check.equal(state.activeBountyEnemyId, nil)

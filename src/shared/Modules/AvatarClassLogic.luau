@@ -67,7 +67,8 @@ function AvatarClassLogic.applyTileCaptainAura(state: MatchState): ()
 	aura.rangeBonus += classDef.rangeBonus
 	aura.bossDamageBonus += classDef.bossDamageBonus
 	aura.attackSpeedBonus += classDef.attackSpeedBonus
-	aura.procRateBonus += classDef.procRateBonus
+	aura.controlProcBonus += classDef.controlProcBonus
+	aura.economyProcBonus += classDef.economyProcBonus
 end
 
 function AvatarClassLogic.stepAvatarCooldown(state: MatchState, dt: number): ()

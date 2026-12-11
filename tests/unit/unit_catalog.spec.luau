@@ -2,6 +2,7 @@
 
 local frktest = require("../vendor/frktest/frktest")
 local GameConfig = require("../../src/shared/Modules/GameConfig")
+local UnitBehaviorRegistry = require("../../src/shared/Modules/UnitBehaviorRegistry")
 local UnitCatalog = require("../../src/shared/Modules/UnitCatalog")
 
 local test = frktest.test
@@ -117,4 +118,21 @@ test.suite("UnitCatalog", function()
 		check.equal(c6.energyPerSec, 3)
 		check.equal(c6.skillName, "Frost Pocket")
 	end)
+
+	test.case(
+		"registers a UnitBehaviorRegistry kit for every UnitCatalog unit aligned with energyCost",
+		function()
+			for _, id in ipairs(UnitCatalog.getOrderedIds()) do
+				local def = UnitCatalog.get(id)
+				local kit = UnitBehaviorRegistry.getKit(id)
+				check.is_true(kit ~= nil)
+				check.is_true(kit.tuning ~= nil)
+				if def.energyCost > 0 then
+					check.is_true(UnitBehaviorRegistry.hasTechSkill(id))
+				else
+					check.is_false(UnitBehaviorRegistry.hasTechSkill(id))
+				end
+			end
+		end
+	)
 end)
