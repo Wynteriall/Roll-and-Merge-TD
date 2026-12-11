@@ -3,42 +3,15 @@
 -- and Static In-Match Missions (one-time payouts, zero duplicates).
 
 local GameConfig = require("./GameConfig")
+local EnemyFactory = require("./MatchInternal/EnemyFactory")
 local MatchTypes = require("./MatchTypes")
 local UnitCatalog = require("./UnitCatalog")
 
 type MatchState = MatchTypes.MatchState
 type ActionResult = MatchTypes.ActionResult
 type KillEvent = MatchTypes.KillEvent
-type EnemyState = MatchTypes.EnemyState
 
 local BountyMissionLogic = {}
-
-local function createZeroDebuffs(): MatchTypes.EnemyDebuffState
-	return {
-		woundedStacks = 0,
-		woundedTimer = 0,
-		chillSlow = 0,
-		chillStacks = 0,
-		chillTimer = 0,
-		freezeTimer = 0,
-		freezeShatterDamage = 0,
-		freezeCritChance = 0,
-		freezeCritMult = 1.5,
-		acidStacks = 0,
-		acidDps = 0,
-		acidCritChance = 0,
-		acidCritMult = 1.5,
-		acidTimer = 0,
-		burnDps = 0,
-		burnCritChance = 0,
-		burnCritMult = 1.5,
-		burnTimer = 0,
-		stunTimer = 0,
-		rootTimer = 0,
-		hardCcDrCount = 0,
-		rootDrCount = 0,
-	}
-end
 
 function BountyMissionLogic.getTierConfig(tier: number): GameConfig.BountyTierConfig?
 	local idx = math.floor(tier)
@@ -76,14 +49,10 @@ function BountyMissionLogic.triggerBounty(state: MatchState): ActionResult
 		return { ok = false, reason = "MaxBountyTierReached" }
 	end
 
-	local enemy: EnemyState = {
-		id = state.nextEnemyId,
+	local enemy = EnemyFactory.spawnEnemy(state, {
 		hp = tierCfg.hp,
-		maxHp = tierCfg.hp,
 		shield = tierCfg.shield,
-		maxShield = tierCfg.shield,
 		baseSpeed = GameConfig.ENEMY_BASE_SPEED * 0.95,
-		totalDistanceTraveled = 0,
 		killGold = 0,
 		isBoss = true,
 		isMiniBoss = false,
@@ -92,10 +61,7 @@ function BountyMissionLogic.triggerBounty(state: MatchState): ActionResult
 		bossArchetype = "None",
 		disruptorCooldown = 0,
 		specialization = if tierCfg.shield > 0 then "Shielded" else "Basic",
-		debuffs = createZeroDebuffs(),
-	}
-	state.nextEnemyId += 1
-	table.insert(state.enemies, enemy)
+	})
 
 	state.activeBountyEnemyId = enemy.id
 	state.bountyTimerRemaining = tierCfg.timerSeconds

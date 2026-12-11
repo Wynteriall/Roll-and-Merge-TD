@@ -5,6 +5,7 @@ local BountyMissionLogic = require("../../src/shared/Modules/BountyMissionLogic"
 local CombatLogic = require("../../src/shared/Modules/CombatLogic")
 local GameConfig = require("../../src/shared/Modules/GameConfig")
 local MatchLogic = require("../../src/shared/Modules/MatchLogic")
+local MatchSession = require("../../src/shared/Modules/MatchSession")
 local MatchTypes = require("../../src/shared/Modules/MatchTypes")
 
 local test = frktest.test
@@ -128,12 +129,13 @@ test.suite("BountyMissionLogic", function()
 			check.is_true(state.completedMissions["two_triples"] == true)
 			check.is_true(state.completedMissions["collect_all_commons"] == true)
 
-			-- 3. Bad-luck pity mission via real MatchLogic.summon calls (6 consecutive Commons)
-			local pityState = MatchLogic.createInitialState()
+			-- 3. Bad-luck pity mission via centralized MatchSession.dispatch Summon calls (6 consecutive Commons)
+			local pitySession = MatchSession.create({ rng = makeConstRng(0.05) })
+			local pityState = MatchSession.getState(pitySession)
 			pityState.dice = 100
 			for _ = 1, 6 do
-				local sRes = MatchLogic.summon(pityState, makeConstRng(0.05))
-				check.is_true(sRes.ok)
+				local dOut = MatchSession.dispatch(pitySession, { kind = "Summon" })
+				check.is_true(dOut.result.ok)
 			end
 			check.is_true(pityState.completedMissions["bad_luck_pity"] == true)
 			check.equal(bit32.band(BountyMissionLogic.computeCompletedMissionMask(pityState), 8), 8)

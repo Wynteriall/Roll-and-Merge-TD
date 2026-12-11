@@ -4,6 +4,7 @@
 
 local GameConfig = require("./GameConfig")
 local MatchLogic = require("./MatchLogic")
+local MatchUtil = require("./MatchInternal/MatchUtil")
 local MatchTypes = require("./MatchTypes")
 local UnitCatalog = require("./UnitCatalog")
 
@@ -14,17 +15,6 @@ type ActionResult = MatchTypes.ActionResult
 type RngFn = MatchTypes.RngFn
 
 local ChapterLogic = {}
-
-local function sampleRandom01(rng: RngFn?): number
-	local value = if rng ~= nil then rng() else math.random()
-	if value < 0 then
-		return 0
-	end
-	if value >= 1 then
-		return 0.999999999
-	end
-	return value
-end
 
 function ChapterLogic.getChapterForWave(wave: number): number
 	local clamped = math.clamp(math.floor(wave), 1, GameConfig.MAX_WAVES)
@@ -111,7 +101,8 @@ local function rollDefender(rng: RngFn?, exclude: { [UnitId]: boolean }?): UnitI
 	if #candidates == 0 then
 		candidates = pool
 	end
-	local idx = math.clamp(math.floor(sampleRandom01(rng) * #candidates) + 1, 1, #candidates)
+	local idx =
+		math.clamp(math.floor(MatchUtil.sampleRandom01(rng) * #candidates) + 1, 1, #candidates)
 	local chosen: UnitId = candidates[idx] :: any
 	return chosen
 end

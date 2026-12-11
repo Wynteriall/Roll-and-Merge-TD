@@ -6,6 +6,9 @@ local AvatarClassLogic = require("./AvatarClassLogic")
 local BountyMissionLogic = require("./BountyMissionLogic")
 local ChapterLogic = require("./ChapterLogic")
 local GameConfig = require("./GameConfig")
+local DebuffRules = require("./MatchInternal/DebuffRules")
+local EnemyFactory = require("./MatchInternal/EnemyFactory")
+local MatchUtil = require("./MatchInternal/MatchUtil")
 local MatchTypes = require("./MatchTypes")
 local TrackGeometry = require("./TrackGeometry")
 
@@ -31,17 +34,6 @@ export type TypedDamageOptions = {
 
 local CombatLogic = {}
 
-local function sampleRandom01(rng: RngFn?): number
-	local value = if rng ~= nil then rng() else math.random()
-	if value < 0 then
-		return 0
-	end
-	if value >= 1 then
-		return 0.999999999
-	end
-	return value
-end
-
 local function makeEmptyResult(): CombatStepResult
 	return {
 		shots = {},
@@ -65,92 +57,19 @@ local function getTileColRow(tileIdx: number): (number, number)
 end
 
 function CombatLogic.createEnemyDebuffs(): EnemyDebuffState
-	return {
-		woundedStacks = 0,
-		woundedTimer = 0,
-		chillSlow = 0,
-		chillStacks = 0,
-		chillTimer = 0,
-		freezeTimer = 0,
-		freezeShatterDamage = 0,
-		freezeCritChance = 0,
-		freezeCritMult = 1.5,
-		acidStacks = 0,
-		acidDps = 0,
-		acidCritChance = 0,
-		acidCritMult = 1.5,
-		acidTimer = 0,
-		burnDps = 0,
-		burnCritChance = 0,
-		burnCritMult = 1.5,
-		burnTimer = 0,
-		stunTimer = 0,
-		rootTimer = 0,
-		hardCcDrCount = 0,
-		rootDrCount = 0,
-	}
+	return DebuffRules.createEnemyDebuffs()
 end
 
 function CombatLogic.clearEnemyDebuffs(debuffs: EnemyDebuffState): ()
-	debuffs.woundedStacks = 0
-	debuffs.woundedTimer = 0
-	debuffs.chillSlow = 0
-	debuffs.chillStacks = 0
-	debuffs.chillTimer = 0
-	debuffs.freezeTimer = 0
-	debuffs.freezeShatterDamage = 0
-	debuffs.freezeCritChance = 0
-	debuffs.freezeCritMult = 1.5
-	debuffs.acidStacks = 0
-	debuffs.acidDps = 0
-	debuffs.acidCritChance = 0
-	debuffs.acidCritMult = 1.5
-	debuffs.acidTimer = 0
-	debuffs.burnDps = 0
-	debuffs.burnCritChance = 0
-	debuffs.burnCritMult = 1.5
-	debuffs.burnTimer = 0
-	debuffs.stunTimer = 0
-	debuffs.rootTimer = 0
+	DebuffRules.clearEnemyDebuffs(debuffs)
 end
 
 function CombatLogic.getBossControlMultiplier(isBoss: boolean, drCount: number): number
-	if not isBoss then
-		return 1.0
-	end
-	local idx = math.max(1, math.floor(drCount) + 1)
-	local step = GameConfig.BOSS_CC_DR_STEPS[idx]
-	if step ~= nil then
-		return step
-	end
-	return GameConfig.BOSS_CC_DR_MIN
+	return DebuffRules.getBossControlMultiplier(isBoss, drCount)
 end
 
 function CombatLogic.computeDebuffMask(debuffs: EnemyDebuffState): number
-	local flags = MatchTypes.DebuffFlags
-	local mask = 0
-	if debuffs.woundedStacks > 0 and debuffs.woundedTimer > 0 then
-		mask += flags.WOUNDED
-	end
-	if debuffs.acidStacks > 0 and debuffs.acidTimer > 0 then
-		mask += flags.ACID
-	end
-	if debuffs.burnDps > 0 and debuffs.burnTimer > 0 then
-		mask += flags.BURN
-	end
-	if debuffs.chillSlow > 0 and debuffs.chillTimer > 0 then
-		mask += flags.CHILL
-	end
-	if debuffs.freezeTimer > 0 then
-		mask += flags.FREEZE
-	end
-	if debuffs.stunTimer > 0 then
-		mask += flags.STUN
-	end
-	if debuffs.rootTimer > 0 then
-		mask += flags.ROOT
-	end
-	return mask
+	return DebuffRules.computeDebuffMask(debuffs)
 end
 
 local function zeroAuraStats(stats: MatchTypes.TileAuraStats): ()
@@ -496,14 +415,10 @@ local function spawnOneEnemy(state: MatchState): ()
 		maxShield = math.floor(maxHp * GameConfig.SHIELD_HP_RATIO)
 	end
 
-	local enemy: EnemyState = {
-		id = state.nextEnemyId,
+	local enemy = EnemyFactory.spawnEnemy(state, {
 		hp = maxHp,
-		maxHp = maxHp,
 		shield = maxShield,
-		maxShield = maxShield,
 		baseSpeed = baseSpeed,
-		totalDistanceTraveled = 0,
 		killGold = GameConfig.getEnemyKillGold(state.wave),
 		isBoss = isBoss,
 		isMiniBoss = isMiniBoss,
@@ -512,10 +427,7 @@ local function spawnOneEnemy(state: MatchState): ()
 		bossArchetype = bossArchetype,
 		disruptorCooldown = disruptorCooldown,
 		specialization = if maxShield > 0 then "Shielded" else "Basic",
-		debuffs = CombatLogic.createEnemyDebuffs(),
-	}
-	state.nextEnemyId += 1
-	table.insert(state.enemies, enemy)
+	})
 
 	if isChapterBoss then
 		local stats = ChapterLogic.getArchetypeStats(bossArchetype)
@@ -526,12 +438,9 @@ local function spawnOneEnemy(state: MatchState): ()
 		if bossArchetype == "Swarm" then
 			local addHp = math.max(10, math.floor(baseHp * 0.45))
 			for a = 1, GameConfig.SWARM_BOSS_ADD_COUNT do
-				local addEnemy: EnemyState = {
-					id = state.nextEnemyId,
+				EnemyFactory.spawnEnemy(state, {
 					hp = addHp,
-					maxHp = addHp,
 					shield = 0,
-					maxShield = 0,
 					baseSpeed = GameConfig.ENEMY_BASE_SPEED * 1.25,
 					totalDistanceTraveled = a * 1.5,
 					killGold = math.max(
@@ -544,10 +453,7 @@ local function spawnOneEnemy(state: MatchState): ()
 					bossArchetype = "None",
 					disruptorCooldown = 0,
 					specialization = "Runner",
-					debuffs = CombatLogic.createEnemyDebuffs(),
-				}
-				state.nextEnemyId += 1
-				table.insert(state.enemies, addEnemy)
+				})
 			end
 		end
 	end
@@ -570,14 +476,7 @@ local function compactAliveEnemies(enemies: { EnemyState }): ()
 end
 
 function CombatLogic.applyWounded(enemy: EnemyState, duration: number, stacks: number?): ()
-	if enemy.hp <= 0 or duration <= 0 then
-		return
-	end
-	local addStacks = if stacks ~= nil then math.max(1, math.floor(stacks)) else 1
-	local debuffs = enemy.debuffs
-	debuffs.woundedStacks =
-		math.min(GameConfig.WOUNDED_MAX_STACKS, debuffs.woundedStacks + addStacks)
-	debuffs.woundedTimer = math.max(debuffs.woundedTimer, duration)
+	DebuffRules.applyWounded(enemy, duration, stacks)
 end
 
 function CombatLogic.applyAcid(
@@ -677,31 +576,11 @@ function CombatLogic.applyChill(
 end
 
 function CombatLogic.applyStun(enemy: EnemyState, duration: number): number
-	if enemy.hp <= 0 or duration <= 0 then
-		return 0
-	end
-	local debuffs = enemy.debuffs
-	local mult = CombatLogic.getBossControlMultiplier(enemy.isBoss, debuffs.hardCcDrCount)
-	if enemy.isBoss then
-		debuffs.hardCcDrCount += 1
-	end
-	local effective = duration * mult
-	debuffs.stunTimer = math.max(debuffs.stunTimer, effective)
-	return effective
+	return DebuffRules.applyStun(enemy, duration)
 end
 
 function CombatLogic.applyRoot(enemy: EnemyState, duration: number): number
-	if enemy.hp <= 0 or duration <= 0 then
-		return 0
-	end
-	local debuffs = enemy.debuffs
-	local mult = CombatLogic.getBossControlMultiplier(enemy.isBoss, debuffs.rootDrCount)
-	if enemy.isBoss then
-		debuffs.rootDrCount += 1
-	end
-	local effective = duration * mult
-	debuffs.rootTimer = math.max(debuffs.rootTimer, effective)
-	return effective
+	return DebuffRules.applyRoot(enemy, duration)
 end
 
 local function selectTarget(
@@ -921,7 +800,7 @@ function CombatLogic.applyTypedDamage(
 	local critChance = if opts ~= nil and opts.critChance ~= nil then opts.critChance else 0
 	local critMult = if opts ~= nil and opts.critMult ~= nil then opts.critMult else 1.5
 	local isCrit = false
-	if critChance > 0 and sampleRandom01(rng) < critChance then
+	if critChance > 0 and MatchUtil.sampleRandom01(rng) < critChance then
 		isCrit = true
 		dmg *= critMult
 	end
@@ -1009,6 +888,9 @@ function CombatLogic.applyTypedDamage(
 			local unitId, bonusDice = ChapterLogic.grantMiniBossEnhancedPull(state, rng)
 			result.miniBossRewardUnitId = unitId :: UnitId?
 			result.miniBossBonusDice += bonusDice
+			if unitId ~= nil then
+				state.aurasDirty = true
+			end
 		elseif enemy.isChapterBoss then
 			local defeatedChapter = enemy.bossChapter or ChapterLogic.getChapterForWave(state.wave)
 			state.gold += GameConfig.CHAPTER_BOSS_KILL_GOLD_BASE * defeatedChapter
@@ -1137,7 +1019,10 @@ function CombatLogic.stepCombat(state: MatchState, dt: number, rng: RngFn?): Com
 	if state.pendingDraft ~= nil then
 		state.pendingDraft.remainingSeconds -= dt
 		if state.pendingDraft.remainingSeconds <= 0 then
-			ChapterLogic.selectDraftPick(state, 1)
+			local draftRes = ChapterLogic.selectDraftPick(state, 1)
+			if draftRes.ok and draftRes.tileIndex ~= nil then
+				state.aurasDirty = true
+			end
 		end
 	end
 	for tileIdx = 1, GameConfig.GRID_SIZE do
@@ -1325,7 +1210,7 @@ function CombatLogic.stepCombat(state: MatchState, dt: number, rng: RngFn?): Com
 							end
 							if #energyTiles > 0 then
 								local pick = math.clamp(
-									math.floor(sampleRandom01(rng) * #energyTiles) + 1,
+									math.floor(MatchUtil.sampleRandom01(rng) * #energyTiles) + 1,
 									1,
 									#energyTiles
 								)
@@ -1707,7 +1592,7 @@ function CombatLogic.stepCombat(state: MatchState, dt: number, rng: RngFn?): Com
 										1,
 										GameConfig.COLLECTOR_PROC_CHANCE + aura.procRateBonus
 									)
-									if sampleRandom01(rng) < procChance then
+									if MatchUtil.sampleRandom01(rng) < procChance then
 										goldProc = GameConfig.COLLECTOR_PROC_GOLD
 										state.gold += goldProc
 										table.insert(result.goldProcs, {

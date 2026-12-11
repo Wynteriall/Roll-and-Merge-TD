@@ -4,6 +4,7 @@ local frktest = require("../vendor/frktest/frktest")
 local CombatLogic = require("../../src/shared/Modules/CombatLogic")
 local GameConfig = require("../../src/shared/Modules/GameConfig")
 local MatchLogic = require("../../src/shared/Modules/MatchLogic")
+local MatchSession = require("../../src/shared/Modules/MatchSession")
 local MatchTypes = require("../../src/shared/Modules/MatchTypes")
 local TrackGeometry = require("../../src/shared/Modules/TrackGeometry")
 
@@ -328,7 +329,8 @@ test.suite("EnergyShapesAuras", function()
 	test.case(
 		"cached tile auras recompute cleanly on board mutations without reallocating aura tables",
 		function()
-			local state = MatchLogic.createInitialState()
+			local session = MatchSession.create()
+			local state = MatchSession.getState(session)
 			state.dice = 100
 			-- Place C5_Relay x2 on tile 14 (adjacent to 15)
 			state.tiles[14] = makeTile("C5_Relay", 2)
@@ -341,8 +343,12 @@ test.suite("EnergyShapesAuras", function()
 			check.is_true(math.abs(stats15.attackSpeedBonus - 0.24) < 1e-4)
 
 			-- Move Relay from tile 14 to tile 1 -> marks dirty, recompute clears tile 15 and buffs tile 2
-			local moveRes = MatchLogic.moveOrSwapTile(state, 14, 1)
-			check.is_true(moveRes.ok)
+			local moveOut = MatchSession.dispatch(session, {
+				kind = "MoveOrSwapTile",
+				fromTile = 14,
+				toTile = 1,
+			})
+			check.is_true(moveOut.result.ok)
 			check.is_true(state.aurasDirty)
 
 			local after15 = CombatLogic.getTileAuraStats(state, 15)
@@ -352,8 +358,11 @@ test.suite("EnergyShapesAuras", function()
 			check.is_true(math.abs(after2.attackSpeedBonus - 0.24) < 1e-4)
 
 			-- Selling 1 Relay unit drops tile 2 bonus from 0.24 to 0.12
-			local sellRes = MatchLogic.sellTileUnit(state, 1)
-			check.is_true(sellRes.ok)
+			local sellOut = MatchSession.dispatch(session, {
+				kind = "SellTileUnit",
+				tileIndex = 1,
+			})
+			check.is_true(sellOut.result.ok)
 			check.is_true(state.aurasDirty)
 			check.is_true(
 				math.abs(CombatLogic.getTileAuraStats(state, 2).attackSpeedBonus - 0.12) < 1e-4

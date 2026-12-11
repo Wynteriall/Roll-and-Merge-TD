@@ -3,6 +3,8 @@
 -- Tile Captain passive auras, and Track Disruptor starter Class Active Skills.
 
 local GameConfig = require("./GameConfig")
+local DebuffRules = require("./MatchInternal/DebuffRules")
+local MatchUtil = require("./MatchInternal/MatchUtil")
 local MatchTypes = require("./MatchTypes")
 local TrackGeometry = require("./TrackGeometry")
 
@@ -12,10 +14,6 @@ type ClassId = MatchTypes.ClassId
 type EnemyState = MatchTypes.EnemyState
 
 local AvatarClassLogic = {}
-
-local function isValidTileIndex(tileIdx: number): boolean
-	return tileIdx >= 1 and tileIdx <= GameConfig.GRID_SIZE and math.floor(tileIdx) == tileIdx
-end
 
 local function findNearestTrackPointToTile(tileIdx: number): (number, number)
 	local tilePos = TrackGeometry.getTilePosition("Active", tileIdx)
@@ -41,7 +39,7 @@ function AvatarClassLogic.moveAvatarToTile(state: MatchState, tileIndex: number)
 	if state.status ~= "Active" then
 		return { ok = false, reason = "MatchNotActive" }
 	end
-	if not isValidTileIndex(tileIndex) then
+	if not MatchUtil.isValidTileIndex(tileIndex) then
 		return { ok = false, reason = "InvalidTileIndex" }
 	end
 	state.avatarTileIndex = tileIndex
@@ -58,7 +56,7 @@ end
 
 function AvatarClassLogic.applyTileCaptainAura(state: MatchState): ()
 	local tileIdx = state.avatarTileIndex
-	if not isValidTileIndex(tileIdx) then
+	if not MatchUtil.isValidTileIndex(tileIdx) then
 		return
 	end
 	local aura = state.tileAuras[tileIdx]
@@ -104,14 +102,7 @@ function AvatarClassLogic.castActiveSkill(state: MatchState): ActionResult
 			if enemy.hp > 0 then
 				enemy.totalDistanceTraveled =
 					math.max(0, enemy.totalDistanceTraveled - GameConfig.TACTICIAN_PUSHBACK_STUDS)
-				local drSteps = GameConfig.BOSS_CC_DR_STEPS
-				local drMult = 1.0
-				if enemy.isBoss then
-					drMult = drSteps[enemy.debuffs.rootDrCount + 1] or GameConfig.BOSS_CC_DR_MIN
-					enemy.debuffs.rootDrCount += 1
-				end
-				enemy.debuffs.rootTimer =
-					math.max(enemy.debuffs.rootTimer, GameConfig.TACTICIAN_ROOT_DURATION * drMult)
+				DebuffRules.applyRoot(enemy, GameConfig.TACTICIAN_ROOT_DURATION)
 			end
 		end
 	elseif classId == "Breaker" then
@@ -133,12 +124,11 @@ function AvatarClassLogic.castActiveSkill(state: MatchState): ActionResult
 				local crack = bestTarget.shield * GameConfig.BREAKER_SHIELD_CRACK_RATIO
 				bestTarget.shield = math.max(0, bestTarget.shield - crack)
 			end
-			bestTarget.debuffs.woundedStacks = math.min(
-				GameConfig.WOUNDED_MAX_STACKS,
-				bestTarget.debuffs.woundedStacks + GameConfig.BREAKER_WOUNDED_STACKS
+			DebuffRules.applyWounded(
+				bestTarget,
+				GameConfig.BREAKER_WOUNDED_DURATION,
+				GameConfig.BREAKER_WOUNDED_STACKS
 			)
-			bestTarget.debuffs.woundedTimer =
-				math.max(bestTarget.debuffs.woundedTimer, GameConfig.BREAKER_WOUNDED_DURATION)
 		end
 	else
 		-- Broker: drop a BountyZone on the track nearest to the Avatar's tile
