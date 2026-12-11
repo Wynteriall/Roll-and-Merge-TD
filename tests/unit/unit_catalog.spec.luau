@@ -117,6 +117,7 @@ test.suite("UnitCatalog", function()
 		check.equal(c6.energyCost, 65)
 		check.equal(c6.energyPerSec, 3)
 		check.equal(c6.skillName, "Frost Pocket")
+		check.equal(c6.skillZoneDuration, 3.5)
 	end)
 
 	test.case(

@@ -124,6 +124,7 @@ export type UnitDefinition = {
 	passiveSummary: string,
 	skillName: string?,
 	skillSummary: string,
+	skillZoneDuration: number?,
 	energyCost: number,
 	energyOnHit: number,
 	energyPerSec: number,
@@ -155,6 +156,7 @@ export type TileSurgeState = {
 	critChanceBonus: number?,
 	critDamageBonus: number?,
 	energyRechargeBonus: number?,
+	energyRechargeRemaining: number?,
 }
 
 export type TrackZoneState = {

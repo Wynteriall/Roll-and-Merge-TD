@@ -117,7 +117,7 @@ test.suite("EnergyShapesAuras", function()
 	)
 
 	test.case(
-		"C5_Relay Lv 12 Tempo Overclock wires live Energy Recharge surge without Lv 1 clobbering and clamps at MAX_ENERGY_RECHARGE_BONUS",
+		"C5_Relay Lv 12 Tempo Overclock wires live Energy Recharge surge without Lv 1 extending ER duration and clamps at MAX_ENERGY_RECHARGE_BONUS",
 		function()
 			local state = MatchLogic.createInitialState()
 			state.wave = 1
@@ -140,8 +140,9 @@ test.suite("EnergyShapesAuras", function()
 				math.abs(CombatLogic.getTileStats(state, 15).energyRechargeMultiplier - 1.0) < 1e-4
 			)
 
-			-- Clear surge, place Lv 12 Relay on tile 14 (adjacent to tile 15)
+			-- Clear surge, hold Lv 1 Relay, and place Lv 12 Relay on tile 14 (adjacent to tile 15)
 			state.tileSurges[15] = nil
+			lv1Relay.units[1].attackCooldown = 999
 			local lv12Relay = makeTile("C5_Relay", 1)
 			lv12Relay.units[1].level = 12
 			lv12Relay.units[1].energy = 70
@@ -151,25 +152,41 @@ test.suite("EnergyShapesAuras", function()
 			MatchLogic.markAurasDirty(state)
 
 			-- Lv 12 Tempo Overclock activates before tile 15 in the same step:
-			-- tile 15 receives +25% Energy Recharge -> Trooper gains 12 * 1.25 = 15 energy!
+			-- tile 15 receives +25% Energy Recharge (4.0s) -> Trooper gains 12 * 1.25 = 15 energy!
 			CombatLogic.step(state, 0.05, makeConstRng(0.99))
 			check.is_true(
 				math.abs(CombatLogic.getTileStats(state, 15).energyRechargeMultiplier - 1.25) < 1e-4
 			)
 			check.is_true(math.abs(trooper.units[1].energy - 15) < 1e-4)
 
-			-- Lv 1 Relay casting again on tile 8 must NOT clobber active Lv 12 Energy Recharge surge
+			-- Advance 2.5s so Lv 12 ER has 1.5s left, then cast Lv 1 Relay Tempo Overclock on tile 8.
+			-- Lv 1 Relay refreshes AS surge remaining to 4.0s WITHOUT extending Lv 12 ER duration!
+			lv12Relay.units[1].attackCooldown = 999
+			trooper.units[1].attackCooldown = 999
+			CombatLogic.step(state, 2.5, makeConstRng(0.99))
 			lv1Relay.units[1].energy = 70
 			lv1Relay.units[1].attackCooldown = 0
 			CombatLogic.step(state, 0.05, makeConstRng(0.99))
+			check.is_true(CombatLogic.getTileStats(state, 15).attackSpeedMultiplier > 1.35)
 			check.is_true(
 				math.abs(CombatLogic.getTileStats(state, 15).energyRechargeMultiplier - 1.25) < 1e-4
 			)
 
+			-- Advance 2.0s more (4.55s since Lv 12 cast, 2.0s since Lv 1 cast):
+			-- Lv 12 ER has expired cleanly (1.0x), while Lv 1 AS surge stays active!
+			lv1Relay.units[1].attackCooldown = 999
+			CombatLogic.step(state, 2.0, makeConstRng(0.99))
+			check.is_true(CombatLogic.getTileStats(state, 15).attackSpeedMultiplier > 1.35)
+			check.is_true(
+				math.abs(CombatLogic.getTileStats(state, 15).energyRechargeMultiplier - 1.0) < 1e-4
+			)
+
 			-- Verify MAX_ENERGY_RECHARGE_BONUS clamp (2.0 -> max 3.0x)
-			if state.tileSurges[15] ~= nil then
-				state.tileSurges[15].energyRechargeBonus = 5.0
-			end
+			state.tileSurges[15] = {
+				remaining = 4.0,
+				attackSpeedBonus = 0,
+				energyRechargeBonus = 5.0,
+			}
 			check.is_true(
 				math.abs(
 					CombatLogic.getTileStats(state, 15).energyRechargeMultiplier
@@ -180,7 +197,7 @@ test.suite("EnergyShapesAuras", function()
 	)
 
 	test.case(
-		"Zero-Energy units remain strictly immune to Energy Drain and Silence while Energy units are affected",
+		"Zero-Energy units remain strictly immune to Energy Drain and Silence while Energy units are affected (including Disruptor Boss)",
 		function()
 			local state = MatchLogic.createInitialState()
 			state.wave = 1
@@ -235,6 +252,35 @@ test.suite("EnergyShapesAuras", function()
 				end
 			end
 			check.is_true(castSkill)
+
+			-- Behavioral Disruptor Chapter Boss (Wave 40) periodically silences Energy tile 17 and skips Zero-Energy tile 18
+			local disruptorState = MatchLogic.createInitialState()
+			disruptorState.wave = 39
+			disruptorState.nextWaveCountdown = 0.5
+			disruptorState.tiles[17] = makeTile("C1_Trooper", 1)
+			disruptorState.tiles[18] = makeTile("C2_Marksman", 1)
+			for _ = 1, 10 do
+				CombatLogic.step(disruptorState, 0.5, makeConstRng(0.5))
+			end
+			check.equal(disruptorState.wave, 40)
+			disruptorState.nextWaveCountdown = 100
+			check.is_false(CombatLogic.getTileStats(disruptorState, 17).isSilenced)
+			check.is_false(CombatLogic.getTileStats(disruptorState, 18).isSilenced)
+
+			CombatLogic.step(
+				disruptorState,
+				GameConfig.DISRUPTOR_SILENCE_INTERVAL,
+				makeConstRng(0.5)
+			)
+			check.is_true(CombatLogic.getTileStats(disruptorState, 17).isSilenced)
+			check.is_false(CombatLogic.getTileStats(disruptorState, 18).isSilenced)
+
+			CombatLogic.step(
+				disruptorState,
+				GameConfig.DISRUPTOR_SILENCE_DURATION + 0.1,
+				makeConstRng(0.5)
+			)
+			check.is_false(CombatLogic.getTileStats(disruptorState, 17).isSilenced)
 		end
 	)
 

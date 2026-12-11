@@ -35,11 +35,124 @@ export type DamageContext = {
 	enemyIdx: number?,
 }
 
+export type FreezeShatterRequest = {
+	state: MatchState,
+	enemy: EnemyState,
+	damageMultiplier: number,
+	result: CombatStepResult,
+	rng: RngFn?,
+	enemyX: { number }?,
+	enemyZ: { number }?,
+	enemyPosCount: number?,
+	enemyIdx: number?,
+}
+
+export type DotDamageRequest = {
+	state: MatchState,
+	enemy: EnemyState,
+	rawDamage: number,
+	critChance: number,
+	critMult: number,
+	result: CombatStepResult,
+	rng: RngFn?,
+	enemyX: { number }?,
+	enemyZ: { number }?,
+	enemyPosCount: number?,
+	enemyIdx: number?,
+}
+
+export type UnitHitRequest = {
+	state: MatchState,
+	enemy: EnemyState,
+	rawDamage: number,
+	def: UnitDefinition,
+	tileIndex: number?,
+	breaksFreeze: boolean?,
+	result: CombatStepResult,
+	rng: RngFn?,
+	enemyX: { number }?,
+	enemyZ: { number }?,
+	enemyPosCount: number?,
+	enemyIdx: number?,
+}
+
+export type UnitSplashRequest = {
+	state: MatchState,
+	enemyX: { number },
+	enemyZ: { number },
+	enemyPosCount: number,
+	centerX: number,
+	centerZ: number,
+	radius: number,
+	rawDamage: number,
+	def: UnitDefinition,
+	tileIndex: number?,
+	result: CombatStepResult,
+	rng: RngFn?,
+}
+
 local DamageResolver = {}
 
 local scratchHitCtx: DamageContext? = nil
 local scratchDotCtx: DamageContext? = nil
 local scratchShatterCtx: DamageContext? = nil
+local scratchEarlyShatterReq: FreezeShatterRequest? = nil
+local scratchSplashHitReq: UnitHitRequest? = nil
+
+local function populateDamageContext(
+	existing: DamageContext?,
+	state: MatchState,
+	enemy: EnemyState,
+	rawDamage: number,
+	damageType: DamageType,
+	result: CombatStepResult,
+	rng: RngFn?,
+	bossDamageMult: number?,
+	empShieldMult: number?,
+	critChance: number?,
+	critMult: number?,
+	breaksFreeze: boolean?,
+	enemyX: { number }?,
+	enemyZ: { number }?,
+	enemyPosCount: number?,
+	enemyIdx: number?
+): DamageContext
+	if existing == nil then
+		return {
+			state = state,
+			enemy = enemy,
+			rawDamage = rawDamage,
+			damageType = damageType,
+			result = result,
+			rng = rng,
+			bossDamageMult = bossDamageMult,
+			empShieldMult = empShieldMult,
+			critChance = critChance,
+			critMult = critMult,
+			breaksFreeze = breaksFreeze,
+			enemyX = enemyX,
+			enemyZ = enemyZ,
+			enemyPosCount = enemyPosCount,
+			enemyIdx = enemyIdx,
+		}
+	end
+	existing.state = state
+	existing.enemy = enemy
+	existing.rawDamage = rawDamage
+	existing.damageType = damageType
+	existing.result = result
+	existing.rng = rng
+	existing.bossDamageMult = bossDamageMult
+	existing.empShieldMult = empShieldMult
+	existing.critChance = critChance
+	existing.critMult = critMult
+	existing.breaksFreeze = breaksFreeze
+	existing.enemyX = enemyX
+	existing.enemyZ = enemyZ
+	existing.enemyPosCount = enemyPosCount
+	existing.enemyIdx = enemyIdx
+	return existing
+end
 
 local function getEnemyXZ(
 	enemy: EnemyState,
@@ -91,17 +204,8 @@ local function spreadBurnOnDeath(
 	end
 end
 
-function DamageResolver.resolveFreezeShatter(
-	state: MatchState,
-	enemy: EnemyState,
-	damageMultiplier: number,
-	result: CombatStepResult,
-	rng: RngFn?,
-	enemyX: { number }?,
-	enemyZ: { number }?,
-	enemyPosCount: number?,
-	enemyIdx: number?
-): number
+function DamageResolver.resolveFreezeShatter(req: FreezeShatterRequest): number
+	local enemy = req.enemy
 	local debuffs = enemy.debuffs
 	local shatterBase = if debuffs.freezeShatterDamage > 0
 		then debuffs.freezeShatterDamage
@@ -113,43 +217,25 @@ function DamageResolver.resolveFreezeShatter(
 	debuffs.freezeCritChance = 0
 	debuffs.freezeCritMult = 1.5
 
-	local ctx: DamageContext
-	local existing = scratchShatterCtx
-	if existing == nil then
-		ctx = {
-			state = state,
-			enemy = enemy,
-			rawDamage = shatterBase * damageMultiplier,
-			damageType = "Elemental",
-			result = result,
-			rng = rng,
-			critChance = critChance,
-			critMult = critMult,
-			breaksFreeze = false,
-			enemyX = enemyX,
-			enemyZ = enemyZ,
-			enemyPosCount = enemyPosCount,
-			enemyIdx = enemyIdx,
-		}
-		scratchShatterCtx = ctx
-	else
-		ctx = existing
-		ctx.state = state
-		ctx.enemy = enemy
-		ctx.rawDamage = shatterBase * damageMultiplier
-		ctx.damageType = "Elemental"
-		ctx.result = result
-		ctx.rng = rng
-		ctx.bossDamageMult = nil
-		ctx.empShieldMult = nil
-		ctx.critChance = critChance
-		ctx.critMult = critMult
-		ctx.breaksFreeze = false
-		ctx.enemyX = enemyX
-		ctx.enemyZ = enemyZ
-		ctx.enemyPosCount = enemyPosCount
-		ctx.enemyIdx = enemyIdx
-	end
+	local ctx = populateDamageContext(
+		scratchShatterCtx,
+		req.state,
+		enemy,
+		shatterBase * req.damageMultiplier,
+		"Elemental",
+		req.result,
+		req.rng,
+		nil,
+		nil,
+		critChance,
+		critMult,
+		false,
+		req.enemyX,
+		req.enemyZ,
+		req.enemyPosCount,
+		req.enemyIdx
+	)
+	scratchShatterCtx = ctx
 
 	local shatterDmg = DamageResolver.applyDamage(ctx)
 	if enemy.hp > 0 then
@@ -225,17 +311,34 @@ function DamageResolver.applyDamage(ctx: DamageContext): (number, boolean)
 
 	-- Heavy Physical early Freeze break -> amplified Shatter + drop back to baseline Chill
 	if ctx.breaksFreeze == true and enemy.hp > 0 and debuffs.freezeTimer > 0 then
-		local shatterDmg = DamageResolver.resolveFreezeShatter(
-			state,
-			enemy,
-			GameConfig.EARLY_SHATTER_MULT,
-			result,
-			ctx.rng,
-			ctx.enemyX,
-			ctx.enemyZ,
-			ctx.enemyPosCount,
-			ctx.enemyIdx
-		)
+		local shatterReq: FreezeShatterRequest
+		local existingReq = scratchEarlyShatterReq
+		if existingReq == nil then
+			shatterReq = {
+				state = state,
+				enemy = enemy,
+				damageMultiplier = GameConfig.EARLY_SHATTER_MULT,
+				result = result,
+				rng = ctx.rng,
+				enemyX = ctx.enemyX,
+				enemyZ = ctx.enemyZ,
+				enemyPosCount = ctx.enemyPosCount,
+				enemyIdx = ctx.enemyIdx,
+			}
+			scratchEarlyShatterReq = shatterReq
+		else
+			shatterReq = existingReq
+			shatterReq.state = state
+			shatterReq.enemy = enemy
+			shatterReq.damageMultiplier = GameConfig.EARLY_SHATTER_MULT
+			shatterReq.result = result
+			shatterReq.rng = ctx.rng
+			shatterReq.enemyX = ctx.enemyX
+			shatterReq.enemyZ = ctx.enemyZ
+			shatterReq.enemyPosCount = ctx.enemyPosCount
+			shatterReq.enemyIdx = ctx.enemyIdx
+		end
+		local shatterDmg = DamageResolver.resolveFreezeShatter(shatterReq)
 		appliedDamage += shatterDmg
 		-- Inner resolveFreezeShatter -> applyDamage already handled kill/gold/Burn spread if Shatter killed enemy.
 		if enemy.hp <= 0 then
@@ -297,73 +400,33 @@ function DamageResolver.applyDamage(ctx: DamageContext): (number, boolean)
 	return appliedDamage, isCrit
 end
 
-function DamageResolver.applyDotDamage(
-	state: MatchState,
-	enemy: EnemyState,
-	rawDamage: number,
-	critChance: number,
-	critMult: number,
-	result: CombatStepResult,
-	rng: RngFn?,
-	enemyX: { number }?,
-	enemyZ: { number }?,
-	enemyPosCount: number?,
-	enemyIdx: number?
-): (number, boolean)
-	local ctx: DamageContext
-	local existing = scratchDotCtx
-	if existing == nil then
-		ctx = {
-			state = state,
-			enemy = enemy,
-			rawDamage = rawDamage,
-			damageType = "Elemental",
-			result = result,
-			rng = rng,
-			critChance = critChance,
-			critMult = critMult,
-			breaksFreeze = false,
-			enemyX = enemyX,
-			enemyZ = enemyZ,
-			enemyPosCount = enemyPosCount,
-			enemyIdx = enemyIdx,
-		}
-		scratchDotCtx = ctx
-	else
-		ctx = existing
-		ctx.state = state
-		ctx.enemy = enemy
-		ctx.rawDamage = rawDamage
-		ctx.damageType = "Elemental"
-		ctx.result = result
-		ctx.rng = rng
-		ctx.bossDamageMult = nil
-		ctx.empShieldMult = nil
-		ctx.critChance = critChance
-		ctx.critMult = critMult
-		ctx.breaksFreeze = false
-		ctx.enemyX = enemyX
-		ctx.enemyZ = enemyZ
-		ctx.enemyPosCount = enemyPosCount
-		ctx.enemyIdx = enemyIdx
-	end
+function DamageResolver.applyDotDamage(req: DotDamageRequest): (number, boolean)
+	local ctx = populateDamageContext(
+		scratchDotCtx,
+		req.state,
+		req.enemy,
+		req.rawDamage,
+		"Elemental",
+		req.result,
+		req.rng,
+		nil,
+		nil,
+		req.critChance,
+		req.critMult,
+		false,
+		req.enemyX,
+		req.enemyZ,
+		req.enemyPosCount,
+		req.enemyIdx
+	)
+	scratchDotCtx = ctx
 	return DamageResolver.applyDamage(ctx)
 end
 
-function DamageResolver.applyUnitHit(
-	state: MatchState,
-	enemy: EnemyState,
-	rawDamage: number,
-	def: UnitDefinition,
-	tileIdx: number?,
-	breaksFreeze: boolean,
-	result: CombatStepResult,
-	rng: RngFn?,
-	enemyX: { number }?,
-	enemyZ: { number }?,
-	enemyPosCount: number?,
-	enemyIdx: number?
-): (number, boolean)
+function DamageResolver.applyUnitHit(req: UnitHitRequest): (number, boolean)
+	local state = req.state
+	local def = req.def
+	local tileIdx = req.tileIndex
 	local critChance = def.critChance
 	local critMult = def.critMult
 	local bossMult = def.bossDamageMult
@@ -386,86 +449,74 @@ function DamageResolver.applyUnitHit(
 	end
 	critChance = math.min(GameConfig.MAX_CRIT_CHANCE, math.max(0, critChance))
 
-	local ctx: DamageContext
-	local existing = scratchHitCtx
-	if existing == nil then
-		ctx = {
-			state = state,
-			enemy = enemy,
-			rawDamage = rawDamage,
-			damageType = def.damageType,
-			result = result,
-			rng = rng,
-			bossDamageMult = bossMult,
-			empShieldMult = def.empShieldMult,
-			critChance = critChance,
-			critMult = critMult,
-			breaksFreeze = breaksFreeze,
-			enemyX = enemyX,
-			enemyZ = enemyZ,
-			enemyPosCount = enemyPosCount,
-			enemyIdx = enemyIdx,
-		}
-		scratchHitCtx = ctx
-	else
-		ctx = existing
-		ctx.state = state
-		ctx.enemy = enemy
-		ctx.rawDamage = rawDamage
-		ctx.damageType = def.damageType
-		ctx.result = result
-		ctx.rng = rng
-		ctx.bossDamageMult = bossMult
-		ctx.empShieldMult = def.empShieldMult
-		ctx.critChance = critChance
-		ctx.critMult = critMult
-		ctx.breaksFreeze = breaksFreeze
-		ctx.enemyX = enemyX
-		ctx.enemyZ = enemyZ
-		ctx.enemyPosCount = enemyPosCount
-		ctx.enemyIdx = enemyIdx
-	end
+	local ctx = populateDamageContext(
+		scratchHitCtx,
+		state,
+		req.enemy,
+		req.rawDamage,
+		def.damageType,
+		req.result,
+		req.rng,
+		bossMult,
+		def.empShieldMult,
+		critChance,
+		critMult,
+		req.breaksFreeze == true,
+		req.enemyX,
+		req.enemyZ,
+		req.enemyPosCount,
+		req.enemyIdx
+	)
+	scratchHitCtx = ctx
 	return DamageResolver.applyDamage(ctx)
 end
 
-function DamageResolver.applyUnitSplash(
-	state: MatchState,
-	enemyX: { number },
-	enemyZ: { number },
-	enemyPosCount: number,
-	centerX: number,
-	centerZ: number,
-	radius: number,
-	rawDamage: number,
-	def: UnitDefinition,
-	tileIdx: number?,
-	result: CombatStepResult,
-	rng: RngFn?
-): (number, boolean)
-	local radiusSq = radius * radius
+function DamageResolver.applyUnitSplash(req: UnitSplashRequest): (number, boolean)
+	local state = req.state
+	local radiusSq = req.radius * req.radius
 	local totalDamage = 0
 	local anyCrit = false
-	local enemyCount = math.min(#state.enemies, enemyPosCount)
+	local enemyCount = math.min(#state.enemies, req.enemyPosCount)
 	for eIdx = 1, enemyCount do
 		local enemy = state.enemies[eIdx]
 		if enemy.hp > 0 then
-			local dx = enemyX[eIdx] - centerX
-			local dz = enemyZ[eIdx] - centerZ
+			local dx = req.enemyX[eIdx] - req.centerX
+			local dz = req.enemyZ[eIdx] - req.centerZ
 			if (dx * dx + dz * dz) <= radiusSq then
-				local applied, isCrit = DamageResolver.applyUnitHit(
-					state,
-					enemy,
-					rawDamage,
-					def,
-					tileIdx,
-					false,
-					result,
-					rng,
-					enemyX,
-					enemyZ,
-					enemyPosCount,
-					eIdx
-				)
+				local hitReq: UnitHitRequest
+				local existing = scratchSplashHitReq
+				if existing == nil then
+					hitReq = {
+						state = state,
+						enemy = enemy,
+						rawDamage = req.rawDamage,
+						def = req.def,
+						tileIndex = req.tileIndex,
+						breaksFreeze = false,
+						result = req.result,
+						rng = req.rng,
+						enemyX = req.enemyX,
+						enemyZ = req.enemyZ,
+						enemyPosCount = req.enemyPosCount,
+						enemyIdx = eIdx,
+					}
+					scratchSplashHitReq = hitReq
+				else
+					hitReq = existing
+					hitReq.state = state
+					hitReq.enemy = enemy
+					hitReq.rawDamage = req.rawDamage
+					hitReq.def = req.def
+					hitReq.tileIndex = req.tileIndex
+					hitReq.breaksFreeze = false
+					hitReq.result = req.result
+					hitReq.rng = req.rng
+					hitReq.enemyX = req.enemyX
+					hitReq.enemyZ = req.enemyZ
+					hitReq.enemyPosCount = req.enemyPosCount
+					hitReq.enemyIdx = eIdx
+				end
+				local applied, isCrit = DamageResolver.applyUnitHit(hitReq)
 				totalDamage += applied
 				if isCrit then
 					anyCrit = true

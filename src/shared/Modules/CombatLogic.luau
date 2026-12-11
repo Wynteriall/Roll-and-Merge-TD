@@ -4,6 +4,7 @@
 
 local AvatarClassLogic = require("./AvatarClassLogic")
 local GameConfig = require("./GameConfig")
+local MatchUtil = require("./MatchInternal/MatchUtil")
 local MatchTypes = require("./MatchTypes")
 local TrackGeometry = require("./TrackGeometry")
 local UnitBehaviorRegistry = require("./UnitBehaviorRegistry")
@@ -39,13 +40,6 @@ local function makeEmptyResult(): CombatStepResult
 		wonNow = false,
 		lostNow = false,
 	}
-end
-
-local function getTileColRow(tileIdx: number): (number, number)
-	local zeroIdx = tileIdx - 1
-	local col = (zeroIdx % GameConfig.GRID_COLS) + 1
-	local row = math.floor(zeroIdx / GameConfig.GRID_COLS) + 1
-	return col, row
 end
 
 local function zeroAuraStats(stats: TileAuraStats): ()
@@ -87,11 +81,11 @@ local function recomputeBoardAuras(state: MatchState): ()
 			local def = GameConfig.getUnitDef(tile.unitId)
 			local cfg = def.auraConfig
 			if cfg ~= nil then
-				local col1, row1 = getTileColRow(srcIdx)
+				local col1, row1 = MatchUtil.getTileColRow(srcIdx)
 				local mult = tile.count
 				for dstIdx = 1, GameConfig.GRID_SIZE do
 					if cfg.includeSelf or dstIdx ~= srcIdx then
-						local col2, row2 = getTileColRow(dstIdx)
+						local col2, row2 = MatchUtil.getTileColRow(dstIdx)
 						if
 							math.max(math.abs(col1 - col2), math.abs(row1 - row2))
 							<= cfg.radiusTiles
@@ -120,16 +114,13 @@ local function ensureTileAura(state: MatchState, tileIndex: number): TileAuraSta
 	return state.tileAuras[tileIndex]
 end
 
-function CombatLogic.computeDebuffMask(debuffs: EnemyDebuffState): number
-	return DebuffEngine.computeDebuffMask(debuffs)
-end
-
-function CombatLogic.getTileStats(state: MatchState, tileIndex: number): TileCombatStats
-	local aura = ensureTileAura(state, tileIndex)
+local function computeTileModifiers(
+	state: MatchState,
+	tileIndex: number,
+	aura: TileAuraStats
+): (number, number, number, boolean)
 	local attackBonus = aura.attackBonus
 	local attackSpeedBonus = aura.attackSpeedBonus
-	local critChanceBonus = aura.critChanceBonus
-	local critDamageBonus = aura.critDamageBonus
 	local energyRechargeBonus = aura.energyRechargeBonus
 
 	local surge = state.tileSurges[tileIndex]
@@ -138,13 +129,10 @@ function CombatLogic.getTileStats(state: MatchState, tileIndex: number): TileCom
 		if surge.attackBonus ~= nil then
 			attackBonus += surge.attackBonus
 		end
-		if surge.critChanceBonus ~= nil then
-			critChanceBonus += surge.critChanceBonus
-		end
-		if surge.critDamageBonus ~= nil then
-			critDamageBonus += surge.critDamageBonus
-		end
-		if surge.energyRechargeBonus ~= nil then
+		if
+			surge.energyRechargeBonus ~= nil
+			and (surge.energyRechargeRemaining == nil or surge.energyRechargeRemaining > 0)
+		then
 			energyRechargeBonus += surge.energyRechargeBonus
 		end
 	end
@@ -159,6 +147,30 @@ function CombatLogic.getTileStats(state: MatchState, tileIndex: number): TileCom
 		local def = GameConfig.getUnitDef(tile.unitId)
 		local silenceRemaining = state.tileSilences[tileIndex]
 		isSilenced = def.energyCost > 0 and silenceRemaining ~= nil and silenceRemaining > 0
+	end
+
+	return attackBonus, attackSpeedMultiplier, energyRechargeMultiplier, isSilenced
+end
+
+function CombatLogic.computeDebuffMask(debuffs: EnemyDebuffState): number
+	return DebuffEngine.computeDebuffMask(debuffs)
+end
+
+function CombatLogic.getTileStats(state: MatchState, tileIndex: number): TileCombatStats
+	local aura = ensureTileAura(state, tileIndex)
+	local attackBonus, attackSpeedMultiplier, energyRechargeMultiplier, isSilenced =
+		computeTileModifiers(state, tileIndex, aura)
+	local critChanceBonus = aura.critChanceBonus
+	local critDamageBonus = aura.critDamageBonus
+
+	local surge = state.tileSurges[tileIndex]
+	if surge ~= nil and surge.remaining > 0 then
+		if surge.critChanceBonus ~= nil then
+			critChanceBonus += surge.critChanceBonus
+		end
+		if surge.critDamageBonus ~= nil then
+			critDamageBonus += surge.critDamageBonus
+		end
 	end
 
 	return {
@@ -207,35 +219,10 @@ function CombatLogic.step(state: MatchState, dt: number, rng: RngFn?): CombatSte
 			local unitId: UnitId = tile.unitId
 			local def = GameConfig.getUnitDef(unitId)
 			local aura = ensureTileAura(state, tileIdx)
-			local surge = state.tileSurges[tileIdx]
-			local surgeActive = surge ~= nil and surge.remaining > 0
-			local surgeAttackBonus = if surgeActive
-					and surge ~= nil
-					and surge.attackBonus ~= nil
-				then surge.attackBonus
-				else 0
-			local surgeAsBonus = if surgeActive and surge ~= nil then surge.attackSpeedBonus else 0
-			local surgeErBonus = if surgeActive
-					and surge ~= nil
-					and surge.energyRechargeBonus ~= nil
-				then surge.energyRechargeBonus
-				else 0
-			local effectiveAsMult = 1
-				+ math.min(aura.attackSpeedBonus + surgeAsBonus, GameConfig.MAX_ATTACK_SPEED_BONUS)
-			local energyRechargeMult = math.max(
-				0.1,
-				1
-					+ math.min(
-						aura.energyRechargeBonus + surgeErBonus,
-						GameConfig.MAX_ENERGY_RECHARGE_BONUS
-					)
-			)
-			local silenceRemaining = state.tileSilences[tileIdx]
-			local isSilenced = def.energyCost > 0
-				and silenceRemaining ~= nil
-				and silenceRemaining > 0
+			local attackBonus, effectiveAsMult, energyRechargeMult, isSilenced =
+				computeTileModifiers(state, tileIdx, aura)
 			local upgradeMult = GameConfig.getDamageMultiplierForRarity(def.rarity, state.upgrades)
-			local baseDamage = def.damage * upgradeMult * (1 + aura.attackBonus + surgeAttackBonus)
+			local baseDamage = def.damage * upgradeMult * (1 + attackBonus)
 			local tileX, tileZ = TrackGeometry.getTileXZ("Active", tileIdx)
 			local effectiveRange = def.range + aura.rangeBonus
 			local rangeSq = effectiveRange * effectiveRange

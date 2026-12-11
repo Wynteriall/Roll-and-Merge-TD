@@ -5,10 +5,12 @@
 local GameConfig = require("./GameConfig")
 local MatchUtil = require("./MatchInternal/MatchUtil")
 local MatchTypes = require("./MatchTypes")
+local UnitCatalog = require("./UnitCatalog")
 local DamageResolver = require("./CombatInternal/DamageResolver")
 local DebuffEngine = require("./CombatInternal/DebuffEngine")
 local TargetingShapes = require("./CombatInternal/TargetingShapes")
 
+type AttackShape = MatchTypes.AttackShape
 type CombatStepResult = MatchTypes.CombatStepResult
 type EnemyState = MatchTypes.EnemyState
 type MatchState = MatchTypes.MatchState
@@ -43,7 +45,6 @@ export type UnitActionContext = {
 
 export type UnitKit = {
 	tuning: { [string]: number },
-	skillZoneDuration: number?,
 	basicAttack: ((ctx: UnitActionContext) -> ())?,
 	techSkill: ((ctx: UnitActionContext) -> ())?,
 }
@@ -51,39 +52,137 @@ export type UnitKit = {
 local UnitBehaviorRegistry = {}
 
 local scratchTargets: { number } = {}
+local scratchUnitHitReq: DamageResolver.UnitHitRequest? = nil
+local scratchUnitSplashReq: DamageResolver.UnitSplashRequest? = nil
+
+local function recordShot(
+	ctx: UnitActionContext,
+	enemyId: number,
+	damage: number,
+	shape: AttackShape,
+	isSkill: boolean,
+	isCrit: boolean,
+	targetX: number,
+	targetZ: number,
+	radius: number,
+	goldProc: number
+): ()
+	table.insert(ctx.result.shots, {
+		tileIndex = ctx.tileIndex,
+		enemyId = enemyId,
+		damage = damage,
+		unitId = ctx.unitId,
+		damageType = ctx.def.damageType,
+		shape = shape,
+		isSkill = isSkill,
+		isCrit = isCrit,
+		targetX = targetX,
+		targetZ = targetZ,
+		radius = radius,
+		goldProc = goldProc,
+	})
+end
+
+local function hitEnemy(
+	ctx: UnitActionContext,
+	enemy: EnemyState,
+	enemyIdx: number,
+	rawDamage: number
+): (number, boolean)
+	local req: DamageResolver.UnitHitRequest
+	local existing = scratchUnitHitReq
+	if existing == nil then
+		req = {
+			state = ctx.state,
+			enemy = enemy,
+			rawDamage = rawDamage,
+			def = ctx.def,
+			tileIndex = ctx.tileIndex,
+			breaksFreeze = false,
+			result = ctx.result,
+			rng = ctx.rng,
+			enemyX = ctx.enemyX,
+			enemyZ = ctx.enemyZ,
+			enemyPosCount = ctx.enemyPosCount,
+			enemyIdx = enemyIdx,
+		}
+		scratchUnitHitReq = req
+	else
+		req = existing
+		req.state = ctx.state
+		req.enemy = enemy
+		req.rawDamage = rawDamage
+		req.def = ctx.def
+		req.tileIndex = ctx.tileIndex
+		req.breaksFreeze = false
+		req.result = ctx.result
+		req.rng = ctx.rng
+		req.enemyX = ctx.enemyX
+		req.enemyZ = ctx.enemyZ
+		req.enemyPosCount = ctx.enemyPosCount
+		req.enemyIdx = enemyIdx
+	end
+	return DamageResolver.applyUnitHit(req)
+end
+
+local function splashArea(
+	ctx: UnitActionContext,
+	radius: number,
+	rawDamage: number
+): (number, boolean)
+	local req: DamageResolver.UnitSplashRequest
+	local existing = scratchUnitSplashReq
+	if existing == nil then
+		req = {
+			state = ctx.state,
+			enemyX = ctx.enemyX,
+			enemyZ = ctx.enemyZ,
+			enemyPosCount = ctx.enemyPosCount,
+			centerX = ctx.targetX,
+			centerZ = ctx.targetZ,
+			radius = radius,
+			rawDamage = rawDamage,
+			def = ctx.def,
+			tileIndex = ctx.tileIndex,
+			result = ctx.result,
+			rng = ctx.rng,
+		}
+		scratchUnitSplashReq = req
+	else
+		req = existing
+		req.state = ctx.state
+		req.enemyX = ctx.enemyX
+		req.enemyZ = ctx.enemyZ
+		req.enemyPosCount = ctx.enemyPosCount
+		req.centerX = ctx.targetX
+		req.centerZ = ctx.targetZ
+		req.radius = radius
+		req.rawDamage = rawDamage
+		req.def = ctx.def
+		req.tileIndex = ctx.tileIndex
+		req.result = ctx.result
+		req.rng = ctx.rng
+	end
+	return DamageResolver.applyUnitSplash(req)
+end
 
 local function executeDefaultShapeAttack(ctx: UnitActionContext): ()
 	local def = ctx.def
 	local shape = def.shape
 	if shape == "Splash" then
-		local totalDmg, anyCrit = DamageResolver.applyUnitSplash(
-			ctx.state,
-			ctx.enemyX,
-			ctx.enemyZ,
-			ctx.enemyPosCount,
+		local totalDmg, anyCrit = splashArea(ctx, def.splashRadius, ctx.baseDamage)
+		recordShot(
+			ctx,
+			ctx.primaryTarget.id,
+			totalDmg,
+			"Splash",
+			false,
+			anyCrit,
 			ctx.targetX,
 			ctx.targetZ,
 			def.splashRadius,
-			ctx.baseDamage,
-			def,
-			ctx.tileIndex,
-			ctx.result,
-			ctx.rng
+			0
 		)
-		table.insert(ctx.result.shots, {
-			tileIndex = ctx.tileIndex,
-			enemyId = ctx.primaryTarget.id,
-			damage = totalDmg,
-			unitId = ctx.unitId,
-			damageType = def.damageType,
-			shape = "Splash",
-			isSkill = false,
-			isCrit = anyCrit,
-			targetX = ctx.targetX,
-			targetZ = ctx.targetZ,
-			radius = def.splashRadius,
-			goldProc = 0,
-		})
 	elseif shape == "Line" or shape == "Chain" or shape == "MultiTarget" then
 		local targetIndices = TargetingShapes.selectTargetsForShape(
 			ctx.state.enemies,
@@ -104,68 +203,38 @@ local function executeDefaultShapeAttack(ctx: UnitActionContext): ()
 		local mult = 1.0
 		for tPos = 1, #targetIndices do
 			local hitIdx = targetIndices[tPos]
-			local hitEnemy = ctx.state.enemies[hitIdx]
-			if hitEnemy ~= nil and hitEnemy.hp > 0 then
-				local applied, isCrit = DamageResolver.applyUnitHit(
-					ctx.state,
-					hitEnemy,
-					ctx.baseDamage * mult,
-					def,
-					ctx.tileIndex,
+			local hitTarget = ctx.state.enemies[hitIdx]
+			if hitTarget ~= nil and hitTarget.hp > 0 then
+				local applied, isCrit = hitEnemy(ctx, hitTarget, hitIdx, ctx.baseDamage * mult)
+				recordShot(
+					ctx,
+					hitTarget.id,
+					applied,
+					shape,
 					false,
-					ctx.result,
-					ctx.rng,
-					ctx.enemyX,
-					ctx.enemyZ,
-					ctx.enemyPosCount,
-					hitIdx
+					isCrit,
+					ctx.enemyX[hitIdx],
+					ctx.enemyZ[hitIdx],
+					0,
+					0
 				)
-				table.insert(ctx.result.shots, {
-					tileIndex = ctx.tileIndex,
-					enemyId = hitEnemy.id,
-					damage = applied,
-					unitId = ctx.unitId,
-					damageType = def.damageType,
-					shape = shape,
-					isSkill = false,
-					isCrit = isCrit,
-					targetX = ctx.enemyX[hitIdx],
-					targetZ = ctx.enemyZ[hitIdx],
-					radius = 0,
-					goldProc = 0,
-				})
 				mult *= falloff
 			end
 		end
 	else
-		local applied, isCrit = DamageResolver.applyUnitHit(
-			ctx.state,
-			ctx.primaryTarget,
-			ctx.baseDamage,
-			def,
-			ctx.tileIndex,
+		local applied, isCrit = hitEnemy(ctx, ctx.primaryTarget, ctx.primaryIdx, ctx.baseDamage)
+		recordShot(
+			ctx,
+			ctx.primaryTarget.id,
+			applied,
+			"Single",
 			false,
-			ctx.result,
-			ctx.rng,
-			ctx.enemyX,
-			ctx.enemyZ,
-			ctx.enemyPosCount,
-			ctx.primaryIdx
+			isCrit,
+			ctx.targetX,
+			ctx.targetZ,
+			0,
+			0
 		)
-		table.insert(ctx.result.shots, {
-			tileIndex = ctx.tileIndex,
-			enemyId = ctx.primaryTarget.id,
-			damage = applied,
-			unitId = ctx.unitId,
-			damageType = def.damageType,
-			shape = "Single",
-			isSkill = false,
-			isCrit = isCrit,
-			targetX = ctx.targetX,
-			targetZ = ctx.targetZ,
-			radius = 0,
-			goldProc = 0,
-		})
 	end
 end
 
@@ -177,15 +246,11 @@ local function applyAdjacentTileSurge(
 	attackSpeedBonus: number,
 	energyRechargeBonus: number?
 ): ()
-	local zeroSrc = srcTileIdx - 1
-	local col1 = (zeroSrc % GameConfig.GRID_COLS) + 1
-	local row1 = math.floor(zeroSrc / GameConfig.GRID_COLS) + 1
+	local col1, row1 = MatchUtil.getTileColRow(srcTileIdx)
 
 	for otherIdx = 1, GameConfig.GRID_SIZE do
 		if otherIdx ~= srcTileIdx then
-			local zeroDst = otherIdx - 1
-			local col2 = (zeroDst % GameConfig.GRID_COLS) + 1
-			local row2 = math.floor(zeroDst / GameConfig.GRID_COLS) + 1
+			local col2, row2 = MatchUtil.getTileColRow(otherIdx)
 			if math.max(math.abs(col1 - col2), math.abs(row1 - row2)) <= radiusTiles then
 				local prev = state.tileSurges[otherIdx]
 				if prev ~= nil and prev.remaining > 0 then
@@ -193,13 +258,18 @@ local function applyAdjacentTileSurge(
 					prev.attackSpeedBonus = math.max(prev.attackSpeedBonus, attackSpeedBonus)
 					if energyRechargeBonus ~= nil then
 						local prevEr = prev.energyRechargeBonus or 0
+						local prevErRem = prev.energyRechargeRemaining or 0
 						prev.energyRechargeBonus = math.max(prevEr, energyRechargeBonus)
+						prev.energyRechargeRemaining = math.max(prevErRem, duration)
 					end
 				else
 					state.tileSurges[otherIdx] = {
 						remaining = duration,
 						attackSpeedBonus = attackSpeedBonus,
 						energyRechargeBonus = energyRechargeBonus,
+						energyRechargeRemaining = if energyRechargeBonus ~= nil
+							then duration
+							else nil,
 					}
 				end
 			end
@@ -238,6 +308,7 @@ local C5_TUNING = table.freeze({
 	lv12SurgeEnergyRechargeBonus = 0.25,
 })
 
+local C6_COOLANT_DEF = UnitCatalog.get("C6_Coolant")
 local C6_TUNING = table.freeze({
 	chillSlow = 0.22,
 	chillDuration = 3.0,
@@ -245,14 +316,13 @@ local C6_TUNING = table.freeze({
 	skillRadius = 6.5,
 	frostSlow = 0.40,
 	frostSlowDuration = 2.5,
-	frostZoneDuration = 3.5,
+	frostZoneDuration = C6_COOLANT_DEF.skillZoneDuration or 3.5,
 	frostChillStacks = 1,
 })
 
 local KITS: { [UnitId]: UnitKit } = table.freeze({
 	C1_Trooper = table.freeze({
 		tuning = C1_TUNING,
-		skillZoneDuration = nil,
 		basicAttack = nil,
 		techSkill = function(ctx: UnitActionContext): ()
 			local currentIdx: number? = ctx.primaryIdx
@@ -273,40 +343,29 @@ local KITS: { [UnitId]: UnitKit } = table.freeze({
 					break
 				end
 				local roundTarget = ctx.state.enemies[currentIdx]
-				local applied, isCrit = DamageResolver.applyUnitHit(
-					ctx.state,
+				local applied, isCrit = hitEnemy(
+					ctx,
 					roundTarget,
-					ctx.baseDamage * C1_TUNING.burstDamageMult,
-					ctx.def,
-					ctx.tileIndex,
-					false,
-					ctx.result,
-					ctx.rng,
-					ctx.enemyX,
-					ctx.enemyZ,
-					ctx.enemyPosCount,
-					currentIdx
+					currentIdx,
+					ctx.baseDamage * C1_TUNING.burstDamageMult
 				)
-				table.insert(ctx.result.shots, {
-					tileIndex = ctx.tileIndex,
-					enemyId = roundTarget.id,
-					damage = applied,
-					unitId = ctx.unitId,
-					damageType = ctx.def.damageType,
-					shape = "Single",
-					isSkill = true,
-					isCrit = isCrit,
-					targetX = ctx.enemyX[currentIdx],
-					targetZ = ctx.enemyZ[currentIdx],
-					radius = 0,
-					goldProc = 0,
-				})
+				recordShot(
+					ctx,
+					roundTarget.id,
+					applied,
+					"Single",
+					true,
+					isCrit,
+					ctx.enemyX[currentIdx],
+					ctx.enemyZ[currentIdx],
+					0,
+					0
+				)
 			end
 		end,
 	}),
 	C2_Marksman = table.freeze({
 		tuning = C2_TUNING,
-		skillZoneDuration = nil,
 		basicAttack = function(ctx: UnitActionContext): ()
 			ctx.unitInst.shotCount += 1
 			local isHeavyBurst = (ctx.unitInst.shotCount % C2_TUNING.burstCadence == 0)
@@ -315,58 +374,30 @@ local KITS: { [UnitId]: UnitKit } = table.freeze({
 				then C2_TUNING.woundedBurstDuration
 				else C2_TUNING.woundedBaseDuration
 
-			local applied, isCrit = DamageResolver.applyUnitHit(
-				ctx.state,
-				ctx.primaryTarget,
-				ctx.baseDamage * mult,
-				ctx.def,
-				ctx.tileIndex,
-				false,
-				ctx.result,
-				ctx.rng,
-				ctx.enemyX,
-				ctx.enemyZ,
-				ctx.enemyPosCount,
-				ctx.primaryIdx
-			)
+			local applied, isCrit =
+				hitEnemy(ctx, ctx.primaryTarget, ctx.primaryIdx, ctx.baseDamage * mult)
 			if ctx.primaryTarget.hp > 0 then
 				DebuffEngine.applyWounded(ctx.primaryTarget, woundedDuration)
 			end
-			table.insert(ctx.result.shots, {
-				tileIndex = ctx.tileIndex,
-				enemyId = ctx.primaryTarget.id,
-				damage = applied,
-				unitId = ctx.unitId,
-				damageType = ctx.def.damageType,
-				shape = "Single",
-				isSkill = false,
-				isCrit = isCrit,
-				targetX = ctx.targetX,
-				targetZ = ctx.targetZ,
-				radius = 0,
-				goldProc = 0,
-			})
+			recordShot(
+				ctx,
+				ctx.primaryTarget.id,
+				applied,
+				"Single",
+				false,
+				isCrit,
+				ctx.targetX,
+				ctx.targetZ,
+				0,
+				0
+			)
 		end,
 		techSkill = nil,
 	}),
 	C3_Collector = table.freeze({
 		tuning = C3_TUNING,
-		skillZoneDuration = nil,
 		basicAttack = function(ctx: UnitActionContext): ()
-			local applied, isCrit = DamageResolver.applyUnitHit(
-				ctx.state,
-				ctx.primaryTarget,
-				ctx.baseDamage,
-				ctx.def,
-				ctx.tileIndex,
-				false,
-				ctx.result,
-				ctx.rng,
-				ctx.enemyX,
-				ctx.enemyZ,
-				ctx.enemyPosCount,
-				ctx.primaryIdx
-			)
+			local applied, isCrit = hitEnemy(ctx, ctx.primaryTarget, ctx.primaryIdx, ctx.baseDamage)
 			local goldProc = 0
 			local procChance = math.min(1, C3_TUNING.procChance + ctx.aura.economyProcBonus)
 			if MatchUtil.sampleRandom01(ctx.rng) < procChance then
@@ -378,61 +409,43 @@ local KITS: { [UnitId]: UnitKit } = table.freeze({
 					amount = goldProc,
 				})
 			end
-			table.insert(ctx.result.shots, {
-				tileIndex = ctx.tileIndex,
-				enemyId = ctx.primaryTarget.id,
-				damage = applied,
-				unitId = ctx.unitId,
-				damageType = ctx.def.damageType,
-				shape = "Single",
-				isSkill = false,
-				isCrit = isCrit,
-				targetX = ctx.targetX,
-				targetZ = ctx.targetZ,
-				radius = 0,
-				goldProc = goldProc,
-			})
+			recordShot(
+				ctx,
+				ctx.primaryTarget.id,
+				applied,
+				"Single",
+				false,
+				isCrit,
+				ctx.targetX,
+				ctx.targetZ,
+				0,
+				goldProc
+			)
 		end,
 		techSkill = nil,
 	}),
 	C4_Scatter = table.freeze({
 		tuning = C4_TUNING,
-		skillZoneDuration = nil,
 		basicAttack = nil,
 		techSkill = function(ctx: UnitActionContext): ()
-			local totalDmg, anyCrit = DamageResolver.applyUnitSplash(
-				ctx.state,
-				ctx.enemyX,
-				ctx.enemyZ,
-				ctx.enemyPosCount,
+			local totalDmg, anyCrit =
+				splashArea(ctx, C4_TUNING.skillRadius, ctx.baseDamage * C4_TUNING.skillDamageMult)
+			recordShot(
+				ctx,
+				ctx.primaryTarget.id,
+				totalDmg,
+				"Splash",
+				true,
+				anyCrit,
 				ctx.targetX,
 				ctx.targetZ,
 				C4_TUNING.skillRadius,
-				ctx.baseDamage * C4_TUNING.skillDamageMult,
-				ctx.def,
-				ctx.tileIndex,
-				ctx.result,
-				ctx.rng
+				0
 			)
-			table.insert(ctx.result.shots, {
-				tileIndex = ctx.tileIndex,
-				enemyId = ctx.primaryTarget.id,
-				damage = totalDmg,
-				unitId = ctx.unitId,
-				damageType = ctx.def.damageType,
-				shape = "Splash",
-				isSkill = true,
-				isCrit = anyCrit,
-				targetX = ctx.targetX,
-				targetZ = ctx.targetZ,
-				radius = C4_TUNING.skillRadius,
-				goldProc = 0,
-			})
 		end,
 	}),
 	C5_Relay = table.freeze({
 		tuning = C5_TUNING,
-		skillZoneDuration = nil,
 		basicAttack = nil,
 		techSkill = function(ctx: UnitActionContext): ()
 			local energyRechargeBonus = if ctx.unitInst.level >= 12
@@ -447,54 +460,26 @@ local KITS: { [UnitId]: UnitKit } = table.freeze({
 				energyRechargeBonus
 			)
 
-			local totalDmg, anyCrit = DamageResolver.applyUnitSplash(
-				ctx.state,
-				ctx.enemyX,
-				ctx.enemyZ,
-				ctx.enemyPosCount,
+			local totalDmg, anyCrit =
+				splashArea(ctx, C5_TUNING.skillRadius, ctx.baseDamage * C5_TUNING.skillDamageMult)
+			recordShot(
+				ctx,
+				ctx.primaryTarget.id,
+				totalDmg,
+				"Splash",
+				true,
+				anyCrit,
 				ctx.targetX,
 				ctx.targetZ,
 				C5_TUNING.skillRadius,
-				ctx.baseDamage * C5_TUNING.skillDamageMult,
-				ctx.def,
-				ctx.tileIndex,
-				ctx.result,
-				ctx.rng
+				0
 			)
-			table.insert(ctx.result.shots, {
-				tileIndex = ctx.tileIndex,
-				enemyId = ctx.primaryTarget.id,
-				damage = totalDmg,
-				unitId = ctx.unitId,
-				damageType = ctx.def.damageType,
-				shape = "Splash",
-				isSkill = true,
-				isCrit = anyCrit,
-				targetX = ctx.targetX,
-				targetZ = ctx.targetZ,
-				radius = C5_TUNING.skillRadius,
-				goldProc = 0,
-			})
 		end,
 	}),
 	C6_Coolant = table.freeze({
 		tuning = C6_TUNING,
-		skillZoneDuration = C6_TUNING.frostZoneDuration,
 		basicAttack = function(ctx: UnitActionContext): ()
-			local applied, isCrit = DamageResolver.applyUnitHit(
-				ctx.state,
-				ctx.primaryTarget,
-				ctx.baseDamage,
-				ctx.def,
-				ctx.tileIndex,
-				false,
-				ctx.result,
-				ctx.rng,
-				ctx.enemyX,
-				ctx.enemyZ,
-				ctx.enemyPosCount,
-				ctx.primaryIdx
-			)
+			local applied, isCrit = hitEnemy(ctx, ctx.primaryTarget, ctx.primaryIdx, ctx.baseDamage)
 			if ctx.primaryTarget.hp > 0 then
 				DebuffEngine.applyChill(
 					ctx.primaryTarget,
@@ -503,20 +488,18 @@ local KITS: { [UnitId]: UnitKit } = table.freeze({
 					0
 				)
 			end
-			table.insert(ctx.result.shots, {
-				tileIndex = ctx.tileIndex,
-				enemyId = ctx.primaryTarget.id,
-				damage = applied,
-				unitId = ctx.unitId,
-				damageType = ctx.def.damageType,
-				shape = "Single",
-				isSkill = false,
-				isCrit = isCrit,
-				targetX = ctx.targetX,
-				targetZ = ctx.targetZ,
-				radius = 0,
-				goldProc = 0,
-			})
+			recordShot(
+				ctx,
+				ctx.primaryTarget.id,
+				applied,
+				"Single",
+				false,
+				isCrit,
+				ctx.targetX,
+				ctx.targetZ,
+				0,
+				0
+			)
 		end,
 		techSkill = function(ctx: UnitActionContext): ()
 			local effectiveSlowDuration = C6_TUNING.frostSlowDuration
@@ -528,32 +511,24 @@ local KITS: { [UnitId]: UnitKit } = table.freeze({
 			local enemies = ctx.state.enemies
 			local enemyCount = math.min(#enemies, ctx.enemyPosCount)
 			for eIdx = 1, enemyCount do
-				local hitEnemy = enemies[eIdx]
-				if hitEnemy.hp > 0 then
+				local targetEnemy = enemies[eIdx]
+				if targetEnemy.hp > 0 then
 					local dx = ctx.enemyX[eIdx] - ctx.targetX
 					local dz = ctx.enemyZ[eIdx] - ctx.targetZ
 					if (dx * dx + dz * dz) <= radiusSq then
-						local applied, isCrit = DamageResolver.applyUnitHit(
-							ctx.state,
-							hitEnemy,
-							ctx.baseDamage * C6_TUNING.skillDamageMult,
-							ctx.def,
-							ctx.tileIndex,
-							false,
-							ctx.result,
-							ctx.rng,
-							ctx.enemyX,
-							ctx.enemyZ,
-							ctx.enemyPosCount,
-							eIdx
+						local applied, isCrit = hitEnemy(
+							ctx,
+							targetEnemy,
+							eIdx,
+							ctx.baseDamage * C6_TUNING.skillDamageMult
 						)
 						totalDmg += applied
 						if isCrit then
 							anyCrit = true
 						end
-						if hitEnemy.hp > 0 then
+						if targetEnemy.hp > 0 then
 							DebuffEngine.applyChill(
-								hitEnemy,
+								targetEnemy,
 								C6_TUNING.frostSlow,
 								effectiveSlowDuration,
 								C6_TUNING.frostChillStacks
@@ -563,32 +538,28 @@ local KITS: { [UnitId]: UnitKit } = table.freeze({
 				end
 			end
 
-			table.insert(ctx.state.trackZones, {
-				id = ctx.state.nextZoneId,
-				kind = "FrostPocket",
-				x = ctx.targetX,
-				z = ctx.targetZ,
-				radius = radius,
-				remaining = C6_TUNING.frostZoneDuration,
-				slowPercent = C6_TUNING.frostSlow,
-				slowDuration = effectiveSlowDuration,
-			})
-			ctx.state.nextZoneId += 1
+			DebuffEngine.spawnFrostPocketZone(
+				ctx.state,
+				ctx.targetX,
+				ctx.targetZ,
+				radius,
+				C6_TUNING.frostZoneDuration,
+				C6_TUNING.frostSlow,
+				effectiveSlowDuration
+			)
 
-			table.insert(ctx.result.shots, {
-				tileIndex = ctx.tileIndex,
-				enemyId = ctx.primaryTarget.id,
-				damage = totalDmg,
-				unitId = ctx.unitId,
-				damageType = ctx.def.damageType,
-				shape = "Splash",
-				isSkill = true,
-				isCrit = anyCrit,
-				targetX = ctx.targetX,
-				targetZ = ctx.targetZ,
-				radius = radius,
-				goldProc = 0,
-			})
+			recordShot(
+				ctx,
+				ctx.primaryTarget.id,
+				totalDmg,
+				"Splash",
+				true,
+				anyCrit,
+				ctx.targetX,
+				ctx.targetZ,
+				radius,
+				0
+			)
 		end,
 	}),
 })
@@ -600,14 +571,6 @@ end
 function UnitBehaviorRegistry.hasTechSkill(unitId: UnitId): boolean
 	local kit = KITS[unitId]
 	return kit ~= nil and kit.techSkill ~= nil
-end
-
-function UnitBehaviorRegistry.getSkillZoneDuration(unitId: UnitId): number?
-	local kit = KITS[unitId]
-	if kit ~= nil then
-		return kit.skillZoneDuration
-	end
-	return nil
 end
 
 function UnitBehaviorRegistry.executeBasicAttack(ctx: UnitActionContext): ()
@@ -623,9 +586,7 @@ function UnitBehaviorRegistry.executeTechSkill(ctx: UnitActionContext): ()
 	local kit = KITS[ctx.unitId]
 	if kit ~= nil and kit.techSkill ~= nil then
 		kit.techSkill(ctx)
-		return
 	end
-	executeDefaultShapeAttack(ctx)
 end
 
 return table.freeze(UnitBehaviorRegistry)

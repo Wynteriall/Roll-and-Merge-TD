@@ -547,7 +547,9 @@ test.suite("CombatLogic", function()
 
 			-- 2 Acid stacks = +24% all damage across Physical (Trooper), EMP (Relay), and Elemental (Coolant)
 			local target = makeEnemy(1, 500, nearDist)
-			DebuffEngine.applyAcid(target, 5.0, 10, 2)
+			target.debuffs.acidStacks = 2
+			target.debuffs.acidDps = 10
+			target.debuffs.acidTimer = 5.0
 			check.equal(target.debuffs.acidStacks, 2)
 			check.equal(CombatLogic.computeDebuffMask(target.debuffs), MatchTypes.DebuffFlags.ACID)
 
@@ -566,7 +568,9 @@ test.suite("CombatLogic", function()
 			state.tiles[17] = nil
 			state.tiles[18] = nil
 			local dotEnemy = makeEnemy(2, 500, nearDist)
-			DebuffEngine.applyAcid(dotEnemy, 2.0, 10, 2)
+			dotEnemy.debuffs.acidStacks = 2
+			dotEnemy.debuffs.acidDps = 10
+			dotEnemy.debuffs.acidTimer = 2.0
 			state.enemies = { dotEnemy }
 			local hpBefore = dotEnemy.hp
 			CombatLogic.step(state, 1.0, makeConstRng(0.99))
@@ -593,7 +597,10 @@ test.suite("CombatLogic", function()
 			state.enemies = { dying, nearby, farAway }
 
 			-- 20 dps Burn with 50% crit chance (2.0x crit) -> 0.5s tick with crit = 20 dmg -> kills enemy 1!
-			DebuffEngine.applyBurn(dying, 20, 3.0, 0.5, 2.0)
+			dying.debuffs.burnDps = 20
+			dying.debuffs.burnTimer = 3.0
+			dying.debuffs.burnCritChance = 0.5
+			dying.debuffs.burnCritMult = 2.0
 			check.equal(CombatLogic.computeDebuffMask(dying.debuffs), MatchTypes.DebuffFlags.BURN)
 
 			local step = CombatLogic.step(state, 0.5, makeConstRng(0.1))

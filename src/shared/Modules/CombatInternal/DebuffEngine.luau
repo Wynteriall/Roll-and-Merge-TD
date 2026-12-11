@@ -10,8 +10,6 @@ local TrackGeometry = require("../TrackGeometry")
 local DamageResolver = require("./DamageResolver")
 
 type CombatStepResult = MatchTypes.CombatStepResult
-type EnemyDebuffState = MatchTypes.EnemyDebuffState
-type EnemyState = MatchTypes.EnemyState
 type MatchState = MatchTypes.MatchState
 type RngFn = MatchTypes.RngFn
 
@@ -20,10 +18,9 @@ local DebuffEngine = {}
 local scratchPreX: { number } = {}
 local scratchPreZ: { number } = {}
 local scratchEnergyTiles: { number } = {}
+local scratchDotReq: DamageResolver.DotDamageRequest? = nil
+local scratchShatterReq: DamageResolver.FreezeShatterRequest? = nil
 
-DebuffEngine.createEnemyDebuffs = DebuffRules.createEnemyDebuffs
-DebuffEngine.clearEnemyDebuffs = DebuffRules.clearEnemyDebuffs
-DebuffEngine.getBossControlMultiplier = DebuffRules.getBossControlMultiplier
 DebuffEngine.computeDebuffMask = DebuffRules.computeDebuffMask
 DebuffEngine.applyWounded = DebuffRules.applyWounded
 DebuffEngine.applyAcid = DebuffRules.applyAcid
@@ -78,11 +75,40 @@ function DebuffEngine.applyTileSilence(
 	return true
 end
 
+function DebuffEngine.spawnFrostPocketZone(
+	state: MatchState,
+	x: number,
+	z: number,
+	radius: number,
+	duration: number,
+	slowPercent: number,
+	slowDuration: number
+): ()
+	table.insert(state.trackZones, {
+		id = state.nextZoneId,
+		kind = "FrostPocket",
+		x = x,
+		z = z,
+		radius = radius,
+		remaining = duration,
+		slowPercent = slowPercent,
+		slowDuration = slowDuration,
+	})
+	state.nextZoneId += 1
+end
+
 function DebuffEngine.tickTileTimers(state: MatchState, dt: number): ()
 	for tileIdx = 1, GameConfig.GRID_SIZE do
 		local surge = state.tileSurges[tileIdx]
 		if surge ~= nil then
 			surge.remaining -= dt
+			if surge.energyRechargeRemaining ~= nil then
+				surge.energyRechargeRemaining -= dt
+				if surge.energyRechargeRemaining <= 0 then
+					surge.energyRechargeRemaining = nil
+					surge.energyRechargeBonus = nil
+				end
+			end
 			if surge.remaining <= 0 then
 				state.tileSurges[tileIdx] = nil
 			end
@@ -174,37 +200,75 @@ function DebuffEngine.tickEnemies(
 			-- Tick Acid Elemental DoT before timer decrement
 			if debuffs.acidTimer > 0 and debuffs.acidDps > 0 and enemy.hp > 0 then
 				local acidDt = math.min(dt, debuffs.acidTimer)
-				DamageResolver.applyDotDamage(
-					state,
-					enemy,
-					debuffs.acidDps * acidDt,
-					debuffs.acidCritChance,
-					debuffs.acidCritMult,
-					result,
-					rng,
-					preEnemyX,
-					preEnemyZ,
-					prePosCount,
-					i
-				)
+				local dotReq: DamageResolver.DotDamageRequest
+				local existingDot = scratchDotReq
+				if existingDot == nil then
+					dotReq = {
+						state = state,
+						enemy = enemy,
+						rawDamage = debuffs.acidDps * acidDt,
+						critChance = debuffs.acidCritChance,
+						critMult = debuffs.acidCritMult,
+						result = result,
+						rng = rng,
+						enemyX = preEnemyX,
+						enemyZ = preEnemyZ,
+						enemyPosCount = prePosCount,
+						enemyIdx = i,
+					}
+					scratchDotReq = dotReq
+				else
+					dotReq = existingDot
+					dotReq.state = state
+					dotReq.enemy = enemy
+					dotReq.rawDamage = debuffs.acidDps * acidDt
+					dotReq.critChance = debuffs.acidCritChance
+					dotReq.critMult = debuffs.acidCritMult
+					dotReq.result = result
+					dotReq.rng = rng
+					dotReq.enemyX = preEnemyX
+					dotReq.enemyZ = preEnemyZ
+					dotReq.enemyPosCount = prePosCount
+					dotReq.enemyIdx = i
+				end
+				DamageResolver.applyDotDamage(dotReq)
 			end
 
 			-- Tick Burn Elemental DoT before timer decrement
 			if debuffs.burnTimer > 0 and debuffs.burnDps > 0 and enemy.hp > 0 then
 				local burnDt = math.min(dt, debuffs.burnTimer)
-				DamageResolver.applyDotDamage(
-					state,
-					enemy,
-					debuffs.burnDps * burnDt,
-					debuffs.burnCritChance,
-					debuffs.burnCritMult,
-					result,
-					rng,
-					preEnemyX,
-					preEnemyZ,
-					prePosCount,
-					i
-				)
+				local dotReq: DamageResolver.DotDamageRequest
+				local existingDot = scratchDotReq
+				if existingDot == nil then
+					dotReq = {
+						state = state,
+						enemy = enemy,
+						rawDamage = debuffs.burnDps * burnDt,
+						critChance = debuffs.burnCritChance,
+						critMult = debuffs.burnCritMult,
+						result = result,
+						rng = rng,
+						enemyX = preEnemyX,
+						enemyZ = preEnemyZ,
+						enemyPosCount = prePosCount,
+						enemyIdx = i,
+					}
+					scratchDotReq = dotReq
+				else
+					dotReq = existingDot
+					dotReq.state = state
+					dotReq.enemy = enemy
+					dotReq.rawDamage = debuffs.burnDps * burnDt
+					dotReq.critChance = debuffs.burnCritChance
+					dotReq.critMult = debuffs.burnCritMult
+					dotReq.result = result
+					dotReq.rng = rng
+					dotReq.enemyX = preEnemyX
+					dotReq.enemyZ = preEnemyZ
+					dotReq.enemyPosCount = prePosCount
+					dotReq.enemyIdx = i
+				end
+				DamageResolver.applyDotDamage(dotReq)
 			end
 
 			if enemy.hp > 0 then
@@ -229,17 +293,34 @@ function DebuffEngine.tickEnemies(
 				if wasFrozen then
 					debuffs.freezeTimer = math.max(0, debuffs.freezeTimer - dt)
 					if debuffs.freezeTimer <= 0 then
-						DamageResolver.resolveFreezeShatter(
-							state,
-							enemy,
-							1.0,
-							result,
-							rng,
-							preEnemyX,
-							preEnemyZ,
-							prePosCount,
-							i
-						)
+						local shatterReq: DamageResolver.FreezeShatterRequest
+						local existingShatter = scratchShatterReq
+						if existingShatter == nil then
+							shatterReq = {
+								state = state,
+								enemy = enemy,
+								damageMultiplier = 1.0,
+								result = result,
+								rng = rng,
+								enemyX = preEnemyX,
+								enemyZ = preEnemyZ,
+								enemyPosCount = prePosCount,
+								enemyIdx = i,
+							}
+							scratchShatterReq = shatterReq
+						else
+							shatterReq = existingShatter
+							shatterReq.state = state
+							shatterReq.enemy = enemy
+							shatterReq.damageMultiplier = 1.0
+							shatterReq.result = result
+							shatterReq.rng = rng
+							shatterReq.enemyX = preEnemyX
+							shatterReq.enemyZ = preEnemyZ
+							shatterReq.enemyPosCount = prePosCount
+							shatterReq.enemyIdx = i
+						end
+						DamageResolver.resolveFreezeShatter(shatterReq)
 					end
 				end
 

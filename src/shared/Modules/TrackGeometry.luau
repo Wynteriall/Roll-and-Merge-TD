@@ -211,7 +211,10 @@ function TrackGeometry.sampleTrackPosition(distance: number): TrackSample
 	}
 end
 
-function TrackGeometry.getTileXZ(boardSide: BoardSide, tileIdx: number): (number, number)
+local function computeTileCoords(
+	boardSide: BoardSide,
+	tileIdx: number
+): (number, number, number, number)
 	local cols = GameConfig.GRID_COLS
 	local clamped = math.clamp(math.floor(tileIdx), 1, GameConfig.GRID_SIZE)
 	local zeroIdx = clamped - 1
@@ -221,20 +224,16 @@ function TrackGeometry.getTileXZ(boardSide: BoardSide, tileIdx: number): (number
 	local x = (col - (cols + 1) * 0.5) * TrackGeometry.TILE_STEP
 	local zMag = TrackGeometry.GRID_ROW_START_Z + (row - 1) * TrackGeometry.TILE_STEP
 	local z = if boardSide == "Active" then zMag else -zMag
+	return x, z, col, row
+end
+
+function TrackGeometry.getTileXZ(boardSide: BoardSide, tileIdx: number): (number, number)
+	local x, z = computeTileCoords(boardSide, tileIdx)
 	return x, z
 end
 
 function TrackGeometry.getTilePosition(boardSide: BoardSide, tileIdx: number): GridPoint
-	local cols = GameConfig.GRID_COLS
-	local clamped = math.clamp(math.floor(tileIdx), 1, GameConfig.GRID_SIZE)
-	local zeroIdx = clamped - 1
-	local col = (zeroIdx % cols) + 1
-	local row = math.floor(zeroIdx / cols) + 1
-
-	local x = (col - (cols + 1) * 0.5) * TrackGeometry.TILE_STEP
-	local zMag = TrackGeometry.GRID_ROW_START_Z + (row - 1) * TrackGeometry.TILE_STEP
-	local z = if boardSide == "Active" then zMag else -zMag
-
+	local x, z, col, row = computeTileCoords(boardSide, tileIdx)
 	return {
 		x = x,
 		y = TrackGeometry.GRID_Y,

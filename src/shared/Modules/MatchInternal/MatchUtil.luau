@@ -23,4 +23,11 @@ function MatchUtil.isValidTileIndex(tileIdx: number): boolean
 	return tileIdx >= 1 and tileIdx <= GameConfig.GRID_SIZE and math.floor(tileIdx) == tileIdx
 end
 
+function MatchUtil.getTileColRow(tileIdx: number): (number, number)
+	local zeroIdx = tileIdx - 1
+	local col = (zeroIdx % GameConfig.GRID_COLS) + 1
+	local row = math.floor(zeroIdx / GameConfig.GRID_COLS) + 1
+	return col, row
+end
+
 return table.freeze(MatchUtil)

@@ -217,6 +217,7 @@ local UNITS: { [UnitId]: UnitDefinition } = table.freeze({
 		passiveSummary = "Basic hits apply Chill (22% slow for 3s).",
 		skillName = "Frost Pocket",
 		skillSummary = "Cryo AoE (1.5x) + 3.5s frost zone (40% Chill).",
+		skillZoneDuration = 3.5,
 		energyCost = 65,
 		energyOnHit = 10,
 		energyPerSec = 3,
