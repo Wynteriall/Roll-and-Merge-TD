@@ -3,7 +3,7 @@
 > **Role:** Single top-level dashboard for **what we have**, **what we lack**, and **what to design or build next**.
 > **Anti-Drift Rule:** Keep per-unit/enemy/boss grids in [Roster Coverage](./design/content/roster-coverage.md) and deep unresolved debates in [Open Decisions](./design/open-decisions.md). This page tracks roll-up status, missing pillars, code-vs-design drift, and raw ideas.
 > **Core Game Rule (Locked):** **Zero Guesswork & Try-Everything Accessibility** — every term, debuff, enemy/boss mechanic, and formula must be clearly explained in-game (**Field Manual** + tap-to-explain keywords), every unit (owned or locked) must support **Quick Skill Preview** + unrestricted **Testing Sandbox** access, and live/post-match **Combat Telemetry** (`Battle Stats` / `Match Report`) must show multi-role impact ([Codex, Sandbox & Telemetry](./design/core/codex-sandbox-and-telemetry.md)).
-> **Active Ticket Tracks:** [Core Vertical Slice (`01`–`10`)](../.scratch/core-vertical-slice/README.md) · [Sky-Carrier HQ Lobby (`01`–`09`)](../.scratch/lobby-sky-carrier/spec.md)
+> **Active Ticket Tracks:** [Core Vertical Slice (`01`–`10`)](../.scratch/core-vertical-slice/README.md) · [Sky-Carrier HQ Lobby (`01`–`09`)](../.scratch/lobby-sky-carrier/spec.md) · [Architecture Deepening (`01`–`06`)](../.scratch/architecture-deepening/README.md)
 > **Last Audited:** `2026-12-11`
 
 ## Legend
