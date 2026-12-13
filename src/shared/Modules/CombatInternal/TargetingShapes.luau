@@ -1,17 +1,70 @@
 --!strict
--- Pure internal target selection and 5-shape target resolution along the shared track.
+-- Pure internal target selection, 5-shape target resolution, and aura-scope geometry along the shared track.
 
 local GameConfig = require("../GameConfig")
+local MatchUtil = require("../MatchInternal/MatchUtil")
 local MatchTypes = require("../MatchTypes")
+local TrackGeometry = require("../TrackGeometry")
 
 type AttackShape = MatchTypes.AttackShape
+type AuraScope = MatchTypes.AuraScope
 type EnemyState = MatchTypes.EnemyState
 type TargetingMode = MatchTypes.TargetingMode
+type UnitAuraConfig = MatchTypes.UnitAuraConfig
 type UnitDefinition = MatchTypes.UnitDefinition
+
+export type ShapeOverrides = {
+	shape: AttackShape?,
+	lineLength: number?,
+	lineWidth: number?,
+	chainTargets: number?,
+	chainRadius: number?,
+	multiTargetCount: number?,
+}
 
 local TargetingShapes = {}
 
 local scratchVisited: { [number]: boolean } = {}
+
+function TargetingShapes.resolveAuraScope(cfg: UnitAuraConfig, level: number): AuraScope
+	if level >= 12 and cfg.lv12Scope ~= nil then
+		return cfg.lv12Scope
+	end
+	if level >= 6 and cfg.lv6Scope ~= nil then
+		return cfg.lv6Scope
+	end
+	if cfg.scope ~= nil then
+		return cfg.scope
+	end
+	return "Adjacent"
+end
+
+function TargetingShapes.isTileInAuraScope(
+	srcIdx: number,
+	dstIdx: number,
+	scope: AuraScope,
+	radiusTiles: number,
+	defRange: number
+): boolean
+	if scope == "OwnBoard" then
+		return true
+	end
+	if scope == "InRange" then
+		local sx, sz = TrackGeometry.getTileXZ("Active", srcIdx)
+		local dx, dz = TrackGeometry.getTileXZ("Active", dstIdx)
+		local maxStuds = math.min(defRange, GameConfig.AURA_IN_RANGE_MAX_STUDS)
+		local ddx = sx - dx
+		local ddz = sz - dz
+		return (ddx * ddx + ddz * ddz) <= (maxStuds * maxStuds)
+	end
+	local c1, r1 = MatchUtil.getTileColRow(srcIdx)
+	local c2, r2 = MatchUtil.getTileColRow(dstIdx)
+	local cheb = math.max(math.abs(c1 - c2), math.abs(r1 - r2))
+	if scope == "Radius2" then
+		return cheb <= 2
+	end
+	return cheb <= radiusTiles
+end
 
 function TargetingShapes.selectPrimaryTarget(
 	enemies: { EnemyState },
@@ -114,7 +167,8 @@ function TargetingShapes.selectTargetsForShape(
 	primaryIdx: number,
 	def: UnitDefinition,
 	effectiveRangeOverride: number?,
-	outTargets: { number }?
+	outTargets: { number }?,
+	shapeOverrides: ShapeOverrides?
 ): { number }
 	local hits: { number }
 	if outTargets ~= nil then
@@ -132,7 +186,9 @@ function TargetingShapes.selectTargetsForShape(
 	local effectiveRange = if effectiveRangeOverride ~= nil
 		then effectiveRangeOverride
 		else def.range
-	local shape: AttackShape = def.shape
+	local shape: AttackShape = if shapeOverrides ~= nil and shapeOverrides.shape ~= nil
+		then shapeOverrides.shape
+		else def.shape
 
 	if shape == "Single" then
 		table.insert(hits, primaryIdx)
@@ -166,10 +222,14 @@ function TargetingShapes.selectTargetsForShape(
 		end
 		local dirX = dxLine / len
 		local dirZ = dzLine / len
-		local maxLen = math.max(effectiveRange, len)
-		local halfWidth = (
-			if def.lineWidth ~= nil then def.lineWidth else GameConfig.DEFAULT_LINE_WIDTH
-		) * 0.5
+		local maxLen = if shapeOverrides ~= nil and shapeOverrides.lineLength ~= nil
+			then math.max(shapeOverrides.lineLength, len)
+			else math.max(effectiveRange, len)
+		local lineWidth = if shapeOverrides ~= nil and shapeOverrides.lineWidth ~= nil
+			then shapeOverrides.lineWidth
+			elseif def.lineWidth ~= nil then def.lineWidth
+			else GameConfig.DEFAULT_LINE_WIDTH
+		local halfWidth = lineWidth * 0.5
 
 		for eIdx = 1, enemyCount do
 			if eIdx ~= primaryIdx and enemies[eIdx].hp > 0 then
@@ -188,11 +248,13 @@ function TargetingShapes.selectTargetsForShape(
 	end
 
 	if shape == "Chain" then
-		local maxTargets = if def.chainTargets ~= nil
-			then def.chainTargets
+		local maxTargets = if shapeOverrides ~= nil and shapeOverrides.chainTargets ~= nil
+			then shapeOverrides.chainTargets
+			elseif def.chainTargets ~= nil then def.chainTargets
 			else GameConfig.DEFAULT_CHAIN_TARGETS
-		local chainRadius = if def.chainRadius ~= nil
-			then def.chainRadius
+		local chainRadius = if shapeOverrides ~= nil and shapeOverrides.chainRadius ~= nil
+			then shapeOverrides.chainRadius
+			elseif def.chainRadius ~= nil then def.chainRadius
 			else GameConfig.DEFAULT_CHAIN_RADIUS
 		local chainRadiusSq = chainRadius * chainRadius
 
@@ -238,8 +300,9 @@ function TargetingShapes.selectTargetsForShape(
 	end
 
 	-- MultiTarget: pick up to multiTargetCount distinct in-range enemies ordered by targeting priority
-	local maxCount = if def.multiTargetCount ~= nil
-		then def.multiTargetCount
+	local maxCount = if shapeOverrides ~= nil and shapeOverrides.multiTargetCount ~= nil
+		then shapeOverrides.multiTargetCount
+		elseif def.multiTargetCount ~= nil then def.multiTargetCount
 		else GameConfig.DEFAULT_MULTI_TARGET_COUNT
 	local rangeSq = effectiveRange * effectiveRange
 	table.clear(scratchVisited)

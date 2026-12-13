@@ -1,6 +1,6 @@
 --!strict
--- Pure internal damage resolution: Wounded/Acid amps, crits, Shield absorption/spill,
--- Freeze Shatter breaks, Burn spread on death, BountyZone payouts, and Boss death hooks.
+-- Pure internal damage resolution: Wounded/Acid/Contract amps, crits, Shield absorption/spill,
+-- Freeze Shatter breaks & AoE chains, Burn death-pops, Napalm eruptions, BountyZone payouts, and Boss hooks.
 
 local ChapterLogic = require("../ChapterLogic")
 local GameConfig = require("../GameConfig")
@@ -11,9 +11,11 @@ local TrackGeometry = require("../TrackGeometry")
 
 type CombatStepResult = MatchTypes.CombatStepResult
 type DamageType = MatchTypes.DamageType
+type EnemyDebuffState = MatchTypes.EnemyDebuffState
 type EnemyState = MatchTypes.EnemyState
 type MatchState = MatchTypes.MatchState
 type RngFn = MatchTypes.RngFn
+type TrackZoneState = MatchTypes.TrackZoneState
 type UnitDefinition = MatchTypes.UnitDefinition
 type UnitId = MatchTypes.UnitId
 
@@ -68,6 +70,9 @@ export type UnitHitRequest = {
 	def: UnitDefinition,
 	tileIndex: number?,
 	breaksFreeze: boolean?,
+	critChanceBonus: number?,
+	critMultBonus: number?,
+	guaranteedCrit: boolean?,
 	result: CombatStepResult,
 	rng: RngFn?,
 	enemyX: { number }?,
@@ -87,6 +92,7 @@ export type UnitSplashRequest = {
 	rawDamage: number,
 	def: UnitDefinition,
 	tileIndex: number?,
+	breaksFreeze: boolean?,
 	result: CombatStepResult,
 	rng: RngFn?,
 }
@@ -96,8 +102,11 @@ local DamageResolver = {}
 local scratchHitCtx: DamageContext? = nil
 local scratchDotCtx: DamageContext? = nil
 local scratchShatterCtx: DamageContext? = nil
+local scratchShatterAoeCtx: DamageContext? = nil
 local scratchEarlyShatterReq: FreezeShatterRequest? = nil
 local scratchSplashHitReq: UnitHitRequest? = nil
+local scratchPopCtxPool: { DamageContext? } = { nil, nil, nil }
+local burnPopDepth = 0
 
 local function populateDamageContext(
 	existing: DamageContext?,
@@ -170,20 +179,84 @@ local function getEnemyXZ(
 	return TrackGeometry.sampleTrackXZ(enemy.totalDistanceTraveled)
 end
 
+local function appendCappedTrackZone(state: MatchState, zone: TrackZoneState): ()
+	if #state.trackZones >= GameConfig.MAX_TRACK_ZONES then
+		local evictIdx = 1
+		for i = 1, #state.trackZones do
+			if state.trackZones[i].kind == zone.kind then
+				evictIdx = i
+				break
+			end
+		end
+		table.remove(state.trackZones, evictIdx)
+	end
+	table.insert(state.trackZones, zone)
+	state.nextZoneId += 1
+end
+
+local function awardContractPayout(
+	state: MatchState,
+	debuffs: EnemyDebuffState,
+	isHighValue: boolean
+): ()
+	local isLv12Bonus = debuffs.contractSourceLevel >= 12 and isHighValue
+	local diceAmount = GameConfig.CONTRACT_MARK_BASE_DICE * (if isLv12Bonus then 2 else 1)
+	state.dice += diceAmount
+
+	if isLv12Bonus and MatchUtil.isValidTileIndex(debuffs.contractSourceTileIdx) then
+		local tile = state.tiles[debuffs.contractSourceTileIdx]
+		if tile ~= nil and tile.unitId == "R3_Fixer" then
+			local def = GameConfig.getUnitDef("R3_Fixer")
+			for i = 1, tile.count do
+				local inst = tile.units[i]
+				if inst ~= nil then
+					inst.energy = math.min(
+						def.energyCost,
+						inst.energy + GameConfig.CONTRACT_MARK_LV12_ENERGY_REFUND
+					)
+				end
+			end
+		end
+	end
+end
+
 local function spreadBurnOnDeath(
 	state: MatchState,
 	dyingEnemy: EnemyState,
+	result: CombatStepResult,
+	rng: RngFn?,
 	enemyX: { number }?,
 	enemyZ: { number }?,
 	enemyPosCount: number?,
 	dyingIdx: number?
 ): ()
 	local debuffs = dyingEnemy.debuffs
-	if debuffs.burnDps <= 0 or debuffs.burnTimer <= 0 then
+	local burnDps = debuffs.burnDps
+	local burnTimer = debuffs.burnTimer
+	if burnDps <= 0 or burnTimer <= 0 then
 		return
 	end
+	if burnPopDepth >= GameConfig.MAX_BURN_POP_DEPTH then
+		return
+	end
+
+	local burnCritChance = debuffs.burnCritChance
+	local burnCritMult = debuffs.burnCritMult
+	local burnPopDamage = debuffs.burnPopDamage
+	local burnPopRadius = debuffs.burnPopRadius
+	local hasAcid = debuffs.acidStacks > 0 and debuffs.acidTimer > 0
+	local acidDps = debuffs.acidDps
+	local acidCritChance = debuffs.acidCritChance
+	local acidCritMult = debuffs.acidCritMult
+	local napalmLevel = debuffs.napalmDeathLevel
+	local napalmDamage = debuffs.napalmDeathDamage
+
 	local originX, originZ = getEnemyXZ(dyingEnemy, enemyX, enemyZ, enemyPosCount, dyingIdx)
-	local radiusSq = GameConfig.BURN_SPREAD_RADIUS * GameConfig.BURN_SPREAD_RADIUS
+	local spreadRadius = if burnPopRadius > 0 then burnPopRadius else GameConfig.BURN_SPREAD_RADIUS
+	local radiusSq = spreadRadius * spreadRadius
+
+	burnPopDepth += 1
+	local depthIdx = burnPopDepth
 
 	for i = 1, #state.enemies do
 		local other = state.enemies[i]
@@ -192,16 +265,112 @@ local function spreadBurnOnDeath(
 			local dx = ox - originX
 			local dz = oz - originZ
 			if (dx * dx + dz * dz) <= radiusSq then
-				DebuffRules.applyBurn(
-					other,
-					debuffs.burnDps,
-					debuffs.burnTimer,
-					debuffs.burnCritChance,
-					debuffs.burnCritMult
-				)
+				if burnPopDamage > 0 then
+					local popCtx = populateDamageContext(
+						scratchPopCtxPool[depthIdx],
+						state,
+						other,
+						burnPopDamage,
+						"Elemental",
+						result,
+						rng,
+						nil,
+						nil,
+						burnCritChance,
+						burnCritMult,
+						false,
+						enemyX,
+						enemyZ,
+						enemyPosCount,
+						i
+					)
+					scratchPopCtxPool[depthIdx] = popCtx
+					DamageResolver.applyDamage(popCtx)
+				end
+				if other.hp > 0 then
+					DebuffRules.applyBurn(
+						other,
+						burnDps,
+						burnTimer,
+						burnCritChance,
+						burnCritMult,
+						burnPopDamage,
+						burnPopRadius,
+						napalmLevel,
+						napalmDamage
+					)
+				end
 			end
 		end
 	end
+
+	-- L5_Caustic Lv 12: Acid + Burn death erupts in Napalm-Acid blast + spawns fresh AcidFire puddle
+	if hasAcid and napalmLevel >= 12 and napalmDamage > 0 then
+		local napalmRadius = 8.0
+		local napalmRadiusSq = napalmRadius * napalmRadius
+		for i = 1, #state.enemies do
+			local other = state.enemies[i]
+			if other ~= dyingEnemy and other.hp > 0 then
+				local ox, oz = getEnemyXZ(other, enemyX, enemyZ, enemyPosCount, i)
+				local dx = ox - originX
+				local dz = oz - originZ
+				if (dx * dx + dz * dz) <= napalmRadiusSq then
+					local napalmCtx = populateDamageContext(
+						scratchPopCtxPool[depthIdx],
+						state,
+						other,
+						napalmDamage,
+						"Elemental",
+						result,
+						rng,
+						nil,
+						nil,
+						math.max(acidCritChance, burnCritChance),
+						math.max(acidCritMult, burnCritMult),
+						false,
+						enemyX,
+						enemyZ,
+						enemyPosCount,
+						i
+					)
+					scratchPopCtxPool[depthIdx] = napalmCtx
+					DamageResolver.applyDamage(napalmCtx)
+					if other.hp > 0 then
+						DebuffRules.applyAcid(other, 4.0, acidDps, 1, acidCritChance, acidCritMult)
+						DebuffRules.applyBurn(
+							other,
+							burnDps,
+							3.0,
+							burnCritChance,
+							burnCritMult,
+							burnPopDamage,
+							burnPopRadius,
+							napalmLevel,
+							napalmDamage
+						)
+					end
+				end
+			end
+		end
+
+		appendCappedTrackZone(state, {
+			id = state.nextZoneId,
+			kind = "AcidFire",
+			x = originX,
+			z = originZ,
+			radius = 6.5,
+			remaining = 3.0,
+			slowPercent = 0,
+			slowDuration = 0,
+			dps = napalmDamage * 0.25,
+			acidDps = math.max(GameConfig.ACID_BASE_DPS, acidDps),
+			burnDps = burnDps,
+			critChance = math.max(acidCritChance, burnCritChance),
+			critMult = math.max(acidCritMult, burnCritMult),
+		})
+	end
+
+	burnPopDepth -= 1
 end
 
 function DamageResolver.resolveFreezeShatter(req: FreezeShatterRequest): number
@@ -212,16 +381,28 @@ function DamageResolver.resolveFreezeShatter(req: FreezeShatterRequest): number
 		else GameConfig.SHATTER_BASE_DAMAGE
 	local critChance = debuffs.freezeCritChance
 	local critMult = debuffs.freezeCritMult
+	local shatterRadius = debuffs.freezeShatterRadius
+	local shatterChillSlow = debuffs.freezeShatterChillSlow
+	local shatterBossPctHp = debuffs.freezeShatterBossPctHp
+
 	debuffs.freezeTimer = 0
 	debuffs.freezeShatterDamage = 0
 	debuffs.freezeCritChance = 0
 	debuffs.freezeCritMult = 1.5
+	debuffs.freezeShatterRadius = 0
+	debuffs.freezeShatterChillSlow = 0
+	debuffs.freezeShatterBossPctHp = 0
+
+	local bossPctBonus = if enemy.isBoss and shatterBossPctHp > 0
+		then enemy.maxHp * shatterBossPctHp
+		else 0
+	local primaryRaw = shatterBase * req.damageMultiplier + bossPctBonus
 
 	local ctx = populateDamageContext(
 		scratchShatterCtx,
 		req.state,
 		enemy,
-		shatterBase * req.damageMultiplier,
+		primaryRaw,
 		"Elemental",
 		req.result,
 		req.rng,
@@ -239,10 +420,67 @@ function DamageResolver.resolveFreezeShatter(req: FreezeShatterRequest): number
 
 	local shatterDmg = DamageResolver.applyDamage(ctx)
 	if enemy.hp > 0 then
-		debuffs.chillSlow = GameConfig.POST_SHATTER_CHILL_SLOW
+		debuffs.chillSlow = math.max(GameConfig.POST_SHATTER_CHILL_SLOW, shatterChillSlow)
 		debuffs.chillTimer = math.max(debuffs.chillTimer, GameConfig.POST_SHATTER_CHILL_DURATION)
 		debuffs.chillStacks = 0
 	end
+
+	-- AoE Shatter splash + Lv 6 chain-Chill spread (L6_Zero)
+	if shatterRadius > 0 then
+		local ox, oz = getEnemyXZ(enemy, req.enemyX, req.enemyZ, req.enemyPosCount, req.enemyIdx)
+		local radiusSq = shatterRadius * shatterRadius
+		local enemies = req.state.enemies
+		for i = 1, #enemies do
+			local other = enemies[i]
+			if other ~= enemy and other.hp > 0 then
+				local ex, ez = getEnemyXZ(other, req.enemyX, req.enemyZ, req.enemyPosCount, i)
+				local dx = ex - ox
+				local dz = ez - oz
+				if (dx * dx + dz * dz) <= radiusSq then
+					local otherBossBonus = if other.isBoss and shatterBossPctHp > 0
+						then other.maxHp * shatterBossPctHp
+						else 0
+					local aoeRaw = shatterBase * req.damageMultiplier * 0.75 + otherBossBonus
+					local aoeCtx = populateDamageContext(
+						scratchShatterAoeCtx,
+						req.state,
+						other,
+						aoeRaw,
+						"Elemental",
+						req.result,
+						req.rng,
+						nil,
+						nil,
+						critChance,
+						critMult,
+						false,
+						req.enemyX,
+						req.enemyZ,
+						req.enemyPosCount,
+						i
+					)
+					scratchShatterAoeCtx = aoeCtx
+					local aoeDmg = DamageResolver.applyDamage(aoeCtx)
+					shatterDmg += aoeDmg
+					if other.hp > 0 and shatterChillSlow > 0 then
+						DebuffRules.applyChill(
+							other,
+							shatterChillSlow,
+							3.0,
+							1,
+							shatterBase,
+							critChance,
+							critMult,
+							shatterRadius,
+							shatterChillSlow,
+							shatterBossPctHp
+						)
+					end
+				end
+			end
+		end
+	end
+
 	return shatterDmg
 end
 
@@ -268,6 +506,11 @@ function DamageResolver.applyDamage(ctx: DamageContext): (number, boolean)
 	-- All damage types amplified by Acid
 	if debuffs.acidStacks > 0 and debuffs.acidTimer > 0 then
 		dmg *= (1 + debuffs.acidStacks * GameConfig.ACID_ALL_AMP_PER_STACK)
+	end
+
+	-- All damage types amplified by Contract Mark (R3_Fixer Lv 6+)
+	if debuffs.contractTimer > 0 and debuffs.contractDamageAmp > 0 then
+		dmg *= (1 + debuffs.contractDamageAmp)
 	end
 
 	-- Boss damage multiplier
@@ -309,6 +552,19 @@ function DamageResolver.applyDamage(ctx: DamageContext): (number, boolean)
 		appliedDamage = dmg
 	end
 
+	-- R3_Fixer Contract Mark Boss HP-threshold Dice payout (every 25% Max HP lost while marked)
+	local isHighValue = enemy.isBoss or enemy.isElite == true or enemy.maxShield > 0
+	if enemy.isBoss and debuffs.contractTimer > 0 and enemy.maxHp > 0 then
+		local hpRatio = enemy.hp / enemy.maxHp
+		while
+			debuffs.contractNextHpThreshold >= 0.24
+			and hpRatio <= debuffs.contractNextHpThreshold
+		do
+			awardContractPayout(state, debuffs, true)
+			debuffs.contractNextHpThreshold -= GameConfig.CONTRACT_MARK_HP_STEP
+		end
+	end
+
 	-- Heavy Physical early Freeze break -> amplified Shatter + drop back to baseline Chill
 	if ctx.breaksFreeze == true and enemy.hp > 0 and debuffs.freezeTimer > 0 then
 		local shatterReq: FreezeShatterRequest
@@ -347,7 +603,19 @@ function DamageResolver.applyDamage(ctx: DamageContext): (number, boolean)
 	end
 
 	if wasAlive and enemy.hp <= 0 then
-		spreadBurnOnDeath(state, enemy, ctx.enemyX, ctx.enemyZ, ctx.enemyPosCount, ctx.enemyIdx)
+		if debuffs.contractTimer > 0 then
+			awardContractPayout(state, debuffs, isHighValue)
+		end
+		spreadBurnOnDeath(
+			state,
+			enemy,
+			result,
+			ctx.rng,
+			ctx.enemyX,
+			ctx.enemyZ,
+			ctx.enemyPosCount,
+			ctx.enemyIdx
+		)
 		DebuffRules.clearEnemyDebuffs(enemy.debuffs)
 		state.gold += enemy.killGold
 
@@ -427,8 +695,8 @@ function DamageResolver.applyUnitHit(req: UnitHitRequest): (number, boolean)
 	local state = req.state
 	local def = req.def
 	local tileIdx = req.tileIndex
-	local critChance = def.critChance
-	local critMult = def.critMult
+	local critChance = def.critChance + (req.critChanceBonus or 0)
+	local critMult = def.critMult + (req.critMultBonus or 0)
 	local bossMult = def.bossDamageMult
 	if tileIdx ~= nil then
 		local aura = state.tileAuras[tileIdx]
@@ -447,7 +715,11 @@ function DamageResolver.applyUnitHit(req: UnitHitRequest): (number, boolean)
 			end
 		end
 	end
-	critChance = math.min(GameConfig.MAX_CRIT_CHANCE, math.max(0, critChance))
+	if req.guaranteedCrit == true then
+		critChance = 1.0
+	else
+		critChance = math.min(GameConfig.MAX_CRIT_CHANCE, math.max(0, critChance))
+	end
 
 	local ctx = populateDamageContext(
 		scratchHitCtx,
@@ -477,6 +749,7 @@ function DamageResolver.applyUnitSplash(req: UnitSplashRequest): (number, boolea
 	local totalDamage = 0
 	local anyCrit = false
 	local enemyCount = math.min(#state.enemies, req.enemyPosCount)
+	local breaksFreeze = req.breaksFreeze == true
 	for eIdx = 1, enemyCount do
 		local enemy = state.enemies[eIdx]
 		if enemy.hp > 0 then
@@ -492,7 +765,10 @@ function DamageResolver.applyUnitSplash(req: UnitSplashRequest): (number, boolea
 						rawDamage = req.rawDamage,
 						def = req.def,
 						tileIndex = req.tileIndex,
-						breaksFreeze = false,
+						breaksFreeze = breaksFreeze,
+						critChanceBonus = nil,
+						critMultBonus = nil,
+						guaranteedCrit = nil,
 						result = req.result,
 						rng = req.rng,
 						enemyX = req.enemyX,
@@ -508,7 +784,10 @@ function DamageResolver.applyUnitSplash(req: UnitSplashRequest): (number, boolea
 					hitReq.rawDamage = req.rawDamage
 					hitReq.def = req.def
 					hitReq.tileIndex = req.tileIndex
-					hitReq.breaksFreeze = false
+					hitReq.breaksFreeze = breaksFreeze
+					hitReq.critChanceBonus = nil
+					hitReq.critMultBonus = nil
+					hitReq.guaranteedCrit = nil
 					hitReq.result = req.result
 					hitReq.rng = req.rng
 					hitReq.enemyX = req.enemyX

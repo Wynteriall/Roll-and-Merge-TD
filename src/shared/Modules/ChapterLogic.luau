@@ -81,14 +81,6 @@ do
 end
 table.freeze(CACHED_DEFENDER_POOL)
 
-local CHAPTER_COUNTER_UNIT: { [BossArchetype]: UnitId } = table.freeze({
-	None = "C1_Trooper" :: UnitId,
-	Colossus = "C2_Marksman" :: UnitId,
-	Blitz = "C6_Coolant" :: UnitId,
-	Swarm = "C4_Scatter" :: UnitId,
-	Disruptor = "C2_Marksman" :: UnitId,
-})
-
 local function rollDefender(rng: RngFn?, exclude: { [UnitId]: boolean }?): UnitId
 	local pool = CACHED_DEFENDER_POOL
 	local candidates: { UnitId } = {}
@@ -107,10 +99,18 @@ local function rollDefender(rng: RngFn?, exclude: { [UnitId]: boolean }?): UnitI
 	return chosen
 end
 
-function ChapterLogic.grantMiniBossEnhancedPull(state: MatchState, _rng: RngFn?): (UnitId?, number)
+function ChapterLogic.grantMiniBossEnhancedPull(state: MatchState, rng: RngFn?): (UnitId?, number)
 	local chapter = ChapterLogic.getChapterForWave(math.max(1, state.wave))
 	local archetype: BossArchetype = ChapterLogic.getChapterArchetype(chapter) :: any
-	local chosen: UnitId = CHAPTER_COUNTER_UNIT[archetype] or ("C1_Trooper" :: UnitId)
+	local counters = UnitCatalog.getSoftCounters(archetype, "Epic")
+	local chosen: UnitId
+	if #counters > 0 then
+		local idx =
+			math.clamp(math.floor(MatchUtil.sampleRandom01(rng) * #counters) + 1, 1, #counters)
+		chosen = counters[idx]
+	else
+		chosen = "C1_Trooper" :: UnitId
+	end
 	local placedIdx = MatchLogic.placeUnitOrGrantDice(state, chosen, GameConfig.SUMMON_COST)
 	if placedIdx ~= nil then
 		return chosen, 0

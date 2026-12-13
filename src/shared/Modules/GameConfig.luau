@@ -1,6 +1,6 @@
 --!strict
 -- Centralized balance constants, upgrade curves, wave/enemy scaling, and combat tuning
--- for the 6-Common Launch Defenders vertical slice of Roll & Merge TD.
+-- for all 24 Launch Defenders of Roll & Merge TD.
 
 local MatchTypes = require("./MatchTypes")
 local UnitCatalog = require("./UnitCatalog")
@@ -310,6 +310,12 @@ GameConfig.DEFAULT_CHAIN_TARGETS = 3
 GameConfig.DEFAULT_CHAIN_RADIUS = 8.0
 GameConfig.DEFAULT_CHAIN_FALLOFF = 0.85
 GameConfig.DEFAULT_MULTI_TARGET_COUNT = 3
+GameConfig.AURA_IN_RANGE_MAX_STUDS = 18.0
+GameConfig.MAX_TRACK_ZONES = 24
+GameConfig.MAX_BURN_POP_DEPTH = 3
+GameConfig.CONTRACT_MARK_BASE_DICE = 3
+GameConfig.CONTRACT_MARK_HP_STEP = 0.25
+GameConfig.CONTRACT_MARK_LV12_ENERGY_REFUND = 20
 
 local RARITY_ORDER: { Rarity } = {
 	"Common",

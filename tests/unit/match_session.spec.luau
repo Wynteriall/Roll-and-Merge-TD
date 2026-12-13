@@ -253,7 +253,7 @@ test.suite("MatchSession", function()
 			miniBoss.debuffs.burnTimer = 1.0
 			stepState.aurasDirty = false
 
-			-- Chapter 1 Mini-Boss counter pull grants C2_Marksman (already on tile 5 -> becomes x2),
+			-- Chapter 1 Mini-Boss Enhanced Pull grants an active-Chapter Colossus Epic soft counter,
 			-- and C6_Coolant completes collect_all_commons if placed via draft timeout below.
 			local miniKillOut = stepAdapter.step(0.1)
 			check.is_true(miniKillOut.step ~= nil and miniKillOut.step.miniBossRewardUnitId ~= nil)

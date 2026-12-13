@@ -26,6 +26,9 @@ export type Specialization =
 	| "Support"
 	| "Economy"
 
+export type RangeBand = "Short" | "Mid" | "MidLong" | "Long" | "Global"
+export type AuraScope = "Adjacent" | "Radius2" | "InRange" | "OwnBoard"
+
 export type UnitId =
 	"C1_Trooper"
 	| "C2_Marksman"
@@ -33,6 +36,24 @@ export type UnitId =
 	| "C4_Scatter"
 	| "C5_Relay"
 	| "C6_Coolant"
+	| "R1_Gunner"
+	| "R2_Viper"
+	| "R3_Fixer"
+	| "R4_Capacitor"
+	| "R5_DroneOp"
+	| "R6_Arc"
+	| "E1_Siege"
+	| "E2_Deadeye"
+	| "E3_StimTech"
+	| "E4_Orbital"
+	| "E5_Thermite"
+	| "E6_Impact"
+	| "L1_Goliath"
+	| "L2_Barrage"
+	| "L3_Cipher"
+	| "L4_Helios"
+	| "L5_Caustic"
+	| "L6_Zero"
 
 export type UpgradeTrack = "DiceGenerator" | "SummonOdds" | "BaseDamage" | "HighTierDamage"
 
@@ -61,12 +82,19 @@ export type RgbColor = {
 
 export type UnitAuraConfig = {
 	radiusTiles: number,
+	scope: AuraScope?,
+	lv6Scope: AuraScope?,
+	lv12Scope: AuraScope?,
 	includeSelf: boolean,
 	attackBonus: number,
 	attackSpeedBonus: number,
 	critChanceBonus: number,
 	critDamageBonus: number,
 	energyRechargeBonus: number,
+	empDamageBonus: number?,
+	techSkillDamageBonus: number?,
+	lv6RangeBonus: number?,
+	lv12EnergyRechargeBonus: number?,
 }
 
 export type TileAuraStats = {
@@ -75,6 +103,8 @@ export type TileAuraStats = {
 	critChanceBonus: number,
 	critDamageBonus: number,
 	energyRechargeBonus: number,
+	empDamageBonus: number,
+	techSkillDamageBonus: number,
 	rangeBonus: number,
 	bossDamageBonus: number,
 	controlProcBonus: number,
@@ -107,6 +137,9 @@ export type UnitDefinition = {
 	damage: number,
 	attackRate: number,
 	range: number,
+	rangeBand: RangeBand,
+	bossPriority: boolean,
+	bossSoftCounters: { BossArchetype },
 	shape: AttackShape,
 	targeting: TargetingMode,
 	splashRadius: number,
@@ -132,6 +165,7 @@ export type UnitDefinition = {
 	color: RgbColor,
 	accentColor: RgbColor,
 	poseStyle: string,
+	lv1Hook: string,
 	lv6Hook: string,
 	lv12Hook: string,
 }
@@ -141,6 +175,13 @@ export type UnitInstanceState = {
 	energy: number,
 	shotCount: number,
 	level: number,
+	spoolStacks: number?,
+	spoolIdleTimer: number?,
+	lastTargetId: number?,
+	consecutiveHits: number?,
+	selfAsBoost: number?,
+	selfErBoost: number?,
+	selfBoostTimer: number?,
 }
 
 export type TileState = {
@@ -163,9 +204,16 @@ export type TileSurgeState = {
 	critDamageBonus: number?,
 	energyRechargeBonus: number?,
 	energyRechargeRemaining: number?,
+	nextSkillDamageBonus: number?,
+	silenceShieldRemaining: number?,
 }
 
-export type TrackZoneKind = "FrostPocket" | "BountyZone"
+export type TrackZoneKind =
+	"FrostPocket"
+	| "BountyZone"
+	| "ThermalBlanket"
+	| "AcidFire"
+	| "EmpFallout"
 
 export type TrackZoneState = {
 	id: number,
@@ -178,6 +226,21 @@ export type TrackZoneState = {
 	slowDuration: number,
 	bonusGold: number?,
 	bonusDice: number?,
+	dps: number?,
+	burnDps: number?,
+	acidDps: number?,
+	critChance: number?,
+	critMult: number?,
+	burnEscalateRate: number?,
+	flareTimer: number?,
+	flareInterval: number?,
+	flareDamage: number?,
+	flareRadius: number?,
+	empShieldMult: number?,
+	bossDamageMult: number?,
+	aftershockDelay: number?,
+	aftershockDamage: number?,
+	aftershockTargetId: number?,
 }
 
 export type TrackZoneView = {
@@ -217,6 +280,9 @@ export type EnemyDebuffState = {
 	freezeShatterDamage: number,
 	freezeCritChance: number,
 	freezeCritMult: number,
+	freezeShatterRadius: number,
+	freezeShatterChillSlow: number,
+	freezeShatterBossPctHp: number,
 	acidStacks: number,
 	acidDps: number,
 	acidCritChance: number,
@@ -226,6 +292,16 @@ export type EnemyDebuffState = {
 	burnCritChance: number,
 	burnCritMult: number,
 	burnTimer: number,
+	burnPopDamage: number,
+	burnPopRadius: number,
+	napalmDeathLevel: number,
+	napalmDeathDamage: number,
+	contractTimer: number,
+	contractDamageAmp: number,
+	contractSourceLevel: number,
+	contractNextHpThreshold: number,
+	contractSourceTileIdx: number,
+	shieldRegenBlockTimer: number,
 	stunTimer: number,
 	rootTimer: number,
 	hardCcDrCount: number,
@@ -245,6 +321,7 @@ export type EnemyState = {
 	isMiniBoss: boolean?,
 	isChapterBoss: boolean?,
 	isBounty: boolean?,
+	isElite: boolean?,
 	bossChapter: number?,
 	bossArchetype: BossArchetype?,
 	disruptorCooldown: number?,

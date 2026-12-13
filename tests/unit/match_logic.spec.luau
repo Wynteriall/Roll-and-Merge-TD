@@ -86,14 +86,18 @@ test.suite("MatchLogic", function()
 	)
 
 	test.case(
-		"summon filters to unlocked pools, auto-stacks with UnitInstanceState, and enforces BOARD_UNIT_CAP",
+		"summon rolls across unlocked Common/Rare/Epic/Legendary pools, auto-stacks, and enforces BOARD_UNIT_CAP",
 		function()
 			local state = MatchLogic.createInitialState()
 			state.upgrades.SummonOdds = GameConfig.MAX_UPGRADE_LEVEL
-			-- Even at Lv10 SummonOdds, only Common pool is unlocked -> rollRarity skips RNG,
-			-- so each RNG value selects directly from the 6 Common defenders.
-			-- 0.0 -> C1_Trooper (idx 1), 0.5 -> C4_Scatter (idx 4), 0.0 -> C1_Trooper (stacks onto tile 1)
-			local rng = makeSeqRng({ 0.0, 0.5, 0.0 })
+			-- At Lv10 SummonOdds weights are: Common 16, Rare 32, Epic 32, Legendary 20 (sum 100).
+			-- Each summon draws 2 RNG values: (rarityRoll, unitRoll).
+			-- 0.00 -> Common, 0.00 -> C1_Trooper (tile 1)
+			-- 0.00 -> Common, 0.50 -> C4_Scatter (tile 2)
+			-- 0.00 -> Common, 0.00 -> C1_Trooper (stacks onto tile 1)
+			-- 0.85 -> Legendary, 0.00 -> L1_Goliath (tile 3, maxStack=1)
+			-- 0.85 -> Legendary, 0.00 -> L1_Goliath (maxStack=1 -> new tile 4)
+			local rng = makeSeqRng({ 0.0, 0.0, 0.0, 0.5, 0.0, 0.0, 0.85, 0.0, 0.85, 0.0 })
 
 			local r1 = MatchLogic.summon(state, rng)
 			check.is_true(r1.ok)
@@ -115,7 +119,17 @@ test.suite("MatchLogic", function()
 			check.is_true(t1 ~= nil and t1.count == 2 and #t1.units == 2)
 			check.equal(state.tiles[3], nil)
 			check.equal(state.dice, 10)
-			check.equal(MatchLogic.getTotalBoardUnits(state), 3)
+
+			state.dice = 20
+			local r4 = MatchLogic.summon(state, rng)
+			check.is_true(r4.ok)
+			check.equal(r4.tileIndex, 3)
+			check.equal(r4.unitId, "L1_Goliath")
+			local r5 = MatchLogic.summon(state, rng)
+			check.is_true(r5.ok)
+			check.equal(r5.tileIndex, 4)
+			check.equal(r5.unitId, "L1_Goliath")
+			check.equal(MatchLogic.getTotalBoardUnits(state), 5)
 
 			-- Enforce BOARD_UNIT_CAP (20) even when empty tiles remain
 			state.tiles[3] = makeTile("C2_Marksman", 3)
@@ -127,15 +141,15 @@ test.suite("MatchLogic", function()
 			check.equal(MatchLogic.getTotalBoardUnits(state), GameConfig.BOARD_UNIT_CAP)
 			check.is_false(MatchLogic.hasAnySummonSlot(state))
 			check.is_false(MatchLogic.canSummon(state))
-			local rCap = MatchLogic.summon(state, makeSeqRng({ 0.0 }))
+			local rCap = MatchLogic.summon(state, makeSeqRng({ 0.0, 0.0 }))
 			check.is_false(rCap.ok)
-			check.equal(state.dice, 10)
+			check.equal(state.dice, 0)
 
 			-- Insufficient dice fails even on empty board
 			local emptyState = MatchLogic.createInitialState()
 			emptyState.dice = 9
 			check.is_false(MatchLogic.canSummon(emptyState))
-			local rPoor = MatchLogic.summon(emptyState, makeSeqRng({ 0.0 }))
+			local rPoor = MatchLogic.summon(emptyState, makeSeqRng({ 0.0, 0.0 }))
 			check.is_false(rPoor.ok)
 			check.equal(emptyState.dice, 9)
 		end
@@ -207,16 +221,41 @@ test.suite("MatchLogic", function()
 		end
 	)
 
-	test.case("mergeTile rejects Common x3 cleanly while Rare pool is locked", function()
-		local state = MatchLogic.createInitialState()
-		state.tiles[1] = makeTile("C1_Trooper", 3)
-		check.is_false(MatchLogic.canMergeTile(state, 1))
-		local res = MatchLogic.mergeTile(state, 1, makeSeqRng({ 0.0 }))
-		check.is_false(res.ok)
-		check.equal(res.reason, "Next rarity not unlocked yet")
-		local t1 = state.tiles[1]
-		check.is_true(t1 ~= nil and t1.count == 3)
-	end)
+	test.case(
+		"mergeTile promotes Common->Rare->Epic->Legendary and blocks Legendary merge",
+		function()
+			local state = MatchLogic.createInitialState()
+
+			-- Common x3 -> Rare
+			state.tiles[1] = makeTile("C1_Trooper", 3)
+			check.is_true(MatchLogic.canMergeTile(state, 1))
+			local resRare = MatchLogic.mergeTile(state, 1, makeSeqRng({ 0.0 }))
+			check.is_true(resRare.ok)
+			check.equal(resRare.unitId, "R1_Gunner")
+			check.equal(GameConfig.getUnitDef(resRare.unitId :: UnitId).rarity, "Rare")
+
+			-- Rare x3 -> Epic
+			state.tiles[2] = makeTile("R1_Gunner", 3)
+			check.is_true(MatchLogic.canMergeTile(state, 2))
+			local resEpic = MatchLogic.mergeTile(state, 2, makeSeqRng({ 0.0 }))
+			check.is_true(resEpic.ok)
+			check.equal(resEpic.unitId, "E1_Siege")
+			check.equal(GameConfig.getUnitDef(resEpic.unitId :: UnitId).rarity, "Epic")
+
+			-- Epic x3 -> Legendary
+			state.tiles[3] = makeTile("E1_Siege", 3)
+			check.is_true(MatchLogic.canMergeTile(state, 3))
+			local resLeg = MatchLogic.mergeTile(state, 3, makeSeqRng({ 0.0 }))
+			check.is_true(resLeg.ok)
+			check.equal(resLeg.unitId, "L1_Goliath")
+			check.equal(GameConfig.getUnitDef(resLeg.unitId :: UnitId).rarity, "Legendary")
+
+			-- Legendary cannot merge further
+			check.is_false(MatchLogic.canMergeTile(state, 3))
+			local resBlocked = MatchLogic.mergeTile(state, 3, makeSeqRng({ 0.0 }))
+			check.is_false(resBlocked.ok)
+		end
+	)
 
 	test.case(
 		"peelRerollTile guarantees different Common ID, supports x1 on full board, and peels x2/x3",
@@ -289,7 +328,7 @@ test.suite("MatchLogic", function()
 	)
 
 	test.case(
-		"purchaseUpgrade validates Gold/Dice currencies, locked tracks in Common slice, and level caps",
+		"purchaseUpgrade validates Gold/Dice currencies, unlocked tracks for 24-Defender roster, and level caps",
 		function()
 			local state = MatchLogic.createInitialState()
 
@@ -298,21 +337,30 @@ test.suite("MatchLogic", function()
 			check.is_false(MatchLogic.purchaseUpgrade(state, "DiceGenerator").ok)
 			check.is_false(MatchLogic.purchaseUpgrade(state, "BaseDamage").ok)
 
-			-- SummonOdds & HighTierDamage are gated while Rare/Legendary pools are empty
+			-- SummonOdds & HighTierDamage are unlocked now that Rare/Epic/Legendary pools exist
 			state.gold = 10000
-			check.is_false(MatchLogic.isUpgradeTrackUnlocked("SummonOdds"))
-			check.is_false(MatchLogic.isUpgradeTrackUnlocked("HighTierDamage"))
-			check.is_false(MatchLogic.canPurchaseUpgrade(state, "SummonOdds"))
-			check.is_false(MatchLogic.canPurchaseUpgrade(state, "HighTierDamage"))
-			local oddsRes = MatchLogic.purchaseUpgrade(state, "SummonOdds")
-			check.is_false(oddsRes.ok)
-			check.equal(oddsRes.reason, "UpgradeTrackLocked")
-			local htRes = MatchLogic.purchaseUpgrade(state, "HighTierDamage")
-			check.is_false(htRes.ok)
-			check.equal(htRes.reason, "UpgradeTrackLocked")
-			check.equal(state.dice, GameConfig.STARTING_DICE)
+			check.is_true(MatchLogic.isUpgradeTrackUnlocked("SummonOdds"))
+			check.is_true(MatchLogic.isUpgradeTrackUnlocked("HighTierDamage"))
+			check.is_true(MatchLogic.canPurchaseUpgrade(state, "SummonOdds"))
+			check.is_true(MatchLogic.canPurchaseUpgrade(state, "HighTierDamage"))
 
-			-- Upgrade unlocked Gold tracks (DiceGenerator, BaseDamage)
+			local oddsRes = MatchLogic.purchaseUpgrade(state, "SummonOdds")
+			check.is_true(oddsRes.ok)
+			check.equal(state.upgrades.SummonOdds, 2)
+
+			local htRes = MatchLogic.purchaseUpgrade(state, "HighTierDamage")
+			check.is_true(htRes.ok)
+			check.equal(state.upgrades.HighTierDamage, 2)
+			check.equal(
+				state.dice,
+				GameConfig.STARTING_DICE - GameConfig.UPGRADE_COSTS.HighTierDamage[1]
+			)
+			check.is_true(
+				GameConfig.getDamageMultiplierForRarity("Legendary", state.upgrades)
+					> GameConfig.getHighTierDamageMultiplier(1)
+			)
+
+			-- Upgrade Gold tracks (DiceGenerator, BaseDamage)
 			check.is_true(MatchLogic.purchaseUpgrade(state, "DiceGenerator").ok)
 			check.equal(state.upgrades.DiceGenerator, 2)
 			check.is_true(GameConfig.getDiceGeneratorRate(2) > GameConfig.getDiceGeneratorRate(1))

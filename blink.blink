@@ -44,6 +44,24 @@ enum UnitIdEnum = {
     C4_Scatter,
     C5_Relay,
     C6_Coolant,
+    R1_Gunner,
+    R2_Viper,
+    R3_Fixer,
+    R4_Capacitor,
+    R5_DroneOp,
+    R6_Arc,
+    E1_Siege,
+    E2_Deadeye,
+    E3_StimTech,
+    E4_Orbital,
+    E5_Thermite,
+    E6_Impact,
+    L1_Goliath,
+    L2_Barrage,
+    L3_Cipher,
+    L4_Helios,
+    L5_Caustic,
+    L6_Zero,
 }
 
 enum DamageTypeEnum = {
@@ -75,6 +93,9 @@ enum ClassIdEnum = {
 enum TrackZoneKindEnum = {
     FrostPocket,
     BountyZone,
+    ThermalBlanket,
+    AcidFire,
+    EmpFallout,
 }
 
 enum HudScalePresetEnum = {

@@ -248,4 +248,54 @@ test.suite("ChapterLogic", function()
 			check.equal(state.upcomingBossArchetype, "Blitz")
 		end
 	)
+
+	test.case(
+		"grantMiniBossEnhancedPull selects active-Chapter Epic soft counters across all 4 chapters",
+		function()
+			local UnitCatalog = require("../../src/shared/Modules/UnitCatalog")
+			local chapterWaves = {
+				{ wave = 5, archetype = "Colossus" :: MatchTypes.BossArchetype },
+				{ wave = 15, archetype = "Blitz" :: MatchTypes.BossArchetype },
+				{ wave = 25, archetype = "Swarm" :: MatchTypes.BossArchetype },
+				{ wave = 35, archetype = "Disruptor" :: MatchTypes.BossArchetype },
+			}
+			for _, entry in ipairs(chapterWaves) do
+				local state = MatchLogic.createInitialState()
+				state.wave = entry.wave
+				local uid = ChapterLogic.grantMiniBossEnhancedPull(state, makeConstRng(0.25))
+				check.is_true(uid ~= nil)
+				if uid ~= nil then
+					local def = UnitCatalog.get(uid)
+					check.equal(def.rarity, "Epic")
+					local hasCounter = false
+					for _, c in ipairs(def.bossSoftCounters) do
+						if c == entry.archetype then
+							hasCounter = true
+							break
+						end
+					end
+					check.is_true(hasCounter)
+				end
+			end
+
+			-- Post-Boss Draft reaches Rare/Epic/Legendary Defenders across RNG range and never Champions
+			local seenHigherRarity = false
+			local draftState = MatchLogic.createInitialState()
+			for i = 0, 15 do
+				ChapterLogic.openPostBossDraft(draftState, 1, makeConstRng(i / 16))
+				local draft = draftState.pendingDraft
+				check.is_true(draft ~= nil)
+				if draft ~= nil then
+					for _, uid in ipairs(draft.choices) do
+						local def = UnitCatalog.get(uid)
+						check.is_true(def.rarity ~= "Champion")
+						if def.rarity ~= "Common" then
+							seenHigherRarity = true
+						end
+					end
+				end
+			end
+			check.is_true(seenHigherRarity)
+		end
+	)
 end)

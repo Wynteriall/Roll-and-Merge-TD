@@ -4,7 +4,6 @@
 
 local AvatarClassLogic = require("./AvatarClassLogic")
 local GameConfig = require("./GameConfig")
-local MatchUtil = require("./MatchInternal/MatchUtil")
 local MatchTypes = require("./MatchTypes")
 local TrackGeometry = require("./TrackGeometry")
 local UnitBehaviorRegistry = require("./UnitBehaviorRegistry")
@@ -48,6 +47,8 @@ local function zeroAuraStats(stats: TileAuraStats): ()
 	stats.critChanceBonus = 0
 	stats.critDamageBonus = 0
 	stats.energyRechargeBonus = 0
+	stats.empDamageBonus = 0
+	stats.techSkillDamageBonus = 0
 	stats.rangeBonus = 0
 	stats.bossDamageBonus = 0
 	stats.controlProcBonus = 0
@@ -64,6 +65,8 @@ local function recomputeBoardAuras(state: MatchState): ()
 				critChanceBonus = 0,
 				critDamageBonus = 0,
 				energyRechargeBonus = 0,
+				empDamageBonus = 0,
+				techSkillDamageBonus = 0,
 				rangeBonus = 0,
 				bossDamageBonus = 0,
 				controlProcBonus = 0,
@@ -81,21 +84,39 @@ local function recomputeBoardAuras(state: MatchState): ()
 			local def = GameConfig.getUnitDef(tile.unitId)
 			local cfg = def.auraConfig
 			if cfg ~= nil then
-				local col1, row1 = MatchUtil.getTileColRow(srcIdx)
-				local mult = tile.count
-				for dstIdx = 1, GameConfig.GRID_SIZE do
-					if cfg.includeSelf or dstIdx ~= srcIdx then
-						local col2, row2 = MatchUtil.getTileColRow(dstIdx)
+				for uIdx = 1, tile.count do
+					local inst = tile.units[uIdx]
+					local level = if inst ~= nil then inst.level else 1
+					local scope: MatchTypes.AuraScope = TargetingShapes.resolveAuraScope(cfg, level)
+					local extraRange = if level >= 6 and cfg.lv6RangeBonus ~= nil
+						then cfg.lv6RangeBonus
+						else 0
+					local extraEr = if level >= 12 and cfg.lv12EnergyRechargeBonus ~= nil
+						then cfg.lv12EnergyRechargeBonus
+						else 0
+					local empBonus = cfg.empDamageBonus or 0
+					local skillBonus = cfg.techSkillDamageBonus or 0
+
+					for dstIdx = 1, GameConfig.GRID_SIZE do
 						if
-							math.max(math.abs(col1 - col2), math.abs(row1 - row2))
-							<= cfg.radiusTiles
+							(cfg.includeSelf or dstIdx ~= srcIdx)
+							and TargetingShapes.isTileInAuraScope(
+								srcIdx,
+								dstIdx,
+								scope,
+								cfg.radiusTiles,
+								def.range
+							)
 						then
 							local dst = state.tileAuras[dstIdx]
-							dst.attackBonus += cfg.attackBonus * mult
-							dst.attackSpeedBonus += cfg.attackSpeedBonus * mult
-							dst.critChanceBonus += cfg.critChanceBonus * mult
-							dst.critDamageBonus += cfg.critDamageBonus * mult
-							dst.energyRechargeBonus += cfg.energyRechargeBonus * mult
+							dst.attackBonus += cfg.attackBonus
+							dst.attackSpeedBonus += cfg.attackSpeedBonus
+							dst.critChanceBonus += cfg.critChanceBonus
+							dst.critDamageBonus += cfg.critDamageBonus
+							dst.energyRechargeBonus += cfg.energyRechargeBonus + extraEr
+							dst.empDamageBonus += empBonus
+							dst.techSkillDamageBonus += skillBonus
+							dst.rangeBonus += extraRange
 						end
 					end
 				end
@@ -114,7 +135,7 @@ local function ensureTileAura(state: MatchState, tileIndex: number): TileAuraSta
 	return state.tileAuras[tileIndex]
 end
 
-local function computeTileModifiers(
+local function computeTileRawModifiers(
 	state: MatchState,
 	tileIndex: number,
 	aura: TileAuraStats
@@ -137,10 +158,6 @@ local function computeTileModifiers(
 		end
 	end
 
-	local attackSpeedMultiplier = 1 + math.min(attackSpeedBonus, GameConfig.MAX_ATTACK_SPEED_BONUS)
-	local energyRechargeMultiplier =
-		math.max(0.1, 1 + math.min(energyRechargeBonus, GameConfig.MAX_ENERGY_RECHARGE_BONUS))
-
 	local tile = state.tiles[tileIndex]
 	local isSilenced = false
 	if tile ~= nil and tile.count > 0 then
@@ -149,7 +166,7 @@ local function computeTileModifiers(
 		isSilenced = def.energyCost > 0 and silenceRemaining ~= nil and silenceRemaining > 0
 	end
 
-	return attackBonus, attackSpeedMultiplier, energyRechargeMultiplier, isSilenced
+	return attackBonus, attackSpeedBonus, energyRechargeBonus, isSilenced
 end
 
 function CombatLogic.computeDebuffMask(debuffs: EnemyDebuffState): number
@@ -158,8 +175,11 @@ end
 
 function CombatLogic.getTileStats(state: MatchState, tileIndex: number): TileCombatStats
 	local aura = ensureTileAura(state, tileIndex)
-	local attackBonus, attackSpeedMultiplier, energyRechargeMultiplier, isSilenced =
-		computeTileModifiers(state, tileIndex, aura)
+	local attackBonus, rawAsBonus, rawErBonus, isSilenced =
+		computeTileRawModifiers(state, tileIndex, aura)
+	local attackSpeedMultiplier = 1 + math.min(rawAsBonus, GameConfig.MAX_ATTACK_SPEED_BONUS)
+	local energyRechargeMultiplier =
+		math.max(0.1, 1 + math.min(rawErBonus, GameConfig.MAX_ENERGY_RECHARGE_BONUS))
 	local critChanceBonus = aura.critChanceBonus
 	local critDamageBonus = aura.critDamageBonus
 
@@ -219,10 +239,11 @@ function CombatLogic.step(state: MatchState, dt: number, rng: RngFn?): CombatSte
 			local unitId: UnitId = tile.unitId
 			local def = GameConfig.getUnitDef(unitId)
 			local aura = ensureTileAura(state, tileIdx)
-			local attackBonus, effectiveAsMult, energyRechargeMult, isSilenced =
-				computeTileModifiers(state, tileIdx, aura)
+			local attackBonus, rawAsBonus, rawErBonus, isSilenced =
+				computeTileRawModifiers(state, tileIdx, aura)
+			local empAuraBonus = if def.damageType == "EMP" then aura.empDamageBonus else 0
 			local upgradeMult = GameConfig.getDamageMultiplierForRarity(def.rarity, state.upgrades)
-			local baseDamage = def.damage * upgradeMult * (1 + attackBonus)
+			local baseDamage = def.damage * upgradeMult * (1 + attackBonus + empAuraBonus)
 			local tileX, tileZ = TrackGeometry.getTileXZ("Active", tileIdx)
 			local effectiveRange = def.range + aura.rangeBonus
 			local rangeSq = effectiveRange * effectiveRange
@@ -230,6 +251,16 @@ function CombatLogic.step(state: MatchState, dt: number, rng: RngFn?): CombatSte
 			for uIdx = 1, tile.count do
 				local unitInst = tile.units[uIdx]
 				if unitInst ~= nil then
+					UnitBehaviorRegistry.stepInstanceTimers(unitInst, dt)
+					local instAsBonus, instErBonus =
+						UnitBehaviorRegistry.getInstanceModifiers(unitId, unitInst)
+					local effectiveAsMult = 1
+						+ math.min(rawAsBonus + instAsBonus, GameConfig.MAX_ATTACK_SPEED_BONUS)
+					local energyRechargeMult = math.max(
+						0.1,
+						1 + math.min(rawErBonus + instErBonus, GameConfig.MAX_ENERGY_RECHARGE_BONUS)
+					)
+
 					if not isSilenced and def.energyCost > 0 and def.energyPerSec > 0 then
 						unitInst.energy = math.min(
 							def.energyCost,
@@ -326,6 +357,17 @@ function CombatLogic.step(state: MatchState, dt: number, rng: RngFn?): CombatSte
 								and unitInst.energy >= def.energyCost
 								and UnitBehaviorRegistry.hasTechSkill(unitId)
 							then
+								local skillBonus = aura.techSkillDamageBonus
+								local surge = state.tileSurges[tileIdx]
+								if
+									surge ~= nil
+									and surge.nextSkillDamageBonus ~= nil
+									and surge.nextSkillDamageBonus > 0
+								then
+									skillBonus += surge.nextSkillDamageBonus
+									surge.nextSkillDamageBonus = nil
+								end
+								actionCtx.baseDamage = baseDamage * (1 + skillBonus)
 								unitInst.energy = 0
 								UnitBehaviorRegistry.executeTechSkill(actionCtx)
 							else

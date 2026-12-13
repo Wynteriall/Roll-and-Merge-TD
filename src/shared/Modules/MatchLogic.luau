@@ -162,6 +162,8 @@ local function createEmptyTileAuras(): { [number]: MatchTypes.TileAuraStats }
 			critChanceBonus = 0,
 			critDamageBonus = 0,
 			energyRechargeBonus = 0,
+			empDamageBonus = 0,
+			techSkillDamageBonus = 0,
 			rangeBonus = 0,
 			bossDamageBonus = 0,
 			controlProcBonus = 0,

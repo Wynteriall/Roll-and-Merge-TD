@@ -21,6 +21,13 @@ export type ModelBuilderFn = (
 local UnitVisualRegistry = {}
 
 local MODEL_SCALE = 0.42
+local SCALE_BY_RARITY: { [MatchTypes.Rarity]: number } = table.freeze({
+	Common = 0.42,
+	Rare = 0.45,
+	Epic = 0.48,
+	Legendary = 0.56,
+	Champion = 0.62,
+})
 local modelOverrides: { [UnitId]: ModelBuilderFn } = {}
 
 local TRIANGLE_OFFSETS_BY_COUNT: { [number]: { Vector3 } } = {
@@ -40,6 +47,10 @@ local TRIANGLE_OFFSETS_BY_COUNT: { [number]: { Vector3 } } = {
 
 local function toColor3(rgb: MatchTypes.RgbColor): Color3
 	return Color3.fromRGB(rgb.r, rgb.g, rgb.b)
+end
+
+function UnitVisualRegistry.getRarityScale(rarity: MatchTypes.Rarity): number
+	return SCALE_BY_RARITY[rarity] or MODEL_SCALE
 end
 
 function UnitVisualRegistry.registerModelOverride(unitId: UnitId, builder: ModelBuilderFn): ()
@@ -104,7 +115,8 @@ function UnitVisualRegistry.buildTileUnits(
 
 	local offsets = UnitVisualRegistry.getFormationOffsets(count, performanceMode)
 	local overrideBuilder = modelOverrides[unitId]
-	local rigScale = if performanceMode and count > 1 then MODEL_SCALE * 1.1 else MODEL_SCALE
+	local baseScale = UnitVisualRegistry.getRarityScale(def.rarity)
+	local rigScale = if performanceMode and count > 1 then baseScale * 1.1 else baseScale
 
 	for i = 1, #offsets do
 		local offset = offsets[i]

@@ -10,8 +10,10 @@ local TrackGeometry = require("../TrackGeometry")
 local DamageResolver = require("./DamageResolver")
 
 type CombatStepResult = MatchTypes.CombatStepResult
+type DamageType = MatchTypes.DamageType
 type MatchState = MatchTypes.MatchState
 type RngFn = MatchTypes.RngFn
+type TrackZoneState = MatchTypes.TrackZoneState
 
 local DebuffEngine = {}
 
@@ -20,14 +22,76 @@ local scratchPreZ: { number } = {}
 local scratchEnergyTiles: { number } = {}
 local scratchDotReq: DamageResolver.DotDamageRequest? = nil
 local scratchShatterReq: DamageResolver.FreezeShatterRequest? = nil
+local scratchZoneDmgCtx: DamageResolver.DamageContext? = nil
 
 DebuffEngine.computeDebuffMask = DebuffRules.computeDebuffMask
+DebuffEngine.isControlled = DebuffRules.isControlled
+DebuffEngine.countDistinctDebuffs = DebuffRules.countDistinctDebuffs
 DebuffEngine.applyWounded = DebuffRules.applyWounded
 DebuffEngine.applyAcid = DebuffRules.applyAcid
 DebuffEngine.applyBurn = DebuffRules.applyBurn
 DebuffEngine.applyChill = DebuffRules.applyChill
+DebuffEngine.applyFreeze = DebuffRules.applyFreeze
+DebuffEngine.applyContractMark = DebuffRules.applyContractMark
+DebuffEngine.applyShieldRegenBlock = DebuffRules.applyShieldRegenBlock
 DebuffEngine.applyStun = DebuffRules.applyStun
 DebuffEngine.applyRoot = DebuffRules.applyRoot
+
+local function applyZoneDamage(
+	state: MatchState,
+	enemy: MatchTypes.EnemyState,
+	rawDamage: number,
+	damageType: DamageType,
+	result: CombatStepResult,
+	rng: RngFn?,
+	bossDamageMult: number?,
+	empShieldMult: number?,
+	critChance: number?,
+	critMult: number?,
+	enemyX: { number }?,
+	enemyZ: { number }?,
+	enemyPosCount: number,
+	enemyIdx: number
+): ()
+	local ctx = scratchZoneDmgCtx
+	if ctx == nil then
+		ctx = {
+			state = state,
+			enemy = enemy,
+			rawDamage = rawDamage,
+			damageType = damageType,
+			result = result,
+			rng = rng,
+			bossDamageMult = bossDamageMult,
+			empShieldMult = empShieldMult,
+			critChance = critChance,
+			critMult = critMult,
+			breaksFreeze = false,
+			enemyX = enemyX,
+			enemyZ = enemyZ,
+			enemyPosCount = enemyPosCount,
+			enemyIdx = enemyIdx,
+		}
+		scratchZoneDmgCtx = ctx
+	else
+		ctx.state = state
+		ctx.enemy = enemy
+		ctx.rawDamage = rawDamage
+		ctx.damageType = damageType
+		ctx.result = result
+		ctx.rng = rng
+		ctx.bossDamageMult = bossDamageMult
+		ctx.empShieldMult = empShieldMult
+		ctx.critChance = critChance
+		ctx.critMult = critMult
+		ctx.breaksFreeze = false
+		ctx.enemyX = enemyX
+		ctx.enemyZ = enemyZ
+		ctx.enemyPosCount = enemyPosCount
+		ctx.enemyIdx = enemyIdx
+	end
+	DamageResolver.applyDamage(ctx :: DamageResolver.DamageContext)
+end
 
 function DebuffEngine.applyEnergyDrain(
 	state: MatchState,
@@ -70,9 +134,33 @@ function DebuffEngine.applyTileSilence(
 	if def.energyCost <= 0 then
 		return false
 	end
+	local surge = state.tileSurges[tileIndex]
+	if
+		surge ~= nil
+		and surge.silenceShieldRemaining ~= nil
+		and surge.silenceShieldRemaining > 0
+	then
+		return false
+	end
 	local existing = state.tileSilences[tileIndex] or 0
 	state.tileSilences[tileIndex] = math.max(existing, duration)
 	return true
+end
+
+function DebuffEngine.spawnTrackZone(state: MatchState, zone: TrackZoneState): ()
+	if #state.trackZones >= GameConfig.MAX_TRACK_ZONES then
+		local evictIdx = 1
+		for i = 1, #state.trackZones do
+			if state.trackZones[i].kind == zone.kind then
+				evictIdx = i
+				break
+			end
+		end
+		table.remove(state.trackZones, evictIdx)
+	end
+	zone.id = state.nextZoneId
+	state.nextZoneId += 1
+	table.insert(state.trackZones, zone)
 end
 
 function DebuffEngine.spawnFrostPocketZone(
@@ -84,7 +172,7 @@ function DebuffEngine.spawnFrostPocketZone(
 	slowPercent: number,
 	slowDuration: number
 ): ()
-	table.insert(state.trackZones, {
+	DebuffEngine.spawnTrackZone(state, {
 		id = state.nextZoneId,
 		kind = "FrostPocket",
 		x = x,
@@ -94,7 +182,6 @@ function DebuffEngine.spawnFrostPocketZone(
 		slowPercent = slowPercent,
 		slowDuration = slowDuration,
 	})
-	state.nextZoneId += 1
 end
 
 function DebuffEngine.tickTileTimers(state: MatchState, dt: number): ()
@@ -109,8 +196,24 @@ function DebuffEngine.tickTileTimers(state: MatchState, dt: number): ()
 					surge.energyRechargeBonus = nil
 				end
 			end
+			if surge.silenceShieldRemaining ~= nil then
+				surge.silenceShieldRemaining -= dt
+				if surge.silenceShieldRemaining <= 0 then
+					surge.silenceShieldRemaining = nil
+				end
+			end
 			if surge.remaining <= 0 then
-				state.tileSurges[tileIdx] = nil
+				if surge.silenceShieldRemaining ~= nil and surge.silenceShieldRemaining > 0 then
+					surge.remaining = 0
+					surge.attackSpeedBonus = 0
+					surge.attackBonus = nil
+					surge.critChanceBonus = nil
+					surge.critDamageBonus = nil
+					surge.energyRechargeBonus = nil
+					surge.energyRechargeRemaining = nil
+				else
+					state.tileSurges[tileIdx] = nil
+				end
 			end
 		end
 		local silence = state.tileSilences[tileIdx]
@@ -155,11 +258,12 @@ function DebuffEngine.tickEnemies(
 ): ()
 	local enemies = state.enemies
 	local preCount = #enemies
+	local zoneCount = #state.trackZones
+
 	if preCount == 0 then
 		return
 	end
 
-	local zoneCount = #state.trackZones
 	local needPrePositions = zoneCount > 0
 	if not needPrePositions then
 		for i = 1, preCount do
@@ -340,7 +444,26 @@ function DebuffEngine.tickEnemies(
 						debuffs.burnTimer = 0
 						debuffs.burnDps = 0
 						debuffs.burnCritChance = 0
+						debuffs.burnPopDamage = 0
+						debuffs.burnPopRadius = 0
+						debuffs.napalmDeathLevel = 0
+						debuffs.napalmDeathDamage = 0
 					end
+				end
+
+				if debuffs.contractTimer > 0 then
+					debuffs.contractTimer -= dt
+					if debuffs.contractTimer <= 0 then
+						debuffs.contractTimer = 0
+						debuffs.contractDamageAmp = 0
+						debuffs.contractSourceLevel = 0
+						debuffs.contractNextHpThreshold = 0
+						debuffs.contractSourceTileIdx = 0
+					end
+				end
+
+				if debuffs.shieldRegenBlockTimer > 0 then
+					debuffs.shieldRegenBlockTimer = math.max(0, debuffs.shieldRegenBlockTimer - dt)
 				end
 
 				if debuffs.stunTimer > 0 then
@@ -355,17 +478,119 @@ function DebuffEngine.tickEnemies(
 					local ex = preEnemyX[i]
 					local ez = preEnemyZ[i]
 					for zIdx = 1, zoneCount do
+						if enemy.hp <= 0 then
+							break
+						end
 						local zone = state.trackZones[zIdx]
-						if zone.kind == "FrostPocket" then
-							local dx = ex - zone.x
-							local dz = ez - zone.z
-							if (dx * dx + dz * dz) <= (zone.radius * zone.radius) then
+						local dx = ex - zone.x
+						local dz = ez - zone.z
+						if (dx * dx + dz * dz) <= (zone.radius * zone.radius) then
+							if zone.kind == "FrostPocket" then
 								DebuffRules.applyChill(
 									enemy,
 									zone.slowPercent,
 									zone.slowDuration,
 									0
 								)
+							elseif zone.kind == "ThermalBlanket" then
+								if zone.dps ~= nil and zone.dps > 0 then
+									applyZoneDamage(
+										state,
+										enemy,
+										zone.dps * dt,
+										"Elemental",
+										result,
+										rng,
+										nil,
+										nil,
+										zone.critChance,
+										zone.critMult,
+										preEnemyX,
+										preEnemyZ,
+										prePosCount,
+										i
+									)
+								end
+								if enemy.hp > 0 and zone.burnDps ~= nil and zone.burnDps > 0 then
+									local escalatedDps = zone.burnDps
+									if
+										zone.burnEscalateRate ~= nil
+										and zone.burnEscalateRate > 0
+									then
+										local baseBurn = math.max(zone.burnDps, debuffs.burnDps)
+										escalatedDps = math.min(
+											zone.burnDps * 2.5,
+											baseBurn + zone.burnDps * zone.burnEscalateRate * dt
+										)
+									end
+									DebuffRules.applyBurn(
+										enemy,
+										escalatedDps,
+										2.5,
+										zone.critChance,
+										zone.critMult
+									)
+								end
+							elseif zone.kind == "AcidFire" then
+								if zone.dps ~= nil and zone.dps > 0 then
+									applyZoneDamage(
+										state,
+										enemy,
+										zone.dps * dt,
+										"Elemental",
+										result,
+										rng,
+										nil,
+										nil,
+										zone.critChance,
+										zone.critMult,
+										preEnemyX,
+										preEnemyZ,
+										prePosCount,
+										i
+									)
+								end
+								if enemy.hp > 0 then
+									DebuffRules.applyAcid(
+										enemy,
+										3.5,
+										zone.acidDps,
+										1,
+										zone.critChance,
+										zone.critMult
+									)
+									if zone.burnDps ~= nil and zone.burnDps > 0 then
+										DebuffRules.applyBurn(
+											enemy,
+											zone.burnDps,
+											3.0,
+											zone.critChance,
+											zone.critMult
+										)
+									end
+								end
+							elseif zone.kind == "EmpFallout" then
+								if zone.dps ~= nil and zone.dps > 0 then
+									applyZoneDamage(
+										state,
+										enemy,
+										zone.dps * dt,
+										"EMP",
+										result,
+										rng,
+										zone.bossDamageMult,
+										zone.empShieldMult or 2.5,
+										zone.critChance,
+										zone.critMult,
+										preEnemyX,
+										preEnemyZ,
+										prePosCount,
+										i
+									)
+								end
+								if enemy.hp > 0 then
+									DebuffRules.applyShieldRegenBlock(enemy, 0.5)
+								end
 							end
 						end
 					end
@@ -417,6 +642,132 @@ function DebuffEngine.tickEnemies(
 							cd = GameConfig.DISRUPTOR_SILENCE_INTERVAL
 						end
 						enemy.disruptorCooldown = cd
+					end
+				end
+			end
+		end
+	end
+
+	-- Zone-level periodic events: L5_Caustic Lv 6 Chemical Flare + E4_Orbital Lv 12 Satellite Aftershock
+	if zoneCount > 0 and preEnemyX ~= nil and preEnemyZ ~= nil then
+		for zIdx = 1, zoneCount do
+			local zone = state.trackZones[zIdx]
+			if
+				zone.kind == "AcidFire"
+				and zone.flareInterval ~= nil
+				and zone.flareDamage ~= nil
+			then
+				local timer = (zone.flareTimer or zone.flareInterval) - dt
+				if timer <= 0 then
+					zone.flareTimer = timer + zone.flareInterval
+					local zoneRadSq = zone.radius * zone.radius
+					local flareRad = zone.flareRadius or 5.5
+					local flareRadSq = flareRad * flareRad
+					local flaresTriggered = 0
+					for eIdx = 1, preCount do
+						local host = enemies[eIdx]
+						if host.hp > 0 then
+							local hd = host.debuffs
+							if
+								hd.acidStacks > 0
+								and hd.acidTimer > 0
+								and hd.burnDps > 0
+								and hd.burnTimer > 0
+							then
+								local hdx = preEnemyX[eIdx] - zone.x
+								local hdz = preEnemyZ[eIdx] - zone.z
+								if (hdx * hdx + hdz * hdz) <= zoneRadSq then
+									flaresTriggered += 1
+									local hx = preEnemyX[eIdx]
+									local hz = preEnemyZ[eIdx]
+									for otherIdx = 1, preCount do
+										local other = enemies[otherIdx]
+										if other.hp > 0 then
+											local odx = preEnemyX[otherIdx] - hx
+											local odz = preEnemyZ[otherIdx] - hz
+											if (odx * odx + odz * odz) <= flareRadSq then
+												applyZoneDamage(
+													state,
+													other,
+													zone.flareDamage,
+													"Elemental",
+													result,
+													rng,
+													nil,
+													nil,
+													zone.critChance,
+													zone.critMult,
+													preEnemyX,
+													preEnemyZ,
+													prePosCount,
+													otherIdx
+												)
+											end
+										end
+									end
+									if flaresTriggered >= 3 then
+										break
+									end
+								end
+							end
+						end
+					end
+				else
+					zone.flareTimer = timer
+				end
+			elseif
+				zone.kind == "EmpFallout"
+				and zone.aftershockDelay ~= nil
+				and zone.aftershockDamage ~= nil
+			then
+				zone.aftershockDelay -= dt
+				if zone.aftershockDelay <= 0 then
+					local afterDmg = zone.aftershockDamage
+					zone.aftershockDelay = nil
+					zone.aftershockDamage = nil
+					local bestIdx: number? = nil
+					if zone.aftershockTargetId ~= nil then
+						for eIdx = 1, preCount do
+							if
+								enemies[eIdx].id == zone.aftershockTargetId
+								and enemies[eIdx].hp > 0
+							then
+								bestIdx = eIdx
+								break
+							end
+						end
+					end
+					if bestIdx == nil then
+						local bestDistSq = (zone.radius + 4) * (zone.radius + 4)
+						for eIdx = 1, preCount do
+							if enemies[eIdx].hp > 0 then
+								local dx = preEnemyX[eIdx] - zone.x
+								local dz = preEnemyZ[eIdx] - zone.z
+								local dSq = dx * dx + dz * dz
+								if dSq <= bestDistSq then
+									bestDistSq = dSq
+									bestIdx = eIdx
+								end
+							end
+						end
+					end
+					if bestIdx ~= nil then
+						applyZoneDamage(
+							state,
+							enemies[bestIdx],
+							afterDmg,
+							"EMP",
+							result,
+							rng,
+							zone.bossDamageMult,
+							zone.empShieldMult or 2.5,
+							zone.critChance,
+							zone.critMult,
+							preEnemyX,
+							preEnemyZ,
+							prePosCount,
+							bestIdx
+						)
 					end
 				end
 			end
