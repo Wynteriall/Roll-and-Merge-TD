@@ -3,6 +3,7 @@
 -- and the data-driven UnitBehaviorRegistry.
 
 local AvatarClassLogic = require("./AvatarClassLogic")
+local CombatTelemetry = require("./CombatTelemetry")
 local GameConfig = require("./GameConfig")
 local MatchTypes = require("./MatchTypes")
 local TrackGeometry = require("./TrackGeometry")
@@ -15,6 +16,7 @@ type CombatStepResult = MatchTypes.CombatStepResult
 type EnemyDebuffState = MatchTypes.EnemyDebuffState
 type MatchState = MatchTypes.MatchState
 type RngFn = MatchTypes.RngFn
+type TelemetrySourceId = MatchTypes.TelemetrySourceId
 type TileAuraStats = MatchTypes.TileAuraStats
 type UnitId = MatchTypes.UnitId
 
@@ -57,6 +59,7 @@ end
 
 local function recomputeBoardAuras(state: MatchState): ()
 	for i = 1, GameConfig.GRID_SIZE do
+		state.tileAuraRecipientCounts[i] = 0
 		local entry = state.tileAuras[i]
 		if entry == nil then
 			entry = {
@@ -84,6 +87,7 @@ local function recomputeBoardAuras(state: MatchState): ()
 			local def = GameConfig.getUnitDef(tile.unitId)
 			local cfg = def.auraConfig
 			if cfg ~= nil then
+				local unitRecipients = 0
 				for uIdx = 1, tile.count do
 					local inst = tile.units[uIdx]
 					local level = if inst ~= nil then inst.level else 1
@@ -117,9 +121,14 @@ local function recomputeBoardAuras(state: MatchState): ()
 							dst.empDamageBonus += empBonus
 							dst.techSkillDamageBonus += skillBonus
 							dst.rangeBonus += extraRange
+							local dstTile = state.tiles[dstIdx]
+							if dstTile ~= nil and dstTile.count > 0 then
+								unitRecipients += 1
+							end
 						end
 					end
 				end
+				state.tileAuraRecipientCounts[srcIdx] = unitRecipients
 			end
 		end
 	end
@@ -230,6 +239,25 @@ function CombatLogic.step(state: MatchState, dt: number, rng: RngFn?): CombatSte
 	if state.aurasDirty then
 		recomputeBoardAuras(state)
 	end
+
+	local hasActiveBoss = state.activeBossEnemyId ~= nil or state.activeBountyEnemyId ~= nil
+	if not hasActiveBoss then
+		for i = 1, #state.enemies do
+			if state.enemies[i].isBoss then
+				hasActiveBoss = true
+				break
+			end
+		end
+	end
+	CombatTelemetry.stepTime(state.telemetry, dt, hasActiveBoss)
+
+	local avatarTile = state.tiles[state.avatarTileIndex]
+	if avatarTile ~= nil and avatarTile.count > 0 then
+		local avatarSource: TelemetrySourceId =
+			CombatTelemetry.getClassSourceId(state.avatarClassId)
+		CombatTelemetry.recordAuraUptime(state.telemetry, avatarSource, dt)
+	end
+
 	AvatarClassLogic.stepAvatarCooldown(state, dt)
 	WaveDirector.stepDraftTimeout(state, dt)
 	DebuffEngine.tickTileTimers(state, dt)
@@ -247,6 +275,10 @@ function CombatLogic.step(state: MatchState, dt: number, rng: RngFn?): CombatSte
 		local tile = state.tiles[tileIdx]
 		if tile ~= nil and tile.count > 0 then
 			local unitId: UnitId = tile.unitId
+			local auraRecipients = state.tileAuraRecipientCounts[tileIdx] or 0
+			if auraRecipients > 0 then
+				CombatTelemetry.recordAuraUptime(state.telemetry, unitId, dt * auraRecipients)
+			end
 			local def = GameConfig.getUnitDef(unitId)
 			local aura = ensureTileAura(state, tileIdx)
 			local attackBonus, rawAsBonus, rawErBonus, isSilenced, isSlowed, slowFactor =
@@ -387,6 +419,7 @@ function CombatLogic.step(state: MatchState, dt: number, rng: RngFn?): CombatSte
 									end
 									actionCtx.baseDamage = baseDamage * (1 + skillBonus)
 									unitInst.energy = 0
+									CombatTelemetry.recordSkillCast(state.telemetry, unitId)
 									UnitBehaviorRegistry.executeTechSkill(actionCtx)
 								else
 									UnitBehaviorRegistry.executeBasicAttack(actionCtx)

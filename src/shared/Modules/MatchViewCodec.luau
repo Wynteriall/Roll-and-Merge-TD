@@ -179,6 +179,11 @@ export type MatchActionSink = {
 	toggleAvatarMoveMode: () -> (),
 	restartMatch: () -> (),
 	returnToLobby: () -> (),
+	setTelemetrySubscription: ((
+		subscribed: boolean,
+		window: MatchTypes.TelemetryWindowId?,
+		scope: MatchTypes.TelemetryBoardScope?
+	) -> ())?,
 }
 
 local MatchViewCodec = {}

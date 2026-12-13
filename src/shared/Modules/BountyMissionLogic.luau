@@ -2,6 +2,7 @@
 -- Pure deterministic Player-Spawned Bounties (non-lethal escalating ladder)
 -- and Static In-Match Missions (one-time payouts, zero duplicates).
 
+local CombatTelemetry = require("./CombatTelemetry")
 local EnemyCatalog = require("./EnemyCatalog")
 local EnemyModifiers = require("./EnemyModifiers")
 local GameConfig = require("./GameConfig")
@@ -75,6 +76,9 @@ function BountyMissionLogic.triggerBounty(state: MatchState): ActionResult
 	state.bountyTimerRemaining = tierCfg.timerSeconds
 	state.bountyTimerMax = tierCfg.timerSeconds
 	state.bountyCooldownRemaining = tierCfg.cooldownSeconds
+	if state.activeBossEnemyId == nil then
+		CombatTelemetry.beginBossEncounter(state.telemetry)
+	end
 
 	return { ok = true }
 end

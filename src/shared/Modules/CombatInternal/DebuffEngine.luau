@@ -15,6 +15,7 @@ type CombatStepResult = MatchTypes.CombatStepResult
 type DamageType = MatchTypes.DamageType
 type MatchState = MatchTypes.MatchState
 type RngFn = MatchTypes.RngFn
+type TelemetrySourceId = MatchTypes.TelemetrySourceId
 type TrackZoneState = MatchTypes.TrackZoneState
 
 local DebuffEngine = {}
@@ -48,6 +49,7 @@ local function applyZoneDamage(
 	damageType: DamageType,
 	result: CombatStepResult,
 	rng: RngFn?,
+	sourceId: TelemetrySourceId?,
 	bossDamageMult: number?,
 	empShieldMult: number?,
 	critChance: number?,
@@ -66,6 +68,7 @@ local function applyZoneDamage(
 			damageType = damageType,
 			result = result,
 			rng = rng,
+			sourceId = sourceId,
 			bossDamageMult = bossDamageMult,
 			empShieldMult = empShieldMult,
 			critChance = critChance,
@@ -84,6 +87,7 @@ local function applyZoneDamage(
 		ctx.damageType = damageType
 		ctx.result = result
 		ctx.rng = rng
+		ctx.sourceId = sourceId
 		ctx.bossDamageMult = bossDamageMult
 		ctx.empShieldMult = empShieldMult
 		ctx.critChance = critChance
@@ -368,6 +372,7 @@ function DebuffEngine.tickEnemies(
 						critMult = debuffs.acidCritMult,
 						result = result,
 						rng = rng,
+						sourceId = debuffs.acidSourceId,
 						enemyX = preEnemyX,
 						enemyZ = preEnemyZ,
 						enemyPosCount = prePosCount,
@@ -383,6 +388,7 @@ function DebuffEngine.tickEnemies(
 					dotReq.critMult = debuffs.acidCritMult
 					dotReq.result = result
 					dotReq.rng = rng
+					dotReq.sourceId = debuffs.acidSourceId
 					dotReq.enemyX = preEnemyX
 					dotReq.enemyZ = preEnemyZ
 					dotReq.enemyPosCount = prePosCount
@@ -405,6 +411,7 @@ function DebuffEngine.tickEnemies(
 						critMult = debuffs.burnCritMult,
 						result = result,
 						rng = rng,
+						sourceId = debuffs.burnSourceId,
 						enemyX = preEnemyX,
 						enemyZ = preEnemyZ,
 						enemyPosCount = prePosCount,
@@ -420,6 +427,7 @@ function DebuffEngine.tickEnemies(
 					dotReq.critMult = debuffs.burnCritMult
 					dotReq.result = result
 					dotReq.rng = rng
+					dotReq.sourceId = debuffs.burnSourceId
 					dotReq.enemyX = preEnemyX
 					dotReq.enemyZ = preEnemyZ
 					dotReq.enemyPosCount = prePosCount
@@ -461,6 +469,7 @@ function DebuffEngine.tickEnemies(
 								damageMultiplier = 1.0,
 								result = result,
 								rng = rng,
+								sourceId = debuffs.freezeSourceId,
 								enemyX = preEnemyX,
 								enemyZ = preEnemyZ,
 								enemyPosCount = prePosCount,
@@ -474,6 +483,7 @@ function DebuffEngine.tickEnemies(
 							shatterReq.damageMultiplier = 1.0
 							shatterReq.result = result
 							shatterReq.rng = rng
+							shatterReq.sourceId = debuffs.freezeSourceId
 							shatterReq.enemyX = preEnemyX
 							shatterReq.enemyZ = preEnemyZ
 							shatterReq.enemyPosCount = prePosCount
@@ -490,6 +500,7 @@ function DebuffEngine.tickEnemies(
 						debuffs.acidStacks = 0
 						debuffs.acidDps = 0
 						debuffs.acidCritChance = 0
+						debuffs.acidSourceId = nil
 					end
 				end
 
@@ -504,6 +515,7 @@ function DebuffEngine.tickEnemies(
 						debuffs.burnPopRefresh = 0
 						debuffs.napalmDeathLevel = 0
 						debuffs.napalmDeathDamage = 0
+						debuffs.burnSourceId = nil
 					end
 				end
 
@@ -546,7 +558,15 @@ function DebuffEngine.tickEnemies(
 									enemy,
 									zone.slowPercent,
 									zone.slowDuration,
-									0
+									0,
+									nil,
+									nil,
+									nil,
+									nil,
+									nil,
+									nil,
+									nil,
+									zone.sourceId
 								)
 							elseif zone.kind == "ThermalBlanket" then
 								if zone.dps ~= nil and zone.dps > 0 then
@@ -557,6 +577,7 @@ function DebuffEngine.tickEnemies(
 										"Elemental",
 										result,
 										rng,
+										zone.sourceId,
 										nil,
 										nil,
 										zone.critChance,
@@ -584,7 +605,13 @@ function DebuffEngine.tickEnemies(
 										escalatedDps,
 										2.5,
 										zone.critChance,
-										zone.critMult
+										zone.critMult,
+										nil,
+										nil,
+										nil,
+										nil,
+										nil,
+										zone.sourceId
 									)
 								end
 							elseif zone.kind == "AcidFire" then
@@ -596,6 +623,7 @@ function DebuffEngine.tickEnemies(
 										"Elemental",
 										result,
 										rng,
+										zone.sourceId,
 										nil,
 										nil,
 										zone.critChance,
@@ -613,7 +641,8 @@ function DebuffEngine.tickEnemies(
 										zone.acidDps,
 										1,
 										zone.critChance,
-										zone.critMult
+										zone.critMult,
+										zone.sourceId
 									)
 									if zone.burnDps ~= nil and zone.burnDps > 0 then
 										DebuffRules.applyBurn(
@@ -621,7 +650,13 @@ function DebuffEngine.tickEnemies(
 											zone.burnDps,
 											3.0,
 											zone.critChance,
-											zone.critMult
+											zone.critMult,
+											nil,
+											nil,
+											nil,
+											nil,
+											nil,
+											zone.sourceId
 										)
 									end
 								end
@@ -634,6 +669,7 @@ function DebuffEngine.tickEnemies(
 										"EMP",
 										result,
 										rng,
+										zone.sourceId,
 										zone.bossDamageMult,
 										zone.empShieldMult or 2.5,
 										zone.critChance,
@@ -991,6 +1027,7 @@ function DebuffEngine.tickEnemies(
 													"Elemental",
 													result,
 													rng,
+													zone.sourceId,
 													nil,
 													nil,
 													zone.critChance,
@@ -1057,6 +1094,7 @@ function DebuffEngine.tickEnemies(
 							"EMP",
 							result,
 							rng,
+							zone.sourceId,
 							zone.bossDamageMult,
 							zone.empShieldMult or 2.5,
 							zone.critChance,

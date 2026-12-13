@@ -60,6 +60,9 @@ local function flushOutput(
 	if output.enemiesDirty then
 		NetServer.EnemyFrame.Fire(player, MatchSession.getEnemyFrame(session))
 	end
+	if output.telemetryDirty then
+		NetServer.TelemetrySnapshot.Fire(player, MatchSession.getTelemetrySnapshot(session))
+	end
 end
 
 local function removeSession(player: Player): ()
@@ -221,6 +224,19 @@ function MatchService.Start(): ()
 			classId = classId,
 		})
 	end))
+
+	serviceTrove:Add(
+		NetServer.SetTelemetrySubscription.On(
+			function(player: Player, payload: NetTypes.TelemetrySubscriptionPayload)
+				dispatchForPlayer(player, {
+					kind = "SetTelemetrySubscription",
+					enabled = payload.Subscribed,
+					window = payload.Window,
+					scope = payload.Scope,
+				})
+			end
+		)
+	)
 
 	serviceTrove:Connect(
 		RunService.Heartbeat,

@@ -4,10 +4,10 @@
 
 **Blocked by:** 01 (Damage Types, Enemy Shields & 6 Core Debuffs), 02 (Unit Energy, Tech Skills, Attack Shapes & Independent Stack Procs)
 
-**Status:** ready-for-agent
+**Status:** done
 
-- [ ] Server combat updates maintain `O(1)` per-unit accumulators across four role views: **Damage & DPS** (total damage, DPS, `%` share), **Boss & Shield Impact**, **Support / Debuff / Control Value** (debuff hits/uptime, Energy granted, aura uptime), and **Economy & Utility** (Match Gold/Dice generated, kills, Tech Skill casts).
-- [ ] Telemetry supports switching time windows (`Current Wave`, `Current Boss`, `Full Match`, plus manual `Reset` for Sandbox use) and replicates via throttled Blink summaries without regressing server or client frame budgets.
-- [ ] Mobile-friendly collapsible **`Battle Stats`** drawer opens cleanly from the match HUD without obscuring `6×3` tile dragging, includes `>= 48x48` tab/filter touch targets, and pairs with a companion UI Story.
-- [ ] The `Match Report` tab in the End-of-Match overlay renders the final full-match breakdown across all 4 role views instead of the placeholder stub.
-- [ ] Offline Lune unit tests verify accumulator accuracy, `%` share normalization, wave/boss window resets, and wire payload encoding; `bash scripts/verify.sh` passes green.
+- [x] Server combat updates maintain `O(1)` per-unit accumulators across four role views: **Damage & DPS** (total damage, DPS, `%` share), **Boss & Shield Impact**, **Support / Debuff / Control Value** (debuff hits/uptime, Energy granted, aura uptime), and **Economy & Utility** (Match Gold/Dice generated, kills, Tech Skill casts).
+- [x] Telemetry supports switching time windows (`Current Wave`, `Current Boss`, `Full Match`, plus manual `Reset` for Sandbox use) and replicates via throttled Blink summaries without regressing server or client frame budgets.
+- [x] Mobile-friendly collapsible **`Battle Stats`** drawer opens cleanly from the match HUD without obscuring `6×3` tile dragging, includes `>= 48x48` tab/filter touch targets, and pairs with a companion UI Story.
+- [x] The `Match Report` tab in the End-of-Match overlay renders the final full-match breakdown across all 4 role views instead of the placeholder stub.
+- [x] Offline Lune unit tests verify accumulator accuracy, `%` share normalization, wave/boss window resets, and wire payload encoding; `bash scripts/verify.sh` passes green.

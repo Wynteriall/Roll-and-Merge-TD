@@ -2,6 +2,7 @@
 -- Data-driven per-Unit combat kit registry (basic attacks, Tech Skills, cadence/proc tuning)
 -- co-located with UnitCatalog so all 24 Launch Defenders scale without editing CombatLogic.
 
+local CombatTelemetry = require("./CombatTelemetry")
 local GameConfig = require("./GameConfig")
 local MatchUtil = require("./MatchInternal/MatchUtil")
 local MatchTypes = require("./MatchTypes")
@@ -16,6 +17,7 @@ type CombatStepResult = MatchTypes.CombatStepResult
 type EnemyState = MatchTypes.EnemyState
 type MatchState = MatchTypes.MatchState
 type RngFn = MatchTypes.RngFn
+type TelemetrySourceId = MatchTypes.TelemetrySourceId
 type TileAuraStats = MatchTypes.TileAuraStats
 type UnitDefinition = MatchTypes.UnitDefinition
 type UnitId = MatchTypes.UnitId
@@ -93,6 +95,7 @@ local function populateShatterReq(
 			damageMultiplier = damageMultiplier,
 			result = ctx.result,
 			rng = ctx.rng,
+			sourceId = ctx.unitId,
 			enemyX = ctx.enemyX,
 			enemyZ = ctx.enemyZ,
 			enemyPosCount = ctx.enemyPosCount,
@@ -105,6 +108,7 @@ local function populateShatterReq(
 		req.damageMultiplier = damageMultiplier
 		req.result = ctx.result
 		req.rng = ctx.rng
+		req.sourceId = ctx.unitId
 		req.enemyX = ctx.enemyX
 		req.enemyZ = ctx.enemyZ
 		req.enemyPosCount = ctx.enemyPosCount
@@ -180,6 +184,7 @@ local function hitEnemy(
 			rawDamage = rawDamage,
 			def = ctx.def,
 			tileIndex = ctx.tileIndex,
+			sourceId = ctx.unitId,
 			breaksFreeze = breaksFreeze == true,
 			critChanceBonus = critChanceBonus,
 			critMultBonus = critMultBonus,
@@ -199,6 +204,7 @@ local function hitEnemy(
 		req.rawDamage = rawDamage
 		req.def = ctx.def
 		req.tileIndex = ctx.tileIndex
+		req.sourceId = ctx.unitId
 		req.breaksFreeze = breaksFreeze == true
 		req.critChanceBonus = critChanceBonus
 		req.critMultBonus = critMultBonus
@@ -233,6 +239,7 @@ local function splashArea(
 			rawDamage = rawDamage,
 			def = ctx.def,
 			tileIndex = ctx.tileIndex,
+			sourceId = ctx.unitId,
 			breaksFreeze = breaksFreeze == true,
 			result = ctx.result,
 			rng = ctx.rng,
@@ -250,6 +257,7 @@ local function splashArea(
 		req.rawDamage = rawDamage
 		req.def = ctx.def
 		req.tileIndex = ctx.tileIndex
+		req.sourceId = ctx.unitId
 		req.breaksFreeze = breaksFreeze == true
 		req.result = ctx.result
 		req.rng = ctx.rng
@@ -358,6 +366,7 @@ local function applyAuraScopeSurge(
 		then TargetingShapes.resolveAuraScope(cfg, ctx.unitInst.level)
 		else "Adjacent"
 	local radiusTiles = if cfg ~= nil then cfg.radiusTiles else 1
+	local boostedAllyTiles = 0
 
 	for otherIdx = 1, GameConfig.GRID_SIZE do
 		if
@@ -370,6 +379,10 @@ local function applyAuraScopeSurge(
 				ctx.def.range
 			)
 		then
+			local otherTile = state.tiles[otherIdx]
+			if otherTile ~= nil and otherTile.count > 0 then
+				boostedAllyTiles += 1
+			end
 			if purgeSilence and state.tileSilences[otherIdx] ~= nil then
 				state.tileSilences[otherIdx] = nil
 			end
@@ -407,6 +420,10 @@ local function applyAuraScopeSurge(
 			end
 		end
 	end
+
+	if boostedAllyTiles > 0 and duration > 0 then
+		CombatTelemetry.recordAuraUptime(state.telemetry, ctx.unitId, duration * boostedAllyTiles)
+	end
 end
 
 local function grantAuraScopeEnergy(
@@ -421,6 +438,7 @@ local function grantAuraScopeEnergy(
 		then TargetingShapes.resolveAuraScope(cfg, ctx.unitInst.level)
 		else "Adjacent"
 	local radiusTiles = if cfg ~= nil then cfg.radiusTiles else 1
+	local totalGranted = 0
 
 	for otherIdx = 1, GameConfig.GRID_SIZE do
 		if
@@ -444,8 +462,10 @@ local function grantAuraScopeEnergy(
 						for uIdx = 1, tile.count do
 							local inst = tile.units[uIdx]
 							if inst ~= nil then
+								local prevEnergy = inst.energy
 								inst.energy =
 									math.min(otherDef.energyCost, inst.energy + energyAmount)
+								totalGranted += math.max(0, inst.energy - prevEnergy)
 							end
 						end
 						if nextSkillDamageBonus ~= nil and nextSkillDamageBonus > 0 then
@@ -469,6 +489,205 @@ local function grantAuraScopeEnergy(
 			end
 		end
 	end
+
+	if totalGranted > 0 then
+		CombatTelemetry.recordEnergyGrant(state.telemetry, ctx.unitId, totalGranted)
+	end
+end
+
+local function applyUnitWounded(
+	ctx: UnitActionContext,
+	enemy: EnemyState,
+	duration: number,
+	stacks: number?,
+	maxStacksOverride: number?
+): ()
+	DebuffEngine.applyWounded(enemy, duration, stacks, maxStacksOverride)
+	if enemy.hp > 0 and duration > 0 then
+		CombatTelemetry.recordDebuff(ctx.state.telemetry, ctx.unitId, 1, duration)
+	end
+end
+
+local function applyUnitAcid(
+	ctx: UnitActionContext,
+	enemy: EnemyState,
+	duration: number,
+	dps: number?,
+	stacks: number?,
+	critChance: number?,
+	critMult: number?
+): ()
+	local sourceId: TelemetrySourceId = ctx.unitId
+	DebuffEngine.applyAcid(enemy, duration, dps, stacks, critChance, critMult, sourceId)
+	if enemy.hp > 0 and duration > 0 then
+		CombatTelemetry.recordDebuff(ctx.state.telemetry, sourceId, 1, duration)
+	end
+end
+
+local function applyUnitBurn(
+	ctx: UnitActionContext,
+	enemy: EnemyState,
+	dps: number,
+	duration: number,
+	critChance: number?,
+	critMult: number?,
+	popDamage: number?,
+	popRadius: number?,
+	napalmLevel: number?,
+	napalmDamage: number?,
+	popRefresh: number?
+): ()
+	local sourceId: TelemetrySourceId = ctx.unitId
+	DebuffEngine.applyBurn(
+		enemy,
+		dps,
+		duration,
+		critChance,
+		critMult,
+		popDamage,
+		popRadius,
+		napalmLevel,
+		napalmDamage,
+		popRefresh,
+		sourceId
+	)
+	if enemy.hp > 0 and duration > 0 and dps > 0 then
+		CombatTelemetry.recordDebuff(ctx.state.telemetry, sourceId, 1, duration)
+	end
+end
+
+local function applyUnitChill(
+	ctx: UnitActionContext,
+	enemy: EnemyState,
+	slowPercent: number,
+	duration: number,
+	chillStacks: number?,
+	shatterDamage: number?,
+	shatterCritChance: number?,
+	shatterCritMult: number?,
+	shatterRadius: number?,
+	shatterChillSlow: number?,
+	shatterBossPctHp: number?,
+	isExternalChill: boolean?
+): boolean
+	local sourceId: TelemetrySourceId = ctx.unitId
+	local froze = DebuffEngine.applyChill(
+		enemy,
+		slowPercent,
+		duration,
+		chillStacks,
+		shatterDamage,
+		shatterCritChance,
+		shatterCritMult,
+		shatterRadius,
+		shatterChillSlow,
+		shatterBossPctHp,
+		isExternalChill,
+		sourceId
+	)
+	if enemy.hp > 0 and duration > 0 then
+		CombatTelemetry.recordDebuff(
+			ctx.state.telemetry,
+			sourceId,
+			1,
+			duration + (if froze then GameConfig.FREEZE_DURATION else 0)
+		)
+	end
+	return froze
+end
+
+local function applyUnitFreeze(
+	ctx: UnitActionContext,
+	enemy: EnemyState,
+	duration: number,
+	shatterDamage: number?,
+	shatterCritChance: number?,
+	shatterCritMult: number?,
+	shatterRadius: number?,
+	shatterChillSlow: number?,
+	shatterBossPctHp: number?
+): number
+	local sourceId: TelemetrySourceId = ctx.unitId
+	local effective = DebuffEngine.applyFreeze(
+		enemy,
+		duration,
+		shatterDamage,
+		shatterCritChance,
+		shatterCritMult,
+		shatterRadius,
+		shatterChillSlow,
+		shatterBossPctHp,
+		sourceId
+	)
+	if effective > 0 then
+		CombatTelemetry.recordDebuff(ctx.state.telemetry, sourceId, 1, effective)
+	end
+	return effective
+end
+
+local function applyUnitStun(ctx: UnitActionContext, enemy: EnemyState, duration: number): number
+	local effective = DebuffEngine.applyStun(enemy, duration)
+	if effective > 0 then
+		CombatTelemetry.recordDebuff(ctx.state.telemetry, ctx.unitId, 1, effective)
+	end
+	return effective
+end
+
+local function applyUnitRoot(ctx: UnitActionContext, enemy: EnemyState, duration: number): number
+	local effective = DebuffEngine.applyRoot(enemy, duration)
+	if effective > 0 then
+		CombatTelemetry.recordDebuff(ctx.state.telemetry, ctx.unitId, 1, effective)
+	end
+	return effective
+end
+
+local function applyUnitContractMark(
+	ctx: UnitActionContext,
+	enemy: EnemyState,
+	duration: number,
+	damageAmp: number,
+	sourceLevel: number,
+	sourceTileIdx: number
+): boolean
+	local marked =
+		DebuffEngine.applyContractMark(enemy, duration, damageAmp, sourceLevel, sourceTileIdx)
+	if enemy.hp > 0 and duration > 0 then
+		CombatTelemetry.recordDebuff(ctx.state.telemetry, ctx.unitId, 1, duration)
+	end
+	return marked
+end
+
+local function applyUnitShieldRegenBlock(
+	ctx: UnitActionContext,
+	enemy: EnemyState,
+	duration: number
+): ()
+	DebuffEngine.applyShieldRegenBlock(enemy, duration)
+	if enemy.hp > 0 and duration > 0 then
+		CombatTelemetry.recordDebuff(ctx.state.telemetry, ctx.unitId, 1, duration)
+	end
+end
+
+local function spawnUnitFrostPocket(
+	ctx: UnitActionContext,
+	x: number,
+	z: number,
+	radius: number,
+	duration: number,
+	slowPercent: number,
+	slowDuration: number
+): ()
+	DebuffEngine.spawnTrackZone(ctx.state, {
+		id = ctx.state.nextZoneId,
+		kind = "FrostPocket",
+		sourceId = ctx.unitId,
+		x = x,
+		z = z,
+		radius = radius,
+		remaining = duration,
+		slowPercent = slowPercent,
+		slowDuration = slowDuration,
+	})
 end
 
 local C1_TUNING = table.freeze({
@@ -821,7 +1040,7 @@ KITS = table.freeze({
 			local applied, isCrit =
 				hitEnemy(ctx, ctx.primaryTarget, ctx.primaryIdx, ctx.baseDamage * mult)
 			if ctx.primaryTarget.hp > 0 then
-				DebuffEngine.applyWounded(ctx.primaryTarget, woundedDuration)
+				applyUnitWounded(ctx, ctx.primaryTarget, woundedDuration)
 			end
 			recordShot(
 				ctx,
@@ -847,6 +1066,7 @@ KITS = table.freeze({
 			if MatchUtil.sampleRandom01(ctx.rng) < procChance then
 				goldProc = C3_TUNING.procGold
 				ctx.state.gold += goldProc
+				CombatTelemetry.recordEconomy(ctx.state.telemetry, ctx.unitId, goldProc, 0)
 				table.insert(ctx.result.goldProcs, {
 					tileIndex = ctx.tileIndex,
 					enemyId = ctx.primaryTarget.id,
@@ -926,7 +1146,8 @@ KITS = table.freeze({
 		basicAttack = function(ctx: UnitActionContext): ()
 			local applied, isCrit = hitEnemy(ctx, ctx.primaryTarget, ctx.primaryIdx, ctx.baseDamage)
 			if ctx.primaryTarget.hp > 0 then
-				DebuffEngine.applyChill(
+				applyUnitChill(
+					ctx,
 					ctx.primaryTarget,
 					C6_TUNING.chillSlow,
 					C6_TUNING.chillDuration * (1 + ctx.aura.controlProcBonus),
@@ -979,7 +1200,8 @@ KITS = table.freeze({
 							anyCrit = true
 						end
 						if targetEnemy.hp > 0 then
-							DebuffEngine.applyChill(
+							applyUnitChill(
+								ctx,
 								targetEnemy,
 								C6_TUNING.frostSlow,
 								effectiveSlowDuration,
@@ -990,8 +1212,8 @@ KITS = table.freeze({
 				end
 			end
 
-			DebuffEngine.spawnFrostPocketZone(
-				ctx.state,
+			spawnUnitFrostPocket(
+				ctx,
 				ctx.targetX,
 				ctx.targetZ,
 				radius,
@@ -1104,7 +1326,8 @@ KITS = table.freeze({
 			if ctx.primaryTarget.hp > 0 then
 				local wasAtMaxAcid = ctx.primaryTarget.debuffs.acidStacks
 					>= GameConfig.ACID_MAX_STACKS
-				DebuffEngine.applyAcid(
+				applyUnitAcid(
+					ctx,
 					ctx.primaryTarget,
 					R2_TUNING.acidDuration,
 					R2_TUNING.acidDps,
@@ -1129,7 +1352,8 @@ KITS = table.freeze({
 								local dx = ctx.enemyX[eIdx] - ctx.targetX
 								local dz = ctx.enemyZ[eIdx] - ctx.targetZ
 								if (dx * dx + dz * dz) <= radiusSq then
-									DebuffEngine.applyAcid(
+									applyUnitAcid(
+										ctx,
 										other,
 										3.0,
 										R2_TUNING.acidDps * 0.5,
@@ -1198,7 +1422,8 @@ KITS = table.freeze({
 				else R3_TUNING.skillDamageMult
 			local damageAmp = if ctx.unitInst.level >= 6 then R3_TUNING.lv6DamageAmp else 0
 
-			DebuffEngine.applyContractMark(
+			applyUnitContractMark(
+				ctx,
 				target,
 				R3_TUNING.markDuration,
 				damageAmp,
@@ -1372,12 +1597,12 @@ KITS = table.freeze({
 			if MatchUtil.sampleRandom01(ctx.rng) < stunChance then
 				local stunDur = R6_TUNING.passiveStunDuration * (1 + ctx.aura.controlProcBonus)
 				if ctx.primaryTarget.hp > 0 then
-					DebuffEngine.applyStun(ctx.primaryTarget, stunDur)
+					applyUnitStun(ctx, ctx.primaryTarget, stunDur)
 				end
 				if ctx.unitInst.level >= 12 and #targetIndices >= 2 then
 					local secondTarget = ctx.state.enemies[targetIndices[2]]
 					if secondTarget ~= nil and secondTarget.hp > 0 then
-						DebuffEngine.applyStun(secondTarget, stunDur)
+						applyUnitStun(ctx, secondTarget, stunDur)
 					end
 				end
 			end
@@ -1411,7 +1636,7 @@ KITS = table.freeze({
 				if hitTarget ~= nil and hitTarget.hp > 0 then
 					local applied, isCrit = hitEnemy(ctx, hitTarget, hitIdx, ctx.baseDamage * mult)
 					if hitTarget.hp > 0 then
-						DebuffEngine.applyStun(hitTarget, stunDur)
+						applyUnitStun(ctx, hitTarget, stunDur)
 					end
 					recordShot(
 						ctx,
@@ -1466,7 +1691,8 @@ KITS = table.freeze({
 				if hitTarget ~= nil and hitTarget.hp > 0 then
 					local applied, isCrit = hitEnemy(ctx, hitTarget, hitIdx, ctx.baseDamage)
 					if hitTarget.hp > 0 then
-						DebuffEngine.applyWounded(
+						applyUnitWounded(
+							ctx,
 							hitTarget,
 							woundedDur,
 							E1_TUNING.basicWoundedStacks,
@@ -1537,7 +1763,7 @@ KITS = table.freeze({
 								end
 							end
 							if enemy.hp > 0 then
-								DebuffEngine.applyWounded(enemy, woundedDur, maxWounded, maxWounded)
+								applyUnitWounded(ctx, enemy, woundedDur, maxWounded, maxWounded)
 							end
 						end
 					end
@@ -1702,7 +1928,7 @@ KITS = table.freeze({
 							brokeAnyShield = true
 						end
 						if ctx.unitInst.level >= 6 and enemy.hp > 0 then
-							DebuffEngine.applyShieldRegenBlock(enemy, 0.5)
+							applyUnitShieldRegenBlock(ctx, enemy, 0.5)
 						end
 					end
 				end
@@ -1714,6 +1940,7 @@ KITS = table.freeze({
 				DebuffEngine.spawnTrackZone(ctx.state, {
 					id = ctx.state.nextZoneId,
 					kind = "EmpFallout",
+					sourceId = ctx.unitId,
 					x = ctx.targetX,
 					z = ctx.targetZ,
 					radius = radius,
@@ -1778,7 +2005,8 @@ KITS = table.freeze({
 							anyCrit = true
 						end
 						if enemy.hp > 0 then
-							DebuffEngine.applyBurn(
+							applyUnitBurn(
+								ctx,
 								enemy,
 								burnDps,
 								GameConfig.BURN_BASE_DURATION,
@@ -1838,7 +2066,8 @@ KITS = table.freeze({
 							anyCrit = true
 						end
 						if enemy.hp > 0 then
-							DebuffEngine.applyBurn(
+							applyUnitBurn(
+								ctx,
 								enemy,
 								burnDps,
 								GameConfig.BURN_BASE_DURATION,
@@ -1858,6 +2087,7 @@ KITS = table.freeze({
 			DebuffEngine.spawnTrackZone(ctx.state, {
 				id = ctx.state.nextZoneId,
 				kind = "ThermalBlanket",
+				sourceId = ctx.unitId,
 				x = ctx.targetX,
 				z = ctx.targetZ,
 				radius = radius,
@@ -1911,7 +2141,7 @@ KITS = table.freeze({
 							anyCrit = true
 						end
 						if enemy.hp > 0 and MatchUtil.sampleRandom01(ctx.rng) < rootChance then
-							DebuffEngine.applyRoot(enemy, rootDur)
+							applyUnitRoot(ctx, enemy, rootDur)
 						end
 					end
 				end
@@ -1965,8 +2195,8 @@ KITS = table.freeze({
 						if enemy.hp > 0 then
 							enemy.totalDistanceTraveled =
 								math.max(0, enemy.totalDistanceTraveled - pushback)
-							DebuffEngine.applyStun(enemy, stunDur)
-							DebuffEngine.applyRoot(enemy, rootDur)
+							applyUnitStun(ctx, enemy, stunDur)
+							applyUnitRoot(ctx, enemy, rootDur)
 						end
 						if isLv12 and enemy.hp > 0 then
 							local pulseDmg, pulseCrit = hitEnemy(
@@ -1981,7 +2211,8 @@ KITS = table.freeze({
 								anyCrit = true
 							end
 							if enemy.hp > 0 and (enemy.isBoss or enemy.isElite == true) then
-								DebuffEngine.applyStun(
+								applyUnitStun(
+									ctx,
 									enemy,
 									E6_TUNING.lv12StaggerStun * (1 + ctx.aura.controlProcBonus)
 								)
@@ -2131,7 +2362,7 @@ KITS = table.freeze({
 							anyCrit = true
 						end
 						if enemy.hp > 0 then
-							DebuffEngine.applyWounded(enemy, L2_TUNING.woundedDuration, 1)
+							applyUnitWounded(ctx, enemy, L2_TUNING.woundedDuration, 1)
 						end
 					end
 				end
@@ -2189,7 +2420,8 @@ KITS = table.freeze({
 								anyCrit = true
 							end
 							if enemy.hp > 0 then
-								DebuffEngine.applyWounded(
+								applyUnitWounded(
+									ctx,
 									enemy,
 									if isBunkerBuster then 9.0 else L2_TUNING.woundedDuration,
 									1
@@ -2301,7 +2533,7 @@ KITS = table.freeze({
 					local rawDmg = ctx.baseDamage * L3_TUNING.boltBaseMult + unshieldedPct
 					local applied, isCrit = hitEnemy(ctx, target, tIdx, rawDmg)
 					if target.hp > 0 then
-						DebuffEngine.applyShieldRegenBlock(target, 4.0)
+						applyUnitShieldRegenBlock(ctx, target, 4.0)
 					end
 					recordShot(
 						ctx,
@@ -2438,8 +2670,9 @@ KITS = table.freeze({
 							anyCrit = true
 						end
 						if enemy.hp > 0 then
-							DebuffEngine.applyAcid(enemy, 4.0, acidDps, 1, critChance, critMult)
-							DebuffEngine.applyBurn(
+							applyUnitAcid(ctx, enemy, 4.0, acidDps, 1, critChance, critMult)
+							applyUnitBurn(
+								ctx,
 								enemy,
 								burnDps,
 								GameConfig.BURN_BASE_DURATION,
@@ -2458,6 +2691,7 @@ KITS = table.freeze({
 			DebuffEngine.spawnTrackZone(ctx.state, {
 				id = ctx.state.nextZoneId,
 				kind = "AcidFire",
+				sourceId = ctx.unitId,
 				x = ctx.targetX,
 				z = ctx.targetZ,
 				radius = L5_TUNING.puddleRadius,
@@ -2516,8 +2750,9 @@ KITS = table.freeze({
 							anyCrit = true
 						end
 						if enemy.hp > 0 then
-							DebuffEngine.applyAcid(enemy, 5.0, acidDps, 2, critChance, critMult)
-							DebuffEngine.applyBurn(
+							applyUnitAcid(ctx, enemy, 5.0, acidDps, 2, critChance, critMult)
+							applyUnitBurn(
+								ctx,
 								enemy,
 								burnDps,
 								4.0,
@@ -2536,6 +2771,7 @@ KITS = table.freeze({
 			DebuffEngine.spawnTrackZone(ctx.state, {
 				id = ctx.state.nextZoneId,
 				kind = "AcidFire",
+				sourceId = ctx.unitId,
 				x = ctx.targetX,
 				z = ctx.targetZ,
 				radius = radius,
@@ -2596,7 +2832,8 @@ KITS = table.freeze({
 									and enemy.debuffs.freezeTimer <= 0
 								then GameConfig.CHILL_FREEZE_THRESHOLD
 								else 1
-							DebuffEngine.applyChill(
+							applyUnitChill(
+								ctx,
 								enemy,
 								L6_TUNING.chillSlow,
 								L6_TUNING.chillDuration * (1 + ctx.aura.controlProcBonus),
@@ -2673,7 +2910,8 @@ KITS = table.freeze({
 									)
 								)
 							else
-								DebuffEngine.applyFreeze(
+								applyUnitFreeze(
+									ctx,
 									enemy,
 									GameConfig.FREEZE_DURATION,
 									shatterDmg,

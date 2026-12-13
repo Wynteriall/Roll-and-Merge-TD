@@ -3,6 +3,7 @@
 -- Freeze Shatter breaks & AoE chains, Burn death-pops, Napalm eruptions, BountyZone payouts, and Boss hooks.
 
 local ChapterLogic = require("../ChapterLogic")
+local CombatTelemetry = require("../CombatTelemetry")
 local EnemyCatalog = require("../EnemyCatalog")
 local EnemyModifiers = require("../EnemyModifiers")
 local GameConfig = require("../GameConfig")
@@ -18,6 +19,7 @@ type EnemyDebuffState = MatchTypes.EnemyDebuffState
 type EnemyState = MatchTypes.EnemyState
 type MatchState = MatchTypes.MatchState
 type RngFn = MatchTypes.RngFn
+type TelemetrySourceId = MatchTypes.TelemetrySourceId
 type UnitDefinition = MatchTypes.UnitDefinition
 type UnitId = MatchTypes.UnitId
 
@@ -28,6 +30,7 @@ export type DamageContext = {
 	damageType: DamageType,
 	result: CombatStepResult,
 	rng: RngFn?,
+	sourceId: TelemetrySourceId?,
 	bossDamageMult: number?,
 	empShieldMult: number?,
 	critChance: number?,
@@ -45,6 +48,7 @@ export type FreezeShatterRequest = {
 	damageMultiplier: number,
 	result: CombatStepResult,
 	rng: RngFn?,
+	sourceId: TelemetrySourceId?,
 	enemyX: { number }?,
 	enemyZ: { number }?,
 	enemyPosCount: number?,
@@ -59,6 +63,7 @@ export type DotDamageRequest = {
 	critMult: number,
 	result: CombatStepResult,
 	rng: RngFn?,
+	sourceId: TelemetrySourceId?,
 	enemyX: { number }?,
 	enemyZ: { number }?,
 	enemyPosCount: number?,
@@ -71,6 +76,7 @@ export type UnitHitRequest = {
 	rawDamage: number,
 	def: UnitDefinition,
 	tileIndex: number?,
+	sourceId: TelemetrySourceId?,
 	breaksFreeze: boolean?,
 	critChanceBonus: number?,
 	critMultBonus: number?,
@@ -94,6 +100,7 @@ export type UnitSplashRequest = {
 	rawDamage: number,
 	def: UnitDefinition,
 	tileIndex: number?,
+	sourceId: TelemetrySourceId?,
 	breaksFreeze: boolean?,
 	result: CombatStepResult,
 	rng: RngFn?,
@@ -118,6 +125,7 @@ local function populateDamageContext(
 	damageType: DamageType,
 	result: CombatStepResult,
 	rng: RngFn?,
+	sourceId: TelemetrySourceId?,
 	bossDamageMult: number?,
 	empShieldMult: number?,
 	critChance: number?,
@@ -136,6 +144,7 @@ local function populateDamageContext(
 			damageType = damageType,
 			result = result,
 			rng = rng,
+			sourceId = sourceId,
 			bossDamageMult = bossDamageMult,
 			empShieldMult = empShieldMult,
 			critChance = critChance,
@@ -153,6 +162,7 @@ local function populateDamageContext(
 	existing.damageType = damageType
 	existing.result = result
 	existing.rng = rng
+	existing.sourceId = sourceId
 	existing.bossDamageMult = bossDamageMult
 	existing.empShieldMult = empShieldMult
 	existing.critChance = critChance
@@ -189,6 +199,7 @@ local function awardContractPayout(
 	local isLv12Bonus = debuffs.contractSourceLevel >= 12 and isHighValue
 	local diceAmount = GameConfig.CONTRACT_MARK_BASE_DICE * (if isLv12Bonus then 2 else 1)
 	state.dice += diceAmount
+	CombatTelemetry.recordEconomy(state.telemetry, "R3_Fixer" :: TelemetrySourceId, 0, diceAmount)
 
 	if isLv12Bonus and MatchUtil.isValidTileIndex(debuffs.contractSourceTileIdx) then
 		local tile = state.tiles[debuffs.contractSourceTileIdx]
@@ -232,10 +243,12 @@ local function spreadBurnOnDeath(
 	local burnPopDamage = debuffs.burnPopDamage
 	local burnPopRadius = debuffs.burnPopRadius
 	local burnPopRefresh = debuffs.burnPopRefresh
+	local burnSourceId: TelemetrySourceId? = debuffs.burnSourceId
 	local hasAcid = debuffs.acidStacks > 0 and debuffs.acidTimer > 0
 	local acidDps = debuffs.acidDps
 	local acidCritChance = debuffs.acidCritChance
 	local acidCritMult = debuffs.acidCritMult
+	local acidSourceId: TelemetrySourceId? = debuffs.acidSourceId
 	local napalmLevel = debuffs.napalmDeathLevel
 	local napalmDamage = debuffs.napalmDeathDamage
 
@@ -262,6 +275,7 @@ local function spreadBurnOnDeath(
 						"Elemental",
 						result,
 						rng,
+						burnSourceId,
 						nil,
 						nil,
 						burnCritChance,
@@ -289,8 +303,17 @@ local function spreadBurnOnDeath(
 						burnPopRadius,
 						napalmLevel,
 						napalmDamage,
-						burnPopRefresh
+						burnPopRefresh,
+						burnSourceId
 					)
+					if spreadDuration > 0 then
+						CombatTelemetry.recordDebuff(
+							state.telemetry,
+							burnSourceId,
+							1,
+							spreadDuration
+						)
+					end
 				end
 			end
 		end
@@ -300,6 +323,11 @@ local function spreadBurnOnDeath(
 	if hasAcid and napalmLevel >= 12 and napalmDamage > 0 then
 		local napalmRadius = 8.0
 		local napalmRadiusSq = napalmRadius * napalmRadius
+		local napalmSource: TelemetrySourceId = (
+			acidSourceId
+			or burnSourceId
+			or "L5_Caustic"
+		) :: TelemetrySourceId
 		for i = 1, #state.enemies do
 			local other = state.enemies[i]
 			if other ~= dyingEnemy and other.hp > 0 then
@@ -315,6 +343,7 @@ local function spreadBurnOnDeath(
 						"Elemental",
 						result,
 						rng,
+						napalmSource,
 						nil,
 						nil,
 						math.max(acidCritChance, burnCritChance),
@@ -328,7 +357,18 @@ local function spreadBurnOnDeath(
 					scratchPopCtxPool[depthIdx] = napalmCtx
 					DamageResolver.applyDamage(napalmCtx)
 					if other.hp > 0 then
-						DebuffRules.applyAcid(other, 4.0, acidDps, 1, acidCritChance, acidCritMult)
+						local resolvedAcidSource: TelemetrySourceId = acidSourceId or napalmSource
+						local resolvedBurnSource: TelemetrySourceId = burnSourceId or napalmSource
+						DebuffRules.applyAcid(
+							other,
+							4.0,
+							acidDps,
+							1,
+							acidCritChance,
+							acidCritMult,
+							resolvedAcidSource
+						)
+						CombatTelemetry.recordDebuff(state.telemetry, resolvedAcidSource, 1, 4.0)
 						DebuffRules.applyBurn(
 							other,
 							burnDps,
@@ -339,8 +379,10 @@ local function spreadBurnOnDeath(
 							burnPopRadius,
 							napalmLevel,
 							napalmDamage,
-							burnPopRefresh
+							burnPopRefresh,
+							resolvedBurnSource
 						)
+						CombatTelemetry.recordDebuff(state.telemetry, resolvedBurnSource, 1, 3.0)
 					end
 				end
 			end
@@ -349,6 +391,7 @@ local function spreadBurnOnDeath(
 		MatchUtil.appendCappedTrackZone(state, {
 			id = state.nextZoneId,
 			kind = "AcidFire",
+			sourceId = napalmSource,
 			x = originX,
 			z = originZ,
 			radius = 6.5,
@@ -377,6 +420,7 @@ function DamageResolver.resolveFreezeShatter(req: FreezeShatterRequest): number
 	local shatterRadius = debuffs.freezeShatterRadius
 	local shatterChillSlow = debuffs.freezeShatterChillSlow
 	local shatterBossPctHp = debuffs.freezeShatterBossPctHp
+	local sourceId: TelemetrySourceId? = req.sourceId or debuffs.freezeSourceId
 
 	debuffs.freezeTimer = 0
 	debuffs.freezeShatterDamage = 0
@@ -385,6 +429,7 @@ function DamageResolver.resolveFreezeShatter(req: FreezeShatterRequest): number
 	debuffs.freezeShatterRadius = 0
 	debuffs.freezeShatterChillSlow = 0
 	debuffs.freezeShatterBossPctHp = 0
+	debuffs.freezeSourceId = nil
 
 	local bossPctBonus = if enemy.isBoss and shatterBossPctHp > 0
 		then enemy.maxHp * shatterBossPctHp
@@ -399,6 +444,7 @@ function DamageResolver.resolveFreezeShatter(req: FreezeShatterRequest): number
 		"Elemental",
 		req.result,
 		req.rng,
+		sourceId,
 		nil,
 		nil,
 		critChance,
@@ -442,6 +488,7 @@ function DamageResolver.resolveFreezeShatter(req: FreezeShatterRequest): number
 						"Elemental",
 						req.result,
 						req.rng,
+						sourceId,
 						nil,
 						nil,
 						critChance,
@@ -466,8 +513,11 @@ function DamageResolver.resolveFreezeShatter(req: FreezeShatterRequest): number
 							critMult,
 							shatterRadius,
 							shatterChillSlow,
-							shatterBossPctHp
+							shatterBossPctHp,
+							nil,
+							sourceId
 						)
+						CombatTelemetry.recordDebuff(req.state.telemetry, sourceId, 1, 3.0)
 					end
 				end
 			end
@@ -524,6 +574,7 @@ function DamageResolver.applyDamage(ctx: DamageContext): (number, boolean)
 	-- Shield absorption (EMP deals empShieldMult to shields; Physical/Elemental deal 1x — zero hard immunities)
 	local wasAlive = enemy.hp > 0
 	local appliedDamage = 0
+	local shieldPart = 0
 	if enemy.shield > 0 then
 		enemy.shieldRegenDelay = GameConfig.OVERCHARGE_SHIELD_REGEN_DELAY
 		local empMult = if ctx.empShieldMult ~= nil
@@ -534,16 +585,30 @@ function DamageResolver.applyDamage(ctx: DamageContext): (number, boolean)
 		if shieldDamage <= enemy.shield then
 			enemy.shield = math.max(0, enemy.shield - shieldDamage)
 			appliedDamage = shieldDamage
+			shieldPart = shieldDamage
 		else
 			local absorbed = enemy.shield
 			local remainingBase = (shieldDamage - absorbed) / shieldMult
 			enemy.shield = 0
 			enemy.hp = math.max(0, enemy.hp - remainingBase)
 			appliedDamage = absorbed + remainingBase
+			shieldPart = absorbed
 		end
 	else
 		enemy.hp = math.max(0, enemy.hp - dmg)
 		appliedDamage = dmg
+	end
+
+	local killedHere = wasAlive and enemy.hp <= 0
+	if ctx.sourceId ~= nil then
+		CombatTelemetry.recordDamage(
+			state.telemetry,
+			ctx.sourceId,
+			appliedDamage,
+			shieldPart,
+			enemy.isBoss or enemy.isBounty == true,
+			killedHere
+		)
 	end
 
 	-- R3_Fixer Contract Mark Boss HP-threshold Dice payout (every 25% Max HP lost while marked)
@@ -570,6 +635,7 @@ function DamageResolver.applyDamage(ctx: DamageContext): (number, boolean)
 				damageMultiplier = GameConfig.EARLY_SHATTER_MULT,
 				result = result,
 				rng = ctx.rng,
+				sourceId = ctx.sourceId or debuffs.freezeSourceId,
 				enemyX = ctx.enemyX,
 				enemyZ = ctx.enemyZ,
 				enemyPosCount = ctx.enemyPosCount,
@@ -583,6 +649,7 @@ function DamageResolver.applyDamage(ctx: DamageContext): (number, boolean)
 			shatterReq.damageMultiplier = GameConfig.EARLY_SHATTER_MULT
 			shatterReq.result = result
 			shatterReq.rng = ctx.rng
+			shatterReq.sourceId = ctx.sourceId or debuffs.freezeSourceId
 			shatterReq.enemyX = ctx.enemyX
 			shatterReq.enemyZ = ctx.enemyZ
 			shatterReq.enemyPosCount = ctx.enemyPosCount
@@ -675,8 +742,16 @@ function DamageResolver.applyDamage(ctx: DamageContext): (number, boolean)
 					local dx = ex - zone.x
 					local dz = ez - zone.z
 					if (dx * dx + dz * dz) <= (zone.radius * zone.radius) then
-						state.gold += zone.bonusGold or 0
-						state.dice += zone.bonusDice or 0
+						local bonusGold = zone.bonusGold or 0
+						local bonusDice = zone.bonusDice or 0
+						state.gold += bonusGold
+						state.dice += bonusDice
+						CombatTelemetry.recordEconomy(
+							state.telemetry,
+							zone.sourceId or ("Avatar_Broker" :: TelemetrySourceId),
+							bonusGold,
+							bonusDice
+						)
 						break
 					end
 				end
@@ -723,6 +798,7 @@ function DamageResolver.applyDotDamage(req: DotDamageRequest): (number, boolean)
 		"Elemental",
 		req.result,
 		req.rng,
+		req.sourceId,
 		nil,
 		nil,
 		req.critChance,
@@ -767,6 +843,7 @@ function DamageResolver.applyUnitHit(req: UnitHitRequest): (number, boolean)
 		critChance = math.min(GameConfig.MAX_CRIT_CHANCE, math.max(0, critChance))
 	end
 
+	local sourceId: TelemetrySourceId = req.sourceId or def.id
 	local ctx = populateDamageContext(
 		scratchHitCtx,
 		state,
@@ -775,6 +852,7 @@ function DamageResolver.applyUnitHit(req: UnitHitRequest): (number, boolean)
 		def.damageType,
 		req.result,
 		req.rng,
+		sourceId,
 		bossMult,
 		def.empShieldMult,
 		critChance,
@@ -796,6 +874,7 @@ function DamageResolver.applyUnitSplash(req: UnitSplashRequest): (number, boolea
 	local anyCrit = false
 	local enemyCount = math.min(#state.enemies, req.enemyPosCount)
 	local breaksFreeze = req.breaksFreeze == true
+	local sourceId: TelemetrySourceId = req.sourceId or req.def.id
 	for eIdx = 1, enemyCount do
 		local enemy = state.enemies[eIdx]
 		if enemy.hp > 0 then
@@ -811,6 +890,7 @@ function DamageResolver.applyUnitSplash(req: UnitSplashRequest): (number, boolea
 						rawDamage = req.rawDamage,
 						def = req.def,
 						tileIndex = req.tileIndex,
+						sourceId = sourceId,
 						breaksFreeze = breaksFreeze,
 						critChanceBonus = nil,
 						critMultBonus = nil,
@@ -830,6 +910,7 @@ function DamageResolver.applyUnitSplash(req: UnitSplashRequest): (number, boolea
 					hitReq.rawDamage = req.rawDamage
 					hitReq.def = req.def
 					hitReq.tileIndex = req.tileIndex
+					hitReq.sourceId = sourceId
 					hitReq.breaksFreeze = breaksFreeze
 					hitReq.critChanceBonus = nil
 					hitReq.critMultBonus = nil

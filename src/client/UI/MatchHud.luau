@@ -4,11 +4,15 @@
 
 local Vide = require("@game/ReplicatedStorage/Packages/Vide")
 local Theme = require("@game/ReplicatedStorage/Shared/Devkit/Theme")
+local CombatTelemetry = require("@game/ReplicatedStorage/Shared/Modules/CombatTelemetry")
+local MatchTypes = require("@game/ReplicatedStorage/Shared/Modules/MatchTypes")
 local MatchViewCodec = require("@game/ReplicatedStorage/Shared/Modules/MatchViewCodec")
 local PlayerSettings = require("@game/ReplicatedStorage/Shared/Modules/PlayerSettings")
+local BattleStatsDrawer = require("./BattleStatsDrawer")
 local BossWarningBanner = require("./BossWarningBanner")
 local BottomControlsBar = require("./BottomControlsBar")
 local BountyMissionBar = require("./BountyMissionBar")
+local HudHelpers = require("./HudHelpers")
 local MatchEndOverlay = require("./MatchEndOverlay")
 local PostBossDraftModal = require("./PostBossDraftModal")
 local SelectedTileBar = require("./SelectedTileBar")
@@ -20,9 +24,13 @@ type MatchView = MatchViewCodec.MatchView
 type MatchActionSink = MatchViewCodec.MatchActionSink
 type PlayerSettingsData = PlayerSettings.PlayerSettingsData
 type SettingsActionSink = PlayerSettings.SettingsActionSink
+type TelemetryBoardScope = MatchTypes.TelemetryBoardScope
+type TelemetrySnapshotView = MatchTypes.TelemetrySnapshotView
+type TelemetryWindowId = MatchTypes.TelemetryWindowId
 
 export type MatchHudProps = {
 	matchState: () -> MatchView,
+	telemetry: (() -> TelemetrySnapshotView)?,
 	selectedTile: () -> number?,
 	avatarMoveMode: () -> boolean,
 	settings: () -> PlayerSettingsData,
@@ -33,12 +41,20 @@ export type MatchHudProps = {
 	settingsActions: SettingsActionSink,
 }
 
+local EMPTY_TELEMETRY = table.freeze(CombatTelemetry.createEmptySnapshot("FullMatch", "Mine"))
 local create = Vide.create
 
 local function MatchHud(props: MatchHudProps): Frame
 	local upgradesOpen = Vide.source(false)
+	local telemetryOpen = Vide.source(false)
+	local telemetryWindow = HudHelpers.createWindowSource("FullMatch")
+	local telemetryScope = HudHelpers.createScopeSource("Mine")
 	local matchActions = props.matchActions
 	local settingsActions = props.settingsActions
+
+	local function readTelemetry(): TelemetrySnapshotView
+		return if props.telemetry ~= nil then props.telemetry() else EMPTY_TELEMETRY
+	end
 
 	return create("Frame")({
 		Name = "MatchHudRoot",
@@ -55,6 +71,32 @@ local function MatchHud(props: MatchHudProps): Frame
 			fpsPingText = props.fpsPingText,
 			onToggleSettings = settingsActions.toggleOpen,
 			onReturnToLobby = matchActions.returnToLobby,
+		}),
+
+		BattleStatsDrawer({
+			telemetry = readTelemetry,
+			settings = props.settings,
+			isOpen = function()
+				return telemetryOpen() and props.matchState().status == "Active"
+			end,
+			onToggleOpen = function()
+				local nextOpen = not telemetryOpen()
+				telemetryOpen(nextOpen)
+				if matchActions.setTelemetrySubscription ~= nil then
+					matchActions.setTelemetrySubscription(
+						nextOpen,
+						telemetryWindow(),
+						telemetryScope()
+					)
+				end
+			end,
+			onSelectWindow = function(windowId: TelemetryWindowId, scope: TelemetryBoardScope)
+				telemetryWindow(windowId)
+				telemetryScope(scope)
+				if matchActions.setTelemetrySubscription ~= nil then
+					matchActions.setTelemetrySubscription(telemetryOpen(), windowId, scope)
+				end
+			end,
 		}),
 
 		BossWarningBanner({
@@ -124,7 +166,11 @@ local function MatchHud(props: MatchHudProps): Frame
 		MatchEndOverlay({
 			matchState = props.matchState,
 			settings = props.settings,
-			onRestart = matchActions.restartMatch,
+			telemetry = readTelemetry,
+			onRestart = function()
+				telemetryOpen(false)
+				matchActions.restartMatch()
+			end,
 			onReturnToHq = matchActions.returnToLobby,
 		}),
 

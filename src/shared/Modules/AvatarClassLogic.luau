@@ -2,6 +2,7 @@
 -- Pure deterministic Active Player Avatar positioning (off-track 6x3 grid),
 -- Tile Captain passive auras, and Track Disruptor starter Class Active Skills.
 
+local CombatTelemetry = require("./CombatTelemetry")
 local GameConfig = require("./GameConfig")
 local DebuffRules = require("./MatchInternal/DebuffRules")
 local MatchUtil = require("./MatchInternal/MatchUtil")
@@ -12,6 +13,7 @@ type MatchState = MatchTypes.MatchState
 type ActionResult = MatchTypes.ActionResult
 type ClassId = MatchTypes.ClassId
 type EnemyState = MatchTypes.EnemyState
+type TelemetrySourceId = MatchTypes.TelemetrySourceId
 
 local AvatarClassLogic = {}
 
@@ -125,17 +127,28 @@ function AvatarClassLogic.castActiveSkill(state: MatchState): ActionResult
 
 	local classId: ClassId = state.avatarClassId
 	local classDef = GameConfig.getClassDef(classId)
+	local sourceId: TelemetrySourceId = CombatTelemetry.getClassSourceId(classId)
 	state.avatarSkillCooldown = classDef.cooldownSeconds
 	state.avatarSkillCooldownMax = classDef.cooldownSeconds
+	CombatTelemetry.recordSkillCast(state.telemetry, sourceId)
 
 	if classId == "Tactician" then
+		local rootHits = 0
+		local rootDurationTotal = 0
 		for i = 1, #state.enemies do
 			local enemy = state.enemies[i]
 			if enemy.hp > 0 then
 				enemy.totalDistanceTraveled =
 					math.max(0, enemy.totalDistanceTraveled - GameConfig.TACTICIAN_PUSHBACK_STUDS)
-				DebuffRules.applyRoot(enemy, GameConfig.TACTICIAN_ROOT_DURATION)
+				local appliedRoot = DebuffRules.applyRoot(enemy, GameConfig.TACTICIAN_ROOT_DURATION)
+				if appliedRoot > 0 then
+					rootHits += 1
+					rootDurationTotal += appliedRoot
+				end
 			end
+		end
+		if rootHits > 0 then
+			CombatTelemetry.recordDebuff(state.telemetry, sourceId, rootHits, rootDurationTotal)
 		end
 	elseif classId == "Breaker" then
 		-- Target highest-priority Boss/Mini-Boss/Bounty, else strongest alive enemy
@@ -156,11 +169,25 @@ function AvatarClassLogic.castActiveSkill(state: MatchState): ActionResult
 				local crack = bestTarget.shield * GameConfig.BREAKER_SHIELD_CRACK_RATIO
 				bestTarget.shield = math.max(0, bestTarget.shield - crack)
 				bestTarget.shieldRegenDelay = GameConfig.OVERCHARGE_SHIELD_REGEN_DELAY
+				CombatTelemetry.recordDamage(
+					state.telemetry,
+					sourceId,
+					crack,
+					crack,
+					bestTarget.isBoss or bestTarget.isBounty == true,
+					false
+				)
 			end
 			DebuffRules.applyWounded(
 				bestTarget,
 				GameConfig.BREAKER_WOUNDED_DURATION,
 				GameConfig.BREAKER_WOUNDED_STACKS
+			)
+			CombatTelemetry.recordDebuff(
+				state.telemetry,
+				sourceId,
+				1,
+				GameConfig.BREAKER_WOUNDED_DURATION
 			)
 		end
 	else
@@ -169,6 +196,7 @@ function AvatarClassLogic.castActiveSkill(state: MatchState): ActionResult
 		table.insert(state.trackZones, {
 			id = state.nextZoneId,
 			kind = "BountyZone",
+			sourceId = sourceId,
 			x = zx,
 			z = zz,
 			radius = GameConfig.BROKER_ZONE_RADIUS,
@@ -179,6 +207,7 @@ function AvatarClassLogic.castActiveSkill(state: MatchState): ActionResult
 			bonusDice = GameConfig.BROKER_ZONE_BONUS_DICE,
 		})
 		state.nextZoneId += 1
+		CombatTelemetry.recordAuraUptime(state.telemetry, sourceId, GameConfig.BROKER_ZONE_DURATION)
 	end
 
 	return { ok = true }

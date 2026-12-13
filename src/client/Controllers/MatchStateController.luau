@@ -10,6 +10,7 @@ local Trove = require("@game/ReplicatedStorage/Packages/Trove")
 local StudioBridge = require("@game/ReplicatedStorage/Shared/Devkit/StudioBridge")
 local NetClient = require("@game/ReplicatedStorage/Shared/Generated/Net/Client")
 local NetTypes = require("@game/ReplicatedStorage/Shared/Generated/Net/Types")
+local CombatTelemetry = require("@game/ReplicatedStorage/Shared/Modules/CombatTelemetry")
 local MatchTypes = require("@game/ReplicatedStorage/Shared/Modules/MatchTypes")
 local MatchViewCodec = require("@game/ReplicatedStorage/Shared/Modules/MatchViewCodec")
 
@@ -19,6 +20,9 @@ type UpgradeTrack = MatchTypes.UpgradeTrack
 type DamageType = MatchTypes.DamageType
 type AttackShape = MatchTypes.AttackShape
 type CoreEnemyId = MatchTypes.CoreEnemyId
+type TelemetryBoardScope = MatchTypes.TelemetryBoardScope
+type TelemetrySnapshotView = MatchTypes.TelemetrySnapshotView
+type TelemetryWindowId = MatchTypes.TelemetryWindowId
 type MatchView = MatchViewCodec.MatchView
 
 export type ClientEnemyView = {
@@ -54,6 +58,8 @@ local controllerTrove = Trove.new()
 local started = false
 
 MatchStateController.matchStateAtom = Charm.atom(MatchViewCodec.createDefaultView())
+MatchStateController.telemetryAtom =
+	Charm.atom(CombatTelemetry.createEmptySnapshot("FullMatch", "Mine"))
 MatchStateController.selectedTileAtom = Charm.atom(nil :: number?)
 MatchStateController.avatarMoveModeAtom = Charm.atom(false)
 MatchStateController.draggingFromTileAtom = Charm.atom(nil :: number?)
@@ -72,6 +78,7 @@ local function resetLocalMatchState(): ()
 	MatchStateController.draggingFromTileAtom(nil)
 	MatchStateController.hoveredDragTargetAtom(nil)
 	MatchStateController.matchStateAtom(MatchViewCodec.createDefaultView())
+	MatchStateController.telemetryAtom(CombatTelemetry.createEmptySnapshot("FullMatch", "Mine"))
 end
 
 local function applySnapshot(payload: NetTypes.MatchSnapshotPayload): ()
@@ -88,6 +95,13 @@ local function applySnapshot(payload: NetTypes.MatchSnapshotPayload): ()
 			MatchStateController.selectedTileAtom(nil)
 		end
 	end
+end
+
+local function applyTelemetrySnapshot(payload: NetTypes.TelemetrySnapshotPayload): ()
+	if not SessionController.isMatchMode() then
+		return
+	end
+	MatchStateController.telemetryAtom(CombatTelemetry.decodeSnapshot(payload))
 end
 
 local function applyEnemyFrame(payload: NetTypes.EnemyFramePayload): ()
@@ -206,7 +220,22 @@ end
 function MatchStateController.restartMatch(): ()
 	MatchStateController.selectedTileAtom(nil)
 	MatchStateController.setDragState(nil, nil)
+	MatchStateController.telemetryAtom(CombatTelemetry.createEmptySnapshot("FullMatch", "Mine"))
 	NetClient.RestartMatch.Fire()
+end
+
+function MatchStateController.setTelemetrySubscription(
+	subscribed: boolean,
+	window: TelemetryWindowId?,
+	scope: TelemetryBoardScope?
+): ()
+	local resolvedWindow: TelemetryWindowId = window or "FullMatch"
+	local resolvedScope: TelemetryBoardScope = scope or "Mine"
+	NetClient.SetTelemetrySubscription.Fire({
+		Subscribed = subscribed,
+		Window = resolvedWindow,
+		Scope = resolvedScope,
+	})
 end
 
 function MatchStateController.Init(_registry: { [string]: any }): ()
@@ -221,6 +250,7 @@ function MatchStateController.Start(): ()
 
 	controllerTrove:Add(NetClient.MatchSnapshot.On(applySnapshot))
 	controllerTrove:Add(NetClient.EnemyFrame.On(applyEnemyFrame))
+	controllerTrove:Add(NetClient.TelemetrySnapshot.On(applyTelemetrySnapshot))
 	controllerTrove:Add(NetClient.ShotBatch.On(function(payload: NetTypes.ShotBatchPayload)
 		if not SessionController.isMatchMode() then
 			return
@@ -265,6 +295,9 @@ if __STUDIO_DEV__ ~= false and RunService:IsStudio() then
 		getSnapshot = function(): MatchView
 			return MatchStateController.matchStateAtom()
 		end,
+		getTelemetry = function(): TelemetrySnapshotView
+			return MatchStateController.telemetryAtom()
+		end,
 		getSelectedTile = function(): number?
 			return MatchStateController.selectedTileAtom()
 		end,
@@ -279,6 +312,7 @@ if __STUDIO_DEV__ ~= false and RunService:IsStudio() then
 		triggerBounty = MatchStateController.triggerBounty,
 		moveAvatar = MatchStateController.moveAvatar,
 		castAvatarSkill = MatchStateController.castAvatarSkill,
+		setTelemetrySubscription = MatchStateController.setTelemetrySubscription,
 		restartMatch = MatchStateController.restartMatch,
 	})
 end

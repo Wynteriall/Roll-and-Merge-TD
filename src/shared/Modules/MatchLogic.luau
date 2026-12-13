@@ -1,6 +1,7 @@
 --!strict
 -- Pure, Roblox-independent board, economy, and upgrade simulation for Roll & Merge TD.
 
+local CombatTelemetry = require("./CombatTelemetry")
 local EnemyModifiers = require("./EnemyModifiers")
 local GameConfig = require("./GameConfig")
 local MatchUtil = require("./MatchInternal/MatchUtil")
@@ -263,6 +264,7 @@ function MatchLogic.createInitialState(
 		},
 		tiles = tiles,
 		tileAuras = createEmptyTileAuras(),
+		tileAuraRecipientCounts = table.create(GameConfig.GRID_SIZE, 0),
 		tileSurges = {},
 		tileSilences = {},
 		tileSlows = {},
@@ -270,6 +272,7 @@ function MatchLogic.createInitialState(
 		aurasDirty = true,
 		trackZones = {},
 		enemies = {},
+		telemetry = CombatTelemetry.createState(),
 	}
 end
 

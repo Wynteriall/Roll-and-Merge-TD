@@ -146,6 +146,65 @@ export type PostBossDraftState = {
 
 export type BoardSide = "Active" | "Dormant"
 
+export type TelemetryWindowId = "CurrentWave" | "CurrentBoss" | "FullMatch"
+export type TelemetryRoleTab = "Damage" | "BossShield" | "SupportControl" | "EconomyUtility"
+export type TelemetryBoardScope = "Mine" | "Teammate" | "Combined"
+export type TelemetrySourceId = UnitId | "Avatar_Tactician" | "Avatar_Breaker" | "Avatar_Broker"
+
+export type UnitTelemetryCounters = {
+	sourceId: TelemetrySourceId,
+	totalDamage: number,
+	bossDamage: number,
+	shieldDamage: number,
+	debuffHits: number,
+	debuffUptimeSeconds: number,
+	energyGranted: number,
+	auraUptimeSeconds: number,
+	goldGenerated: number,
+	diceGenerated: number,
+	kills: number,
+	skillCasts: number,
+}
+
+export type TelemetryWindowBucket = {
+	elapsedSeconds: number,
+	sourceIds: { TelemetrySourceId },
+	entries: { [TelemetrySourceId]: UnitTelemetryCounters },
+}
+
+export type TelemetryState = {
+	fullMatch: TelemetryWindowBucket,
+	currentWave: TelemetryWindowBucket,
+	currentBoss: TelemetryWindowBucket,
+	bossWindowActive: boolean,
+	lastWaveNumber: number,
+}
+
+export type TelemetryEntryView = {
+	sourceId: TelemetrySourceId,
+	totalDamage: number,
+	dps: number,
+	damageSharePct: number,
+	bossDamage: number,
+	shieldDamage: number,
+	debuffHits: number,
+	debuffUptimeSeconds: number,
+	energyGranted: number,
+	auraUptimeSeconds: number,
+	goldGenerated: number,
+	diceGenerated: number,
+	kills: number,
+	skillCasts: number,
+}
+
+export type TelemetrySnapshotView = {
+	window: TelemetryWindowId,
+	scope: TelemetryBoardScope,
+	elapsedSeconds: number,
+	totalDamage: number,
+	entries: { TelemetryEntryView },
+}
+
 export type RgbColor = {
 	r: number,
 	g: number,
@@ -293,6 +352,7 @@ export type TrackZoneKind =
 export type TrackZoneState = {
 	id: number,
 	kind: TrackZoneKind,
+	sourceId: TelemetrySourceId?,
 	x: number,
 	z: number,
 	radius: number,
@@ -360,11 +420,13 @@ export type EnemyDebuffState = {
 	freezeShatterRadius: number,
 	freezeShatterChillSlow: number,
 	freezeShatterBossPctHp: number,
+	freezeSourceId: TelemetrySourceId?,
 	acidStacks: number,
 	acidDps: number,
 	acidCritChance: number,
 	acidCritMult: number,
 	acidTimer: number,
+	acidSourceId: TelemetrySourceId?,
 	burnDps: number,
 	burnCritChance: number,
 	burnCritMult: number,
@@ -374,6 +436,7 @@ export type EnemyDebuffState = {
 	burnPopRefresh: number,
 	napalmDeathLevel: number,
 	napalmDeathDamage: number,
+	burnSourceId: TelemetrySourceId?,
 	contractTimer: number,
 	contractDamageAmp: number,
 	contractSourceLevel: number,
@@ -498,6 +561,7 @@ export type MatchState = {
 	upgrades: UpgradeLevels,
 	tiles: { [number]: TileState? },
 	tileAuras: { [number]: TileAuraStats },
+	tileAuraRecipientCounts: { [number]: number },
 	tileSurges: { [number]: TileSurgeState? },
 	tileSilences: { [number]: number? },
 	tileSlows: { [number]: TileSlowState? },
@@ -505,6 +569,7 @@ export type MatchState = {
 	aurasDirty: boolean,
 	trackZones: { TrackZoneState },
 	enemies: { EnemyState },
+	telemetry: TelemetryState,
 }
 
 export type ActionResult = {

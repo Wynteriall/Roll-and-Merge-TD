@@ -37,6 +37,7 @@ local MATCH_ACTIONS: MatchViewCodec.MatchActionSink = table.freeze({
 	toggleAvatarMoveMode = MatchStateController.toggleAvatarMoveMode,
 	restartMatch = MatchStateController.restartMatch,
 	returnToLobby = SessionController.requestReturnToLobby,
+	setTelemetrySubscription = MatchStateController.setTelemetrySubscription,
 })
 
 local SETTINGS_ACTIONS: PlayerSettings.SettingsActionSink = table.freeze({
@@ -174,6 +175,7 @@ function HudController.Start(): ()
 
 	local unmount = Vide.mount(function()
 		local matchState = VideCharm.useAtom(MatchStateController.matchStateAtom)
+		local telemetry = VideCharm.useAtom(MatchStateController.telemetryAtom)
 		local selectedTile = VideCharm.useAtom(MatchStateController.selectedTileAtom)
 		local avatarMoveMode = VideCharm.useAtom(MatchStateController.avatarMoveModeAtom)
 		local settings = VideCharm.useAtom(SettingsController.settingsAtom)
@@ -189,6 +191,7 @@ function HudController.Start(): ()
 
 		return MatchHud({
 			matchState = matchState,
+			telemetry = telemetry,
 			selectedTile = selectedTile,
 			avatarMoveMode = avatarMoveMode,
 			settings = settings,

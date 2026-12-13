@@ -4,6 +4,7 @@
 
 local BountyMissionLogic = require("../BountyMissionLogic")
 local ChapterLogic = require("../ChapterLogic")
+local CombatTelemetry = require("../CombatTelemetry")
 local EnemyCatalog = require("../EnemyCatalog")
 local EnemyModifiers = require("../EnemyModifiers")
 local GameConfig = require("../GameConfig")
@@ -22,6 +23,10 @@ local function spawnOneEnemy(state: MatchState, waveCfg: ChapterLogic.ResolvedWa
 	local params =
 		ChapterLogic.planWaveEnemySpawn(state, state.wave, state.spawnedInWave, totalSpawns)
 	local enemy = EnemyFactory.spawnEnemy(state, params)
+
+	if enemy.isMiniBoss or enemy.isChapterBoss then
+		CombatTelemetry.beginBossEncounter(state.telemetry)
+	end
 
 	if enemy.isChapterBoss then
 		local primaryTrait: MatchTypes.BossArchetype = enemy.bossArchetype
@@ -104,6 +109,7 @@ function WaveDirector.stepWavesAndSpawns(
 		state.nextWaveCountdown -= dt
 		if state.nextWaveCountdown <= 0 then
 			state.wave += 1
+			CombatTelemetry.beginWave(state.telemetry, state.wave)
 			if state.pendingDraft == nil and state.activeBossEnemyId == nil then
 				ChapterLogic.syncChapterForecast(state, state.wave)
 			end

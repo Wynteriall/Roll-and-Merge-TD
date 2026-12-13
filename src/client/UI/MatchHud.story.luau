@@ -1,6 +1,7 @@
 --!strict
 
 local Vide = require("@game/ReplicatedStorage/Packages/Vide")
+local CombatTelemetry = require("@game/ReplicatedStorage/Shared/Modules/CombatTelemetry")
 local MatchViewCodec = require("@game/ReplicatedStorage/Shared/Modules/MatchViewCodec")
 local PlayerSettings = require("@game/ReplicatedStorage/Shared/Modules/PlayerSettings")
 local HudHelpers = require("./HudHelpers")
@@ -17,6 +18,7 @@ return {
 	story = function(props: { controls: { [string]: any } })
 		local settingsSource = Vide.source(PlayerSettings.createDefault())
 		local localOpen = Vide.source(false)
+		local telemetrySource = Vide.source(CombatTelemetry.createMockSnapshot("FullMatch", "Mine"))
 		local stateDerived = Vide.derive(function()
 			local mock = MatchViewCodec.createMockView()
 			if HudHelpers.readControl(props.controls.won, false) then
@@ -54,6 +56,9 @@ return {
 			end,
 			restartMatch = function() end,
 			returnToLobby = function() end,
+			setTelemetrySubscription = function(_subscribed, windowId, scope)
+				telemetrySource(CombatTelemetry.createMockSnapshot(windowId or "FullMatch", scope))
+			end,
 		}
 		local settingsActions: PlayerSettings.SettingsActionSink = {
 			toggleOpen = function()
@@ -81,6 +86,7 @@ return {
 		}
 		return MatchHud({
 			matchState = stateDerived,
+			telemetry = telemetrySource,
 			selectedTile = selectedDerived,
 			avatarMoveMode = avatarMoveModeSource,
 			settings = settingsSource,

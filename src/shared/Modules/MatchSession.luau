@@ -6,6 +6,7 @@ local AvatarClassLogic = require("./AvatarClassLogic")
 local BountyMissionLogic = require("./BountyMissionLogic")
 local ChapterLogic = require("./ChapterLogic")
 local CombatLogic = require("./CombatLogic")
+local CombatTelemetry = require("./CombatTelemetry")
 local EnemyCatalog = require("./EnemyCatalog")
 local MatchLogic = require("./MatchLogic")
 local MatchRewards = require("./MatchRewards")
@@ -24,6 +25,9 @@ type MatchState = MatchTypes.MatchState
 type MatchStatus = MatchTypes.MatchStatus
 type RngFn = MatchTypes.RngFn
 type ShotEvent = MatchTypes.ShotEvent
+type TelemetryBoardScope = MatchTypes.TelemetryBoardScope
+type TelemetrySnapshotNetPayload = CombatTelemetry.TelemetrySnapshotNetPayload
+type TelemetryWindowId = MatchTypes.TelemetryWindowId
 type UnitId = MatchTypes.UnitId
 type UpgradeTrack = MatchTypes.UpgradeTrack
 
@@ -35,6 +39,7 @@ export type SessionConfig = {
 	doubleRewards: boolean?,
 	snapshotSyncInterval: number?,
 	enemySyncInterval: number?,
+	telemetrySyncInterval: number?,
 	enemyCurve: EnemyScalingCurve?,
 	activeModifiers: EnemyModifierConfig?,
 }
@@ -50,6 +55,12 @@ export type MatchCommand =
 	| { kind: "TriggerBounty" }
 	| { kind: "MoveAvatar", tileIndex: number }
 	| { kind: "CastAvatarSkill" }
+	| {
+		kind: "SetTelemetrySubscription",
+		enabled: boolean,
+		window: TelemetryWindowId?,
+		scope: TelemetryBoardScope?,
+	}
 	| { kind: "RestartMatch", classId: ClassId? }
 
 export type TileSnapshot = MatchViewCodec.TileSnapshot
@@ -79,6 +90,7 @@ export type DispatchOutput = {
 	result: ActionResult,
 	snapshotDirty: boolean,
 	enemiesDirty: boolean,
+	telemetryDirty: boolean,
 	shots: { ShotEvent },
 	rewardsToCredit: MatchRewardBreakdown?,
 	newlyCompletedMissions: { string },
@@ -89,6 +101,7 @@ export type StepOutput = {
 	gainedDice: number,
 	snapshotDirty: boolean,
 	enemiesDirty: boolean,
+	telemetryDirty: boolean,
 	shots: { ShotEvent },
 	rewardsToCredit: MatchRewardBreakdown?,
 	newlyCompletedMissions: { string },
@@ -122,10 +135,15 @@ export type Session = {
 	_doubleRewards: boolean,
 	_snapshotSyncInterval: number,
 	_enemySyncInterval: number,
+	_telemetrySyncInterval: number,
 	_enemyCurve: EnemyScalingCurve?,
 	_activeModifiers: EnemyModifierConfig?,
 	_snapshotAccum: number,
 	_enemyAccum: number,
+	_telemetryAccum: number,
+	_telemetrySubscribed: boolean,
+	_telemetryWindow: TelemetryWindowId,
+	_telemetryScope: TelemetryBoardScope,
 	_lastEnemyCount: number,
 	_lastTrackZoneCount: number,
 	_lastSilencedMask: number,
@@ -136,6 +154,7 @@ export type Session = {
 
 local DEFAULT_SNAPSHOT_SYNC_INTERVAL = 0.1
 local DEFAULT_ENEMY_SYNC_INTERVAL = 1 / 15
+local DEFAULT_TELEMETRY_SYNC_INTERVAL = 1.0
 local EMPTY_SHOTS: { ShotEvent } = table.freeze({}) :: { ShotEvent }
 local EMPTY_MISSIONS: { string } = table.freeze({}) :: { string }
 
@@ -151,6 +170,9 @@ function MatchSession.create(config: SessionConfig?): Session
 	local enemyInterval = if config ~= nil and config.enemySyncInterval ~= nil
 		then config.enemySyncInterval
 		else DEFAULT_ENEMY_SYNC_INTERVAL
+	local telemetryInterval = if config ~= nil and config.telemetrySyncInterval ~= nil
+		then config.telemetrySyncInterval
+		else DEFAULT_TELEMETRY_SYNC_INTERVAL
 	local enemyCurve: EnemyScalingCurve? = if config ~= nil then config.enemyCurve else nil
 	local activeModifiers: EnemyModifierConfig? = if config ~= nil
 		then config.activeModifiers
@@ -162,10 +184,15 @@ function MatchSession.create(config: SessionConfig?): Session
 		_doubleRewards = doubleRewards,
 		_snapshotSyncInterval = snapshotInterval,
 		_enemySyncInterval = enemyInterval,
+		_telemetrySyncInterval = telemetryInterval,
 		_enemyCurve = enemyCurve,
 		_activeModifiers = activeModifiers,
 		_snapshotAccum = 0,
 		_enemyAccum = 0,
+		_telemetryAccum = 0,
+		_telemetrySubscribed = false,
+		_telemetryWindow = "FullMatch",
+		_telemetryScope = "Mine",
 		_lastEnemyCount = 0,
 		_lastTrackZoneCount = 0,
 		_lastSilencedMask = 0,
@@ -188,6 +215,8 @@ function MatchSession.dispatch(session: Session, command: MatchCommand): Dispatc
 		)
 		session._snapshotAccum = 0
 		session._enemyAccum = 0
+		session._telemetryAccum = 0
+		session._telemetrySubscribed = false
 		session._lastEnemyCount = 0
 		session._lastTrackZoneCount = 0
 		session._lastSilencedMask = 0
@@ -198,6 +227,33 @@ function MatchSession.dispatch(session: Session, command: MatchCommand): Dispatc
 			result = { ok = true },
 			snapshotDirty = true,
 			enemiesDirty = true,
+			telemetryDirty = false,
+			shots = EMPTY_SHOTS,
+			rewardsToCredit = nil,
+			newlyCompletedMissions = EMPTY_MISSIONS,
+		}
+	end
+
+	if kind == "SetTelemetrySubscription" then
+		local cmd = command :: {
+			kind: "SetTelemetrySubscription",
+			enabled: boolean,
+			window: TelemetryWindowId?,
+			scope: TelemetryBoardScope?,
+		}
+		session._telemetrySubscribed = cmd.enabled
+		if cmd.window ~= nil then
+			session._telemetryWindow = cmd.window
+		end
+		if cmd.scope ~= nil then
+			session._telemetryScope = cmd.scope
+		end
+		session._telemetryAccum = 0
+		return {
+			result = { ok = true },
+			snapshotDirty = false,
+			enemiesDirty = false,
+			telemetryDirty = cmd.enabled,
 			shots = EMPTY_SHOTS,
 			rewardsToCredit = nil,
 			newlyCompletedMissions = EMPTY_MISSIONS,
@@ -280,6 +336,7 @@ function MatchSession.dispatch(session: Session, command: MatchCommand): Dispatc
 		result = res,
 		snapshotDirty = snapshotDirty,
 		enemiesDirty = enemiesDirty,
+		telemetryDirty = false,
 		shots = EMPTY_SHOTS,
 		rewardsToCredit = nil,
 		newlyCompletedMissions = newlyCompletedMissions,
@@ -294,6 +351,7 @@ function MatchSession.step(session: Session, dt: number): StepOutput
 			gainedDice = 0,
 			snapshotDirty = false,
 			enemiesDirty = false,
+			telemetryDirty = false,
 			shots = EMPTY_SHOTS,
 			rewardsToCredit = nil,
 			newlyCompletedMissions = EMPTY_MISSIONS,
@@ -317,6 +375,18 @@ function MatchSession.step(session: Session, dt: number): StepOutput
 		session._rewardsCredited = true
 		rewardsToCredit =
 			MatchRewards.calculateRewards(state.status, state.wave, session._doubleRewards)
+	end
+
+	local telemetryDirty = false
+	if stepResult.wonNow or stepResult.lostNow then
+		telemetryDirty = true
+		session._telemetryAccum = 0
+	elseif session._telemetrySubscribed then
+		session._telemetryAccum += dt
+		if session._telemetryAccum >= session._telemetrySyncInterval then
+			session._telemetryAccum = 0
+			telemetryDirty = true
+		end
 	end
 
 	local enemyCount = #state.enemies
@@ -365,6 +435,7 @@ function MatchSession.step(session: Session, dt: number): StepOutput
 		gainedDice = gainedDice,
 		snapshotDirty = snapshotDirty,
 		enemiesDirty = enemiesDirty,
+		telemetryDirty = telemetryDirty,
 		shots = stepResult.shots,
 		rewardsToCredit = rewardsToCredit,
 		newlyCompletedMissions = newlyCompletedMissions,
@@ -380,6 +451,25 @@ function MatchSession.getSnapshot(session: Session): MatchSnapshot
 	session._lastSlowedMask = slwMask
 	session._lastTelegraphedMask = telMask
 	return MatchViewCodec.encodeSnapshot(state)
+end
+
+function MatchSession.getTelemetrySnapshot(
+	session: Session,
+	windowOverride: TelemetryWindowId?,
+	scopeOverride: TelemetryBoardScope?
+): TelemetrySnapshotNetPayload
+	local state = session._state
+	local resolvedWindow: TelemetryWindowId
+	if windowOverride ~= nil then
+		resolvedWindow = windowOverride
+	elseif state.status == "Won" or state.status == "Lost" then
+		resolvedWindow = "FullMatch"
+	else
+		resolvedWindow = session._telemetryWindow
+	end
+	local resolvedScope: TelemetryBoardScope = scopeOverride or session._telemetryScope
+	local view = CombatTelemetry.buildSnapshot(state.telemetry, resolvedWindow, resolvedScope)
+	return CombatTelemetry.encodeSnapshot(view)
 end
 
 function MatchSession.getEnemyFrame(session: Session): EnemyFrame

@@ -6,6 +6,7 @@ local MatchTypes = require("../MatchTypes")
 
 type EnemyDebuffState = MatchTypes.EnemyDebuffState
 type EnemyState = MatchTypes.EnemyState
+type TelemetrySourceId = MatchTypes.TelemetrySourceId
 
 local DebuffRules = {}
 
@@ -25,11 +26,13 @@ function DebuffRules.createEnemyDebuffs(): EnemyDebuffState
 		freezeShatterRadius = 0,
 		freezeShatterChillSlow = 0,
 		freezeShatterBossPctHp = 0,
+		freezeSourceId = nil,
 		acidStacks = 0,
 		acidDps = 0,
 		acidCritChance = 0,
 		acidCritMult = 1.5,
 		acidTimer = 0,
+		acidSourceId = nil,
 		burnDps = 0,
 		burnCritChance = 0,
 		burnCritMult = 1.5,
@@ -39,6 +42,7 @@ function DebuffRules.createEnemyDebuffs(): EnemyDebuffState
 		burnPopRefresh = 0,
 		napalmDeathLevel = 0,
 		napalmDeathDamage = 0,
+		burnSourceId = nil,
 		contractTimer = 0,
 		contractDamageAmp = 0,
 		contractSourceLevel = 0,
@@ -67,11 +71,13 @@ function DebuffRules.clearEnemyDebuffs(debuffs: EnemyDebuffState): ()
 	debuffs.freezeShatterRadius = 0
 	debuffs.freezeShatterChillSlow = 0
 	debuffs.freezeShatterBossPctHp = 0
+	debuffs.freezeSourceId = nil
 	debuffs.acidStacks = 0
 	debuffs.acidDps = 0
 	debuffs.acidCritChance = 0
 	debuffs.acidCritMult = 1.5
 	debuffs.acidTimer = 0
+	debuffs.acidSourceId = nil
 	debuffs.burnDps = 0
 	debuffs.burnCritChance = 0
 	debuffs.burnCritMult = 1.5
@@ -81,6 +87,7 @@ function DebuffRules.clearEnemyDebuffs(debuffs: EnemyDebuffState): ()
 	debuffs.burnPopRefresh = 0
 	debuffs.napalmDeathLevel = 0
 	debuffs.napalmDeathDamage = 0
+	debuffs.burnSourceId = nil
 	debuffs.contractTimer = 0
 	debuffs.contractDamageAmp = 0
 	debuffs.contractSourceLevel = 0
@@ -187,7 +194,8 @@ function DebuffRules.applyAcid(
 	dps: number?,
 	stacks: number?,
 	critChance: number?,
-	critMult: number?
+	critMult: number?,
+	sourceId: TelemetrySourceId?
 ): ()
 	if enemy.hp <= 0 or duration <= 0 then
 		return
@@ -196,7 +204,14 @@ function DebuffRules.applyAcid(
 	local appliedDps = if dps ~= nil then math.max(0, dps) else GameConfig.ACID_BASE_DPS
 	local debuffs = enemy.debuffs
 	debuffs.acidStacks = math.min(GameConfig.ACID_MAX_STACKS, debuffs.acidStacks + addStacks)
-	debuffs.acidDps = math.max(debuffs.acidDps, appliedDps)
+	if appliedDps >= debuffs.acidDps then
+		debuffs.acidDps = appliedDps
+		if sourceId ~= nil then
+			debuffs.acidSourceId = sourceId
+		end
+	elseif sourceId ~= nil and debuffs.acidSourceId == nil then
+		debuffs.acidSourceId = sourceId
+	end
 	if critChance ~= nil and critChance > debuffs.acidCritChance then
 		debuffs.acidCritChance = critChance
 	end
@@ -216,7 +231,8 @@ function DebuffRules.applyBurn(
 	popRadius: number?,
 	napalmLevel: number?,
 	napalmDamage: number?,
-	popRefresh: number?
+	popRefresh: number?,
+	sourceId: TelemetrySourceId?
 ): ()
 	if enemy.hp <= 0 or duration <= 0 or dps <= 0 then
 		return
@@ -224,6 +240,11 @@ function DebuffRules.applyBurn(
 	local debuffs = enemy.debuffs
 	if dps >= debuffs.burnDps then
 		debuffs.burnDps = dps
+		if sourceId ~= nil then
+			debuffs.burnSourceId = sourceId
+		end
+	elseif sourceId ~= nil and debuffs.burnSourceId == nil then
+		debuffs.burnSourceId = sourceId
 	end
 	debuffs.burnTimer = math.max(debuffs.burnTimer, duration)
 	if critChance ~= nil and critChance > debuffs.burnCritChance then
@@ -256,12 +277,20 @@ local function applyFreezeMetadata(
 	shatterCritMult: number?,
 	shatterRadius: number?,
 	shatterChillSlow: number?,
-	shatterBossPctHp: number?
+	shatterBossPctHp: number?,
+	sourceId: TelemetrySourceId?
 ): ()
-	debuffs.freezeShatterDamage = math.max(
-		debuffs.freezeShatterDamage,
-		if shatterDamage ~= nil then shatterDamage else GameConfig.SHATTER_BASE_DAMAGE
-	)
+	local nextShatter = if shatterDamage ~= nil
+		then shatterDamage
+		else GameConfig.SHATTER_BASE_DAMAGE
+	if nextShatter >= debuffs.freezeShatterDamage then
+		debuffs.freezeShatterDamage = nextShatter
+		if sourceId ~= nil then
+			debuffs.freezeSourceId = sourceId
+		end
+	elseif sourceId ~= nil and debuffs.freezeSourceId == nil then
+		debuffs.freezeSourceId = sourceId
+	end
 	if shatterCritChance ~= nil and shatterCritChance > debuffs.freezeCritChance then
 		debuffs.freezeCritChance = shatterCritChance
 	end
@@ -290,7 +319,8 @@ function DebuffRules.applyChill(
 	shatterRadius: number?,
 	shatterChillSlow: number?,
 	shatterBossPctHp: number?,
-	isExternalChill: boolean?
+	isExternalChill: boolean?,
+	sourceId: TelemetrySourceId?
 ): boolean
 	if enemy.hp <= 0 or duration <= 0 then
 		return false
@@ -324,7 +354,8 @@ function DebuffRules.applyChill(
 				shatterCritMult,
 				shatterRadius,
 				shatterChillSlow,
-				shatterBossPctHp
+				shatterBossPctHp,
+				sourceId
 			)
 			return true
 		end
@@ -340,7 +371,8 @@ function DebuffRules.applyFreeze(
 	shatterCritMult: number?,
 	shatterRadius: number?,
 	shatterChillSlow: number?,
-	shatterBossPctHp: number?
+	shatterBossPctHp: number?,
+	sourceId: TelemetrySourceId?
 ): number
 	if enemy.hp <= 0 or duration <= 0 then
 		return 0
@@ -365,7 +397,8 @@ function DebuffRules.applyFreeze(
 		shatterCritMult,
 		shatterRadius,
 		shatterChillSlow,
-		shatterBossPctHp
+		shatterBossPctHp,
+		sourceId
 	)
 	return effective
 end
