@@ -40,8 +40,8 @@ From [Unit Roster](../units-and-meta/unit-roster-and-damage.md) and [World, Tone
 - **Carry Champions:** 6 (2 Physical, 2 EMP, 2 Elemental) — **0 / 6 designed**
 - **Support Champions:** 2 — **0 / 2 designed**
 - **Xeno-Lab Champions (Champions-only):** 1 of 8 Launch Champions — **0 / 1 designed**
-- **Chapter Bosses:** 4 (one per trait) — **0 / 4 designed**
-- **Mini-Bosses:** 4 (one per trait) — **0 / 4 designed**
+- **Chapter Bosses:** 4 (one per trait) — **4 / 4 designed (Draft)**
+- **Mini-Bosses:** 4 (one per trait) — **4 / 4 designed (Draft)**
 
 ---
 
@@ -136,10 +136,10 @@ Base chassis (`MOB_Drone` Basic, `MOB_Aegis` Shielded, and `MOB_Bounty` Bounty) 
 
 | Trait | Normal | Elite | Chapter Add | Mini-Boss | Boss |
 | :--- | :--- | :--- | :--- | :--- | :--- |
-| Colossus | `MOB_Drone`, `MOB_Beetle` | `MOB_Beetle`, `MOB_Aegis` | `none` | *(drafting next)* | *(drafting next)* |
-| Blitz | `MOB_Drone`, `MOB_Skitter` | `MOB_Aegis` | `none` | *(drafting next)* | *(drafting next)* |
-| Swarm | `MOB_Drone`, `MOB_Pod` | `MOB_Pod` | `MOB_Broodling` | *(drafting next)* | *(drafting next)* |
-| Disruptor | `MOB_Drone`, `MOB_Aegis` | `MOB_Jammer` | `none` | *(drafting next)* | *(drafting next)* |
+| Colossus | `MOB_Drone`, `MOB_Beetle` | `MOB_Beetle`, `MOB_Aegis` | `none` | `MB_GoliathBeetle` | `B_Titan` |
+| Blitz | `MOB_Drone`, `MOB_Skitter` | `MOB_Aegis` | `none` | `MB_Locust` | `B_Raptor` |
+| Swarm | `MOB_Drone`, `MOB_Pod` | `MOB_Pod` | `MOB_Broodling` | `MB_Broodmother` | `B_HiveQueen` |
+| Disruptor | `MOB_Drone`, `MOB_Aegis` | `MOB_Jammer` | `none` | `MB_Siren` | `B_NullWeaver` |
 
 ---
 
@@ -149,4 +149,4 @@ Update this list by hand after each design pass.
 
 - **Launch Defenders (24 / 24 Draft):** All 4 factions (6/6 each, ≥1 per rarity), all 3 Damage Types (10 Physical / 8 EMP / 6 Elemental), all 6 Debuffs, and all 4 Boss traits (Epic ≥1 & Legendary) are covered!
 - **Champions (0 / 8 unit sheets · Pass 1 complete — 8 / 8 concepts slotted):** Ready for **Pass 2** (assign 7 human factions + finalize Push-Your-Luck Gambles, including at least one high-stakes risk/reward gamble alongside `CH4`'s cooldown-lockout Hangar Expansion), then **Pass 3** (balanced 18-Defender recipes), **Pass 4** (kits, Lv 1/6/12 spikes, Signature Charms), and **Pass 5** (`CH1`–`CH8` files). See [Open Decisions](../open-decisions.md).
-- **Enemies (8 / 8 Core Chassis Draft) & Bosses (0 / 8 Draft):** `8` modular base enemies (`MOB_Drone`–`MOB_Bounty`) + `6` extensible modifiers locked; next up are the `4` Mini-Bosses and `4` Chapter Bosses before the numeric balance pass.
+- **Enemies (8 / 8 Core Chassis Draft) & Bosses (8 / 8 Draft — `4` Mini-Bosses + `4` Chapter Bosses):** Complete modular core roster (`MOB_Drone`–`MOB_Bounty`, `MB_*`, `B_*`) + `6` extensible modifiers (`enemy-modifiers.md`) drafted; ready for Mothership Breach Chapter presets and the numeric balance pass.

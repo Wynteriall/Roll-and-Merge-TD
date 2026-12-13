@@ -27,8 +27,8 @@
   Locked solo match loop runs end-to-end in `src/`: `Dice`/`Champion` naming, `20`-unit board cap, `10s` Overflow Countdown, 5 Boss Chapters (`BossTimer` loss + Post-Boss Draft), escalating Bounties, static In-Match Missions, and Wave-50 Victory; 2P Co-op match state and Combat Telemetry remain (`Tickets 06–10`).
 
 - **2. Units, Enemies & Bosses** (`P1–P3`)
-  `Design: Partial · Code: Prototype · Assets: Placeholder`
-  `24/24` Defenders drafted (`6/6` Commons wired in `UnitCatalog.luau` with 3-damage-type Shields, all 6 debuffs, 5 attack shapes, Energy/Tech Skills, independent stack procs, cached auras, and 4 Chapter Boss archetype fixtures + Mini-Bosses); Champions at `8/8` Pass 1 concepts (ready for Pass 2), `0` Enemies & `0/8` Bosses drafted in final sheets; Rare/Epic/Legendary/Champion rosters still uncoded.
+  `Design: Draft (Core Complete) · Code: Prototype · Assets: Placeholder`
+  `24/24` Defenders, `8/8` Core Enemies, `4/4` Mini-Bosses, and `4/4` Chapter Bosses drafted (plus `6` extensible Modular Modifiers); `6/6` Commons wired in `UnitCatalog.luau` with 3-damage-type Shields, all 6 debuffs, 5 attack shapes, Energy/Tech Skills, independent stack procs, cached auras, and 4 Chapter Boss archetype fixtures + Mini-Bosses; Champions at `8/8` Pass 1 concepts (ready for Pass 2); Rare/Epic/Legendary/Champion rosters still uncoded.
 
 - **3. Avatar & Classes** (`P1–P2`)
   `Design: Draft · Code: Prototype · Assets: None`
@@ -36,7 +36,7 @@
 
 - **4. Modes & Multiplayer** (`P2–P4`)
   `Design: Partial · Code: Prototype · Assets: None`
-  2P Co-op/Solo rules drafted; 4P Co-op, Mothership Breach, PvP, and Spectating are early drafts; code is solo-only.
+  2P/4P Customizable Co-op (stacking `+25%`/friend bonus + difficulty modifiers) and Mothership Breach (`20–30`-wave fixed progression Chapters) core split locked; 4P layout, Boss Rush, PvP, and Spectating remain drafts; code is solo-only.
 
 - **5. 3D Lobby & Social / Live-Ops** (`P2–P4`)
   `Design: Partial · Code: Built (HQ) · Assets: Placeholder`
@@ -69,7 +69,7 @@
 - **Matchmaking & Sub-Place Server Architecture** (`P2`) — Lobby vs. Match sub-place topology (`TeleportService`, reconnect tokens, `MessagingService` Server Buffs / Live Spectating).
 
 ### 2. Core Gameplay Content Still Undesigned
-- **Enemies & Bosses (`0/8` Bosses, `0` Enemies)** (`P1`) — Blocking real Wave 1–50 implementation; 6 Enemy Specializations are locked in [Roster Coverage](./design/content/roster-coverage.md), ready for Chapter Enemy/Boss drafting.
+- **Mothership Breach Chapter Presets & Milestone Unlocks** (`P2`) — Concrete Chapter 1–10+ presets, Gem/unlock curve, and Profile Level milestone table using the locked 3-Layer Modular Enemy Engine.
 - **Champions (`0/8` sheets · `8/8` Pass 1 concepts)** (`P3`) — Pass 1 concepts locked; ready for Passes 2–5 (factions, gambles, 18-Defender recipes, Signature Charms, unit sheets).
 - **Numeric Balance Pass** (`P1`) — Wave 1–50 HP/Shield curve, Defender DPS/Energy numbers, and the 2 simulation watch-items in [Open Decisions](./design/open-decisions.md).
 
@@ -101,7 +101,7 @@
 - **Telegraphed Boss Chapters & Post-Boss Drafts** · `P1 · Core Match`
   `Design: Locked · Code: Prototype · Assets: None`
   Have: Early Boss announcement, 4 Boss archetypes (`Colossus`, `Blitz`, `Swarm`, `Disruptor`), Mid-Chapter Wave 5 Mini-Boss Enhanced Pull, and Defender-only Post-Boss Draft rules wired with archetype fixtures in code.
-  Lack: Final Boss/Mini-Boss entity sheets and production enemy roster.
+  Lack: Wiring drafted Boss/Mini-Boss phase mechanics (`B_Titan`, `B_Raptor`, `B_HiveQueen`, `B_NullWeaver`) and numeric tuning.
   Ref: [Boss Chapters](./design/match-flow/boss-chapters.md)
 
 - **Bounties & In-Match Missions** · `P1 · Core Match`
@@ -132,11 +132,11 @@
   Lack: Pass 2 (factions + Push-Your-Luck Gambles), Pass 3 (18-Defender recipes), Pass 4–5 (kits, Signature Charms, unit sheets), real code & models.
   Ref: [Open Decisions](./design/open-decisions.md) · [Roster Coverage](./design/content/roster-coverage.md)
 
-- **Enemies, Mini-Bosses & Chapter Bosses (`0` Designed)** · `P1 · Core Match`
-  `Design: Missing · Code: Prototype · Assets: None`
-  Have: Shared templates (`enemy.md`, `boss.md`), 6 locked Enemy Specializations (`Basic`, `Tank`, `Runner`, `Splitter`, `Shielded`, `Disruptor`), and locked 3-Layer Modular Enemy Engine; basic archetype fixtures in code.
-  Lack: Lean core bug roster (`6–8` base enemies), `4` Mini-Bosses, `4` Chapter Bosses, shared modifier catalog, and bug models/VFX.
-  Ref: [Roster Coverage](./design/content/roster-coverage.md)
+- **Enemies, Mini-Bosses & Chapter Bosses (`8 / 8` Core Enemies · `8 / 8` Bosses Drafted)** · `P1 · Core Match`
+  `Design: Draft · Code: Prototype · Assets: None`
+  Have: `8` modular base enemies (`MOB_Drone`–`MOB_Bounty`), `4` Mini-Bosses (`MB_GoliathBeetle`, `MB_Locust`, `MB_Broodmother`, `MB_Siren`), `4` Chapter Bosses (`B_Titan`, `B_Raptor`, `B_HiveQueen`, `B_NullWeaver`), and `6` extensible Modifier Knobs (`enemy-modifiers.md`); archetype fixtures run in code.
+  Lack: Numeric balance pass, wiring concrete enemy/boss sheets & Dual-Trait modifiers in code, and production 3D bug models/VFX.
+  Ref: [Roster Coverage](./design/content/roster-coverage.md) · [Enemy Modifiers](./design/match-flow/enemy-modifiers.md)
 
 ---
 
