@@ -1,6 +1,7 @@
 --!strict
 
 local Vide = require("@game/ReplicatedStorage/Packages/Vide")
+local MatchViewCodec = require("@game/ReplicatedStorage/Shared/Modules/MatchViewCodec")
 local BossWarningBanner = require("./BossWarningBanner")
 local HudHelpers = require("./HudHelpers")
 
@@ -12,7 +13,7 @@ return {
 	},
 	story = function(props: { controls: { [string]: any } })
 		local stateDerived = Vide.derive(function()
-			local mock = HudHelpers.createMockView()
+			local mock = MatchViewCodec.createMockView()
 			if HudHelpers.readControl(props.controls.bossActive, false) then
 				mock.bossTimerMax = 45
 				mock.bossTimerRemaining =

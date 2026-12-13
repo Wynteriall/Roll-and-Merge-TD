@@ -1,6 +1,7 @@
 --!strict
 
 local Vide = require("@game/ReplicatedStorage/Packages/Vide")
+local MatchViewCodec = require("@game/ReplicatedStorage/Shared/Modules/MatchViewCodec")
 local HudHelpers = require("./HudHelpers")
 local PostBossDraftModal = require("./PostBossDraftModal")
 
@@ -11,7 +12,7 @@ return {
 	},
 	story = function(props: { controls: { [string]: any } })
 		local stateDerived = Vide.derive(function()
-			local mock = HudHelpers.createMockView()
+			local mock = MatchViewCodec.createMockView()
 			mock.draftActive = true
 			mock.draftRemainingSeconds = HudHelpers.readControl(props.controls.remainingSeconds, 12)
 			mock.draftChoices = { "C2_Marksman", "C4_Scatter", "C6_Coolant" }

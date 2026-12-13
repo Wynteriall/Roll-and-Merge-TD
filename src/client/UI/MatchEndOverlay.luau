@@ -7,15 +7,15 @@
 local Vide = require("@game/ReplicatedStorage/Packages/Vide")
 local Theme = require("@game/ReplicatedStorage/Shared/Devkit/Theme")
 local MatchRewards = require("@game/ReplicatedStorage/Shared/Modules/MatchRewards")
+local MatchViewCodec = require("@game/ReplicatedStorage/Shared/Modules/MatchViewCodec")
 local PlayerSettings = require("@game/ReplicatedStorage/Shared/Modules/PlayerSettings")
-local MatchStateController = require("../Controllers/MatchStateController")
 local HudHelpers = require("./HudHelpers")
 
-type ClientMatchView = MatchStateController.ClientMatchView
+type MatchView = MatchViewCodec.MatchView
 type PlayerSettingsData = PlayerSettings.PlayerSettingsData
 
 export type MatchEndOverlayProps = {
-	matchState: () -> ClientMatchView,
+	matchState: () -> MatchView,
 	settings: () -> PlayerSettingsData,
 	doubleRewards: (() -> boolean)?,
 	onRestart: () -> (),

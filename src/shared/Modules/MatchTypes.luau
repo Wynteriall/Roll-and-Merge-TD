@@ -149,6 +149,12 @@ export type TileState = {
 	units: { UnitInstanceState },
 }
 
+export type TileView = {
+	unitId: UnitId,
+	count: number,
+	leadEnergyRatio: number,
+}
+
 export type TileSurgeState = {
 	remaining: number,
 	attackSpeedBonus: number,
@@ -159,9 +165,11 @@ export type TileSurgeState = {
 	energyRechargeRemaining: number?,
 }
 
+export type TrackZoneKind = "FrostPocket" | "BountyZone"
+
 export type TrackZoneState = {
 	id: number,
-	kind: "FrostPocket" | "BountyZone",
+	kind: TrackZoneKind,
 	x: number,
 	z: number,
 	radius: number,
@@ -172,6 +180,15 @@ export type TrackZoneState = {
 	bonusDice: number?,
 }
 
+export type TrackZoneView = {
+	id: number,
+	kind: TrackZoneKind,
+	x: number,
+	z: number,
+	radius: number,
+	remaining: number,
+}
+
 export type UpgradeLevels = {
 	DiceGenerator: number,
 	SummonOdds: number,
@@ -179,13 +196,15 @@ export type UpgradeLevels = {
 	HighTierDamage: number,
 }
 
+export type MatchTileMap = { [number]: TileState? } | { [number]: TileView? }
+
 export type MatchReadView = {
 	status: MatchStatus,
 	gold: number,
 	dice: number,
 	boardUnitCap: number,
 	upgrades: UpgradeLevels,
-	tiles: { [number]: TileState? },
+	tiles: MatchTileMap,
 }
 
 export type EnemyDebuffState = {

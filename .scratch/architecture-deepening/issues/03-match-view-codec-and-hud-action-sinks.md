@@ -6,10 +6,10 @@
 
 **Blocked by:** 01
 
-**Status:** todo
+**Status:** done
 
-- [ ] Create `src/shared/Modules/MatchViewCodec.luau` owning canonical `MatchView`, `encodeSnapshot(state)`, `decodeSnapshot(payload)`, `createDefaultView()`, and `createMockView(overrides?)`.
-- [ ] Delete `HudHelpers.asReadView` (`:: any` cast) and stop allocating dummy `UnitInstanceState` tables on every 10 Hz snapshot in `MatchStateController.luau`.
-- [ ] Remove all 10 `src/client/UI/` imports of `MatchStateController` by moving view types and action sink interfaces into `src/shared/Modules/`.
-- [ ] Move Profile/Settings Blink relay pass-throughs (`requestProfileSync`, `savePlayerSettings`, `onPlayerSettingsSync`) out of `MatchStateController.luau` into `SettingsController.luau` / a dedicated controller.
-- [ ] Replicate `state.trackZones` (Broker `BountyZone`) cleanly through `blink.blink` and `MatchViewCodec`, add a Lune codec round-trip test, and verify `bash scripts/verify.sh` passes green.
+- [x] Create `src/shared/Modules/MatchViewCodec.luau` owning canonical `MatchView`, `encodeSnapshot(state)`, `decodeSnapshot(payload)`, `createDefaultView()`, and `createMockView(overrides?)`.
+- [x] Delete `HudHelpers.asReadView` (`:: any` cast) and stop allocating dummy `UnitInstanceState` tables on every 10 Hz snapshot in `MatchStateController.luau`.
+- [x] Remove all 10 `src/client/UI/` imports of `MatchStateController` by moving view types and action sink interfaces into `src/shared/Modules/`.
+- [x] Move Profile/Settings Blink relay pass-throughs (`requestProfileSync`, `savePlayerSettings`, `onPlayerSettingsSync`) out of `MatchStateController.luau` into `SettingsController.luau` / a dedicated controller.
+- [x] Replicate `state.trackZones` (Broker `BountyZone`) cleanly through `blink.blink` and `MatchViewCodec`, add a Lune codec round-trip test, and verify `bash scripts/verify.sh` passes green.

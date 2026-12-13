@@ -14,7 +14,7 @@ local VideCharm = require("@game/ReplicatedStorage/Packages/VideCharm")
 local PerfMonitor = require("@game/ReplicatedStorage/Shared/Devkit/PerfMonitor")
 local StudioBridge = require("@game/ReplicatedStorage/Shared/Devkit/StudioBridge")
 local Theme = require("@game/ReplicatedStorage/Shared/Devkit/Theme")
-local MatchTypes = require("@game/ReplicatedStorage/Shared/Modules/MatchTypes")
+local MatchViewCodec = require("@game/ReplicatedStorage/Shared/Modules/MatchViewCodec")
 local PlayerSettings = require("@game/ReplicatedStorage/Shared/Modules/PlayerSettings")
 
 local MatchHud = require("../UI/MatchHud")
@@ -22,12 +22,33 @@ local MatchStateController = require("./MatchStateController")
 local SessionController = require("./SessionController")
 local SettingsController = require("./SettingsController")
 
-type UpgradeTrack = MatchTypes.UpgradeTrack
-type PerformancePreset = PlayerSettings.PerformancePreset
-type SettingsTab = PlayerSettings.SettingsTab
-
 local HUD_GUI_NAME = "RollAndMergeMatchHud"
 local TELEMETRY_SAMPLE_INTERVAL = 0.5
+
+local MATCH_ACTIONS: MatchViewCodec.MatchActionSink = table.freeze({
+	summon = MatchStateController.summon,
+	mergeTile = MatchStateController.mergeTile,
+	peelRerollTile = MatchStateController.peelRerollTile,
+	sellTileUnit = MatchStateController.sellTileUnit,
+	purchaseUpgrade = MatchStateController.purchaseUpgrade,
+	selectDraftPick = MatchStateController.selectDraftPick,
+	triggerBounty = MatchStateController.triggerBounty,
+	castAvatarSkill = MatchStateController.castAvatarSkill,
+	toggleAvatarMoveMode = MatchStateController.toggleAvatarMoveMode,
+	restartMatch = MatchStateController.restartMatch,
+	returnToLobby = SessionController.requestReturnToLobby,
+})
+
+local SETTINGS_ACTIONS: PlayerSettings.SettingsActionSink = table.freeze({
+	toggleOpen = SettingsController.toggleOpen,
+	close = function()
+		SettingsController.setOpen(false)
+	end,
+	updateSetting = SettingsController.updateSetting,
+	applyPerformancePreset = SettingsController.applyPerformancePreset,
+	resetTab = SettingsController.resetTab,
+	resetAll = SettingsController.resetAll,
+})
 
 local HudController = {}
 
@@ -174,31 +195,8 @@ function HudController.Start(): ()
 			settingsOpen = settingsOpen,
 			viewportScale = effectiveScale,
 			fpsPingText = fpsPingSource,
-			onSummon = MatchStateController.summon,
-			onMerge = MatchStateController.mergeTile,
-			onPeelReroll = MatchStateController.peelRerollTile,
-			onSell = MatchStateController.sellTileUnit,
-			onPurchaseUpgrade = function(track: UpgradeTrack)
-				MatchStateController.purchaseUpgrade(track)
-			end,
-			onSelectDraftPick = MatchStateController.selectDraftPick,
-			onTriggerBounty = MatchStateController.triggerBounty,
-			onCastAvatarSkill = MatchStateController.castAvatarSkill,
-			onToggleAvatarMoveMode = MatchStateController.toggleAvatarMoveMode,
-			onRestart = MatchStateController.restartMatch,
-			onReturnToLobby = SessionController.requestReturnToLobby,
-			onToggleSettings = SettingsController.toggleOpen,
-			onCloseSettings = function()
-				SettingsController.setOpen(false)
-			end,
-			onUpdateSetting = SettingsController.updateSetting,
-			onApplyPreset = function(preset: PerformancePreset)
-				SettingsController.applyPerformancePreset(preset)
-			end,
-			onResetSettingsTab = function(tab: SettingsTab)
-				SettingsController.resetTab(tab)
-			end,
-			onResetAllSettings = SettingsController.resetAll,
+			matchActions = MATCH_ACTIONS,
+			settingsActions = SETTINGS_ACTIONS,
 		})
 	end, screenGui)
 

@@ -6,14 +6,14 @@
 local Vide = require("@game/ReplicatedStorage/Packages/Vide")
 local Theme = require("@game/ReplicatedStorage/Shared/Devkit/Theme")
 local MatchRewards = require("@game/ReplicatedStorage/Shared/Modules/MatchRewards")
+local MatchViewCodec = require("@game/ReplicatedStorage/Shared/Modules/MatchViewCodec")
 local PlayerSettings = require("@game/ReplicatedStorage/Shared/Modules/PlayerSettings")
-local MatchStateController = require("../Controllers/MatchStateController")
 
-type ClientMatchView = MatchStateController.ClientMatchView
+type MatchView = MatchViewCodec.MatchView
 type PlayerSettingsData = PlayerSettings.PlayerSettingsData
 
 export type TopStatusBarProps = {
-	matchState: () -> ClientMatchView,
+	matchState: () -> MatchView,
 	settings: () -> PlayerSettingsData,
 	fpsPingText: () -> string,
 	onToggleSettings: () -> (),

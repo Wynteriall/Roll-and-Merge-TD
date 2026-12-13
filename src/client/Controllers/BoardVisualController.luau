@@ -13,6 +13,7 @@ local StudioBridge = require("@game/ReplicatedStorage/Shared/Devkit/StudioBridge
 local Theme = require("@game/ReplicatedStorage/Shared/Devkit/Theme")
 local GameConfig = require("@game/ReplicatedStorage/Shared/Modules/GameConfig")
 local MatchTypes = require("@game/ReplicatedStorage/Shared/Modules/MatchTypes")
+local MatchViewCodec = require("@game/ReplicatedStorage/Shared/Modules/MatchViewCodec")
 local PlayerSettings = require("@game/ReplicatedStorage/Shared/Modules/PlayerSettings")
 local TrackGeometry = require("@game/ReplicatedStorage/Shared/Modules/TrackGeometry")
 
@@ -24,7 +25,7 @@ local SettingsController = require("./SettingsController")
 type UnitId = MatchTypes.UnitId
 type DamageType = MatchTypes.DamageType
 type RgbColor = MatchTypes.RgbColor
-type ClientMatchView = MatchStateController.ClientMatchView
+type MatchView = MatchViewCodec.MatchView
 type ClientShotEvent = MatchStateController.ClientShotEvent
 
 type UnitSlotVisual = {
@@ -412,7 +413,7 @@ local function refreshBoardAndIndicators(): ()
 		return
 	end
 
-	local state: ClientMatchView = MatchStateController.matchStateAtom()
+	local state: MatchView = MatchStateController.matchStateAtom()
 	local selectedTile = MatchStateController.selectedTileAtom()
 	local draggingFrom = MatchStateController.draggingFromTileAtom()
 	local hoveredTarget = MatchStateController.hoveredDragTargetAtom()

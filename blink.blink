@@ -72,6 +72,11 @@ enum ClassIdEnum = {
     Broker,
 }
 
+enum TrackZoneKindEnum = {
+    FrostPocket,
+    BountyZone,
+}
+
 enum HudScalePresetEnum = {
     Compact,
     Standard,
@@ -209,6 +214,15 @@ struct TileSnapshot {
     LeadEnergyRatio: f32,
 }
 
+struct TrackZoneSnapshot {
+    Id: u32,
+    Kind: TrackZoneKindEnum,
+    X: f32,
+    Z: f32,
+    Radius: f32,
+    Remaining: f32,
+}
+
 struct MatchSnapshotPayload {
     Status: MatchStatusEnum,
     EndReason: MatchEndReasonEnum,
@@ -247,6 +261,7 @@ struct MatchSnapshotPayload {
     BoardUnits: u16,
     BoardUnitCap: u16,
     Tiles: TileSnapshot[],
+    TrackZones: TrackZoneSnapshot[],
 }
 
 struct EnemySnapshot {

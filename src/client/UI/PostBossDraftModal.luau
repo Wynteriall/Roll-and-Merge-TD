@@ -6,12 +6,14 @@ local Vide = require("@game/ReplicatedStorage/Packages/Vide")
 local Theme = require("@game/ReplicatedStorage/Shared/Devkit/Theme")
 local ChapterLogic = require("@game/ReplicatedStorage/Shared/Modules/ChapterLogic")
 local GameConfig = require("@game/ReplicatedStorage/Shared/Modules/GameConfig")
-local MatchStateController = require("../Controllers/MatchStateController")
+local MatchTypes = require("@game/ReplicatedStorage/Shared/Modules/MatchTypes")
+local MatchViewCodec = require("@game/ReplicatedStorage/Shared/Modules/MatchViewCodec")
 
-type ClientMatchView = MatchStateController.ClientMatchView
+type MatchView = MatchViewCodec.MatchView
+type UnitId = MatchTypes.UnitId
 
 export type PostBossDraftModalProps = {
-	matchState: () -> ClientMatchView,
+	matchState: () -> MatchView,
 	onSelectDraftPick: (number) -> (),
 }
 
@@ -19,7 +21,7 @@ local create = Vide.create
 
 local function makeChoiceButton(
 	index: number,
-	matchState: () -> ClientMatchView,
+	matchState: () -> MatchView,
 	onSelect: (number) -> ()
 ): TextButton
 	return create("TextButton")({
@@ -37,11 +39,11 @@ local function makeChoiceButton(
 			return matchState().draftChoices[index] ~= nil
 		end,
 		Text = function()
-			local uid = matchState().draftChoices[index]
+			local uid: UnitId? = matchState().draftChoices[index]
 			if uid == nil then
 				return ""
 			end
-			local def = GameConfig.getUnitDef(uid :: any)
+			local def = GameConfig.getUnitDef(uid)
 			return string.format("%s\n[%s | %s]", def.displayName, def.damageType, def.primarySpec)
 		end,
 		Activated = function()

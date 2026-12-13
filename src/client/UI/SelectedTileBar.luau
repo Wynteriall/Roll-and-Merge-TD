@@ -8,17 +8,17 @@ local Theme = require("@game/ReplicatedStorage/Shared/Devkit/Theme")
 local GameConfig = require("@game/ReplicatedStorage/Shared/Modules/GameConfig")
 local MatchLogic = require("@game/ReplicatedStorage/Shared/Modules/MatchLogic")
 local MatchTypes = require("@game/ReplicatedStorage/Shared/Modules/MatchTypes")
+local MatchViewCodec = require("@game/ReplicatedStorage/Shared/Modules/MatchViewCodec")
 local PlayerSettings = require("@game/ReplicatedStorage/Shared/Modules/PlayerSettings")
 local UnitCatalog = require("@game/ReplicatedStorage/Shared/Modules/UnitCatalog")
-local MatchStateController = require("../Controllers/MatchStateController")
-local HudHelpers = require("./HudHelpers")
 
 type UnitId = MatchTypes.UnitId
-type ClientMatchView = MatchStateController.ClientMatchView
+type MatchView = MatchViewCodec.MatchView
+type TileView = MatchViewCodec.TileView
 type PlayerSettingsData = PlayerSettings.PlayerSettingsData
 
 export type SelectedTileBarProps = {
-	matchState: () -> ClientMatchView,
+	matchState: () -> MatchView,
 	selectedTile: () -> number?,
 	settings: () -> PlayerSettingsData,
 	onMerge: (number) -> (),
@@ -93,7 +93,7 @@ local function SelectedTileBar(props: SelectedTileBarProps): Frame
 		return tileIdx ~= nil and confirmAction() == action and confirmTile() == tileIdx
 	end
 
-	local function getSelectedTileInfo(): (number?, MatchStateController.ClientTileView?)
+	local function getSelectedTileInfo(): (number?, TileView?)
 		local idx = selectedTile()
 		if idx == nil then
 			return nil, nil
@@ -192,7 +192,7 @@ local function SelectedTileBar(props: SelectedTileBarProps): Frame
 			return "MERGE\n(x3 -> Next)"
 		end, function()
 			local idx = selectedTile()
-			return idx ~= nil and MatchLogic.canMergeTile(HudHelpers.asReadView(matchState()), idx)
+			return idx ~= nil and MatchLogic.canMergeTile(matchState(), idx)
 		end, function()
 			return Theme.Colors.Success
 		end, function()
@@ -220,8 +220,7 @@ local function SelectedTileBar(props: SelectedTileBarProps): Frame
 			return string.format("PEEL REROLL\n-%d Dice", cost)
 		end, function()
 			local idx = selectedTile()
-			return idx ~= nil
-				and MatchLogic.canPeelRerollTile(HudHelpers.asReadView(matchState()), idx)
+			return idx ~= nil and MatchLogic.canPeelRerollTile(matchState(), idx)
 		end, function()
 			local idx = selectedTile()
 			return if isConfirming("Peel", idx) then Theme.Colors.Warning else Theme.Colors.Accent

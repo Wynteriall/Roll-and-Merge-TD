@@ -1,6 +1,7 @@
 --!strict
 
 local Vide = require("@game/ReplicatedStorage/Packages/Vide")
+local MatchViewCodec = require("@game/ReplicatedStorage/Shared/Modules/MatchViewCodec")
 local HudHelpers = require("./HudHelpers")
 local SelectedTileBar = require("./SelectedTileBar")
 
@@ -10,7 +11,7 @@ return {
 		selectedTile = 3,
 	},
 	story = function(props: { controls: { [string]: any } })
-		local view = Vide.source(HudHelpers.createMockView())
+		local view = Vide.source(MatchViewCodec.createMockView())
 		local settings = Vide.source(HudHelpers.createMockSettings())
 		local selected = Vide.derive(function(): number?
 			return HudHelpers.readControl(props.controls.selectedTile, 3)

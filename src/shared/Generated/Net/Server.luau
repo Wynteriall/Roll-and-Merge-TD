@@ -187,6 +187,7 @@ export type DamageTypeEnum = ("Physical" | "EMP" | "Elemental")
 export type AttackShapeEnum = ("Single" | "Splash" | "MultiTarget" | "Chain" | "Line")
 export type DeviceBucketEnum = ("Touch" | "Desktop" | "Gamepad")
 export type ClassIdEnum = ("Tactician" | "Breaker" | "Broker")
+export type TrackZoneKindEnum = ("FrostPocket" | "BountyZone")
 export type HudScalePresetEnum = ("Compact" | "Standard" | "Large")
 export type DamageNumbersModeEnum = ("All" | "CritsAndSkills" | "Off")
 export type EnemyHealthBarModeEnum = ("Always" | "DamagedOnly" | "BossesOnly" | "Off")
@@ -211,7 +212,8 @@ export type TileIndexPayload = { TileIndex: number }
 export type PurchaseUpgradePayload = { Track: ("DiceGenerator" | "SummonOdds" | "BaseDamage" | "HighTierDamage") }
 export type SelectDraftPickPayload = { ChoiceIndex: number }
 export type TileSnapshot = { TileIndex: number, UnitId: ("C1_Trooper" | "C2_Marksman" | "C3_Collector" | "C4_Scatter" | "C5_Relay" | "C6_Coolant"), Count: number, LeadEnergyRatio: number }
-export type MatchSnapshotPayload = { Status: ("Active" | "Won" | "Lost"), EndReason: ("None" | "VictoryWave50" | "OverflowCountdown" | "BossTimer"), Wave: number, MaxWaves: number, Chapter: number, UpcomingBossArchetype: ("None" | "Colossus" | "Blitz" | "Swarm" | "Disruptor"), UpcomingBossWave: number, BossTimerRemaining: number, BossTimerMax: number, DraftActive: boolean, DraftRemainingSeconds: number, DraftChoices: { ("C1_Trooper" | "C2_Marksman" | "C3_Collector" | "C4_Scatter" | "C5_Relay" | "C6_Coolant") }, BountyTier: number, BountyActive: boolean, BountyCooldown: number, BountyTimerRemaining: number, MissionsCompletedMask: number, MissionTotalCount: number, AvatarClassId: ("Tactician" | "Breaker" | "Broker"), AvatarTileIndex: number, AvatarSkillCooldown: number, AvatarSkillCooldownMax: number, ElapsedSeconds: number, NextWaveCountdown: number, OverflowCountdown: number, Gold: number, Dice: number, DiceGeneratorProgress: number, DiceGenLevel: number, SummonOddsLevel: number, BaseDamageLevel: number, HighTierDamageLevel: number, AliveMobs: number, MobCap: number, BoardUnits: number, BoardUnitCap: number, Tiles: { { TileIndex: number, UnitId: ("C1_Trooper" | "C2_Marksman" | "C3_Collector" | "C4_Scatter" | "C5_Relay" | "C6_Coolant"), Count: number, LeadEnergyRatio: number } } }
+export type TrackZoneSnapshot = { Id: number, Kind: ("FrostPocket" | "BountyZone"), X: number, Z: number, Radius: number, Remaining: number }
+export type MatchSnapshotPayload = { Status: ("Active" | "Won" | "Lost"), EndReason: ("None" | "VictoryWave50" | "OverflowCountdown" | "BossTimer"), Wave: number, MaxWaves: number, Chapter: number, UpcomingBossArchetype: ("None" | "Colossus" | "Blitz" | "Swarm" | "Disruptor"), UpcomingBossWave: number, BossTimerRemaining: number, BossTimerMax: number, DraftActive: boolean, DraftRemainingSeconds: number, DraftChoices: { ("C1_Trooper" | "C2_Marksman" | "C3_Collector" | "C4_Scatter" | "C5_Relay" | "C6_Coolant") }, BountyTier: number, BountyActive: boolean, BountyCooldown: number, BountyTimerRemaining: number, MissionsCompletedMask: number, MissionTotalCount: number, AvatarClassId: ("Tactician" | "Breaker" | "Broker"), AvatarTileIndex: number, AvatarSkillCooldown: number, AvatarSkillCooldownMax: number, ElapsedSeconds: number, NextWaveCountdown: number, OverflowCountdown: number, Gold: number, Dice: number, DiceGeneratorProgress: number, DiceGenLevel: number, SummonOddsLevel: number, BaseDamageLevel: number, HighTierDamageLevel: number, AliveMobs: number, MobCap: number, BoardUnits: number, BoardUnitCap: number, Tiles: { { TileIndex: number, UnitId: ("C1_Trooper" | "C2_Marksman" | "C3_Collector" | "C4_Scatter" | "C5_Relay" | "C6_Coolant"), Count: number, LeadEnergyRatio: number } }, TrackZones: { { Id: number, Kind: ("FrostPocket" | "BountyZone"), X: number, Z: number, Radius: number, Remaining: number } } }
 export type EnemySnapshot = { Id: number, Distance: number, Hp: number, MaxHp: number, Shield: number, MaxShield: number, IsBoss: boolean, DebuffMask: number }
 export type EnemyFramePayload = { Enemies: { { Id: number, Distance: number, Hp: number, MaxHp: number, Shield: number, MaxShield: number, IsBoss: boolean, DebuffMask: number } } }
 export type ShotSnapshot = { TileIndex: number, EnemyId: number, DamageType: ("Physical" | "EMP" | "Elemental"), Shape: ("Single" | "Splash" | "MultiTarget" | "Chain" | "Line"), IsSkill: boolean, IsCrit: boolean, Radius: number, GoldProc: number }
@@ -362,9 +364,9 @@ function SerdesFunctions.ReadEVENT_RestartMatch(): (nil)
 	return nil
 end
 
-function SerdesFunctions.WriteEVENT_MatchSnapshot(Value: { Status: ("Active" | "Won" | "Lost"), EndReason: ("None" | "VictoryWave50" | "OverflowCountdown" | "BossTimer"), Wave: number, MaxWaves: number, Chapter: number, UpcomingBossArchetype: ("None" | "Colossus" | "Blitz" | "Swarm" | "Disruptor"), UpcomingBossWave: number, BossTimerRemaining: number, BossTimerMax: number, DraftActive: boolean, DraftRemainingSeconds: number, DraftChoices: { ("C1_Trooper" | "C2_Marksman" | "C3_Collector" | "C4_Scatter" | "C5_Relay" | "C6_Coolant") }, BountyTier: number, BountyActive: boolean, BountyCooldown: number, BountyTimerRemaining: number, MissionsCompletedMask: number, MissionTotalCount: number, AvatarClassId: ("Tactician" | "Breaker" | "Broker"), AvatarTileIndex: number, AvatarSkillCooldown: number, AvatarSkillCooldownMax: number, ElapsedSeconds: number, NextWaveCountdown: number, OverflowCountdown: number, Gold: number, Dice: number, DiceGeneratorProgress: number, DiceGenLevel: number, SummonOddsLevel: number, BaseDamageLevel: number, HighTierDamageLevel: number, AliveMobs: number, MobCap: number, BoardUnits: number, BoardUnitCap: number, Tiles: { { TileIndex: number, UnitId: ("C1_Trooper" | "C2_Marksman" | "C3_Collector" | "C4_Scatter" | "C5_Relay" | "C6_Coolant"), Count: number, LeadEnergyRatio: number } } }): ()
-	-- Allocate BLOCK: 86 bytes
-	local BLOCK_START = Allocate(86)
+function SerdesFunctions.WriteEVENT_MatchSnapshot(Value: { Status: ("Active" | "Won" | "Lost"), EndReason: ("None" | "VictoryWave50" | "OverflowCountdown" | "BossTimer"), Wave: number, MaxWaves: number, Chapter: number, UpcomingBossArchetype: ("None" | "Colossus" | "Blitz" | "Swarm" | "Disruptor"), UpcomingBossWave: number, BossTimerRemaining: number, BossTimerMax: number, DraftActive: boolean, DraftRemainingSeconds: number, DraftChoices: { ("C1_Trooper" | "C2_Marksman" | "C3_Collector" | "C4_Scatter" | "C5_Relay" | "C6_Coolant") }, BountyTier: number, BountyActive: boolean, BountyCooldown: number, BountyTimerRemaining: number, MissionsCompletedMask: number, MissionTotalCount: number, AvatarClassId: ("Tactician" | "Breaker" | "Broker"), AvatarTileIndex: number, AvatarSkillCooldown: number, AvatarSkillCooldownMax: number, ElapsedSeconds: number, NextWaveCountdown: number, OverflowCountdown: number, Gold: number, Dice: number, DiceGeneratorProgress: number, DiceGenLevel: number, SummonOddsLevel: number, BaseDamageLevel: number, HighTierDamageLevel: number, AliveMobs: number, MobCap: number, BoardUnits: number, BoardUnitCap: number, Tiles: { { TileIndex: number, UnitId: ("C1_Trooper" | "C2_Marksman" | "C3_Collector" | "C4_Scatter" | "C5_Relay" | "C6_Coolant"), Count: number, LeadEnergyRatio: number } }, TrackZones: { { Id: number, Kind: ("FrostPocket" | "BountyZone"), X: number, Z: number, Radius: number, Remaining: number } } }): ()
+	-- Allocate BLOCK: 88 bytes
+	local BLOCK_START = Allocate(88)
 	buffer.writeu8(SendBuffer, BLOCK_START + 0, 15)
 	if Value.Status == "Active" then
 		buffer.writeu8(SendBuffer, BLOCK_START + 1, 0)
@@ -603,6 +605,59 @@ function SerdesFunctions.WriteEVENT_MatchSnapshot(Value: { Status: ("Active" | "
 		local OPERATION_OFFSET_3 = ARRAY_START_1
 		ARRAY_START_1 += 4
 		buffer.writef32(SendBuffer, OPERATION_OFFSET_3, Item_1.LeadEnergyRatio)
+	end
+	-- END ARRAY
+	-- START ARRAY
+	buffer.writeu16(SendBuffer, BLOCK_START + 86, #Value.TrackZones)
+		-- Allocate BLOCK: 21 bytes
+	local ARRAY_START_1 = Allocate(21 * #Value.TrackZones)
+	for Index = 1, #Value.TrackZones do
+		local Item_1 = Value.TrackZones[Index]
+		if typeof(Item_1.Id) ~= "number" then
+			error(`Expected Item_1.Id to be of type number, got {type(Item_1.Id)} instead.`)
+		end
+		-- Allocate 4
+		local OPERATION_OFFSET_0 = ARRAY_START_1
+		ARRAY_START_1 += 4
+		buffer.writeu32(SendBuffer, OPERATION_OFFSET_0, Item_1.Id)
+		-- Allocate 1
+		local OPERATION_OFFSET_1 = ARRAY_START_1
+		ARRAY_START_1 += 1
+		if Item_1.Kind == "FrostPocket" then
+			buffer.writeu8(SendBuffer, OPERATION_OFFSET_1, 0)
+		elseif Item_1.Kind == "BountyZone" then
+			buffer.writeu8(SendBuffer, OPERATION_OFFSET_1, 1)
+		else
+			error(`Unexpected enum: {Item_1.Kind}, expected one of "FrostPocket" or "BountyZone".`)
+		end
+		if typeof(Item_1.X) ~= "number" then
+			error(`Expected Item_1.X to be of type number, got {type(Item_1.X)} instead.`)
+		end
+		-- Allocate 4
+		local OPERATION_OFFSET_2 = ARRAY_START_1
+		ARRAY_START_1 += 4
+		buffer.writef32(SendBuffer, OPERATION_OFFSET_2, Item_1.X)
+		if typeof(Item_1.Z) ~= "number" then
+			error(`Expected Item_1.Z to be of type number, got {type(Item_1.Z)} instead.`)
+		end
+		-- Allocate 4
+		local OPERATION_OFFSET_3 = ARRAY_START_1
+		ARRAY_START_1 += 4
+		buffer.writef32(SendBuffer, OPERATION_OFFSET_3, Item_1.Z)
+		if typeof(Item_1.Radius) ~= "number" then
+			error(`Expected Item_1.Radius to be of type number, got {type(Item_1.Radius)} instead.`)
+		end
+		-- Allocate 4
+		local OPERATION_OFFSET_4 = ARRAY_START_1
+		ARRAY_START_1 += 4
+		buffer.writef32(SendBuffer, OPERATION_OFFSET_4, Item_1.Radius)
+		if typeof(Item_1.Remaining) ~= "number" then
+			error(`Expected Item_1.Remaining to be of type number, got {type(Item_1.Remaining)} instead.`)
+		end
+		-- Allocate 4
+		local OPERATION_OFFSET_5 = ARRAY_START_1
+		ARRAY_START_1 += 4
+		buffer.writef32(SendBuffer, OPERATION_OFFSET_5, Item_1.Remaining)
 	end
 	-- END ARRAY
 end
@@ -1900,12 +1955,12 @@ local Returns = table.freeze({
 		end
 	},
 	MatchSnapshot = {
-		Fire = function(Player: Player, Value: { Status: ("Active" | "Won" | "Lost"), EndReason: ("None" | "VictoryWave50" | "OverflowCountdown" | "BossTimer"), Wave: number, MaxWaves: number, Chapter: number, UpcomingBossArchetype: ("None" | "Colossus" | "Blitz" | "Swarm" | "Disruptor"), UpcomingBossWave: number, BossTimerRemaining: number, BossTimerMax: number, DraftActive: boolean, DraftRemainingSeconds: number, DraftChoices: { ("C1_Trooper" | "C2_Marksman" | "C3_Collector" | "C4_Scatter" | "C5_Relay" | "C6_Coolant") }, BountyTier: number, BountyActive: boolean, BountyCooldown: number, BountyTimerRemaining: number, MissionsCompletedMask: number, MissionTotalCount: number, AvatarClassId: ("Tactician" | "Breaker" | "Broker"), AvatarTileIndex: number, AvatarSkillCooldown: number, AvatarSkillCooldownMax: number, ElapsedSeconds: number, NextWaveCountdown: number, OverflowCountdown: number, Gold: number, Dice: number, DiceGeneratorProgress: number, DiceGenLevel: number, SummonOddsLevel: number, BaseDamageLevel: number, HighTierDamageLevel: number, AliveMobs: number, MobCap: number, BoardUnits: number, BoardUnitCap: number, Tiles: { { TileIndex: number, UnitId: ("C1_Trooper" | "C2_Marksman" | "C3_Collector" | "C4_Scatter" | "C5_Relay" | "C6_Coolant"), Count: number, LeadEnergyRatio: number } } }): ()
+		Fire = function(Player: Player, Value: { Status: ("Active" | "Won" | "Lost"), EndReason: ("None" | "VictoryWave50" | "OverflowCountdown" | "BossTimer"), Wave: number, MaxWaves: number, Chapter: number, UpcomingBossArchetype: ("None" | "Colossus" | "Blitz" | "Swarm" | "Disruptor"), UpcomingBossWave: number, BossTimerRemaining: number, BossTimerMax: number, DraftActive: boolean, DraftRemainingSeconds: number, DraftChoices: { ("C1_Trooper" | "C2_Marksman" | "C3_Collector" | "C4_Scatter" | "C5_Relay" | "C6_Coolant") }, BountyTier: number, BountyActive: boolean, BountyCooldown: number, BountyTimerRemaining: number, MissionsCompletedMask: number, MissionTotalCount: number, AvatarClassId: ("Tactician" | "Breaker" | "Broker"), AvatarTileIndex: number, AvatarSkillCooldown: number, AvatarSkillCooldownMax: number, ElapsedSeconds: number, NextWaveCountdown: number, OverflowCountdown: number, Gold: number, Dice: number, DiceGeneratorProgress: number, DiceGenLevel: number, SummonOddsLevel: number, BaseDamageLevel: number, HighTierDamageLevel: number, AliveMobs: number, MobCap: number, BoardUnits: number, BoardUnitCap: number, Tiles: { { TileIndex: number, UnitId: ("C1_Trooper" | "C2_Marksman" | "C3_Collector" | "C4_Scatter" | "C5_Relay" | "C6_Coolant"), Count: number, LeadEnergyRatio: number } }, TrackZones: { { Id: number, Kind: ("FrostPocket" | "BountyZone"), X: number, Z: number, Radius: number, Remaining: number } } }): ()
 			Load(PlayersMap[Player])
 			SerdesFunctions.WriteEVENT_MatchSnapshot(Value)
 			PlayersMap[Player] = Save()
 		end,
-		FireAll = function(Value: { Status: ("Active" | "Won" | "Lost"), EndReason: ("None" | "VictoryWave50" | "OverflowCountdown" | "BossTimer"), Wave: number, MaxWaves: number, Chapter: number, UpcomingBossArchetype: ("None" | "Colossus" | "Blitz" | "Swarm" | "Disruptor"), UpcomingBossWave: number, BossTimerRemaining: number, BossTimerMax: number, DraftActive: boolean, DraftRemainingSeconds: number, DraftChoices: { ("C1_Trooper" | "C2_Marksman" | "C3_Collector" | "C4_Scatter" | "C5_Relay" | "C6_Coolant") }, BountyTier: number, BountyActive: boolean, BountyCooldown: number, BountyTimerRemaining: number, MissionsCompletedMask: number, MissionTotalCount: number, AvatarClassId: ("Tactician" | "Breaker" | "Broker"), AvatarTileIndex: number, AvatarSkillCooldown: number, AvatarSkillCooldownMax: number, ElapsedSeconds: number, NextWaveCountdown: number, OverflowCountdown: number, Gold: number, Dice: number, DiceGeneratorProgress: number, DiceGenLevel: number, SummonOddsLevel: number, BaseDamageLevel: number, HighTierDamageLevel: number, AliveMobs: number, MobCap: number, BoardUnits: number, BoardUnitCap: number, Tiles: { { TileIndex: number, UnitId: ("C1_Trooper" | "C2_Marksman" | "C3_Collector" | "C4_Scatter" | "C5_Relay" | "C6_Coolant"), Count: number, LeadEnergyRatio: number } } }): ()
+		FireAll = function(Value: { Status: ("Active" | "Won" | "Lost"), EndReason: ("None" | "VictoryWave50" | "OverflowCountdown" | "BossTimer"), Wave: number, MaxWaves: number, Chapter: number, UpcomingBossArchetype: ("None" | "Colossus" | "Blitz" | "Swarm" | "Disruptor"), UpcomingBossWave: number, BossTimerRemaining: number, BossTimerMax: number, DraftActive: boolean, DraftRemainingSeconds: number, DraftChoices: { ("C1_Trooper" | "C2_Marksman" | "C3_Collector" | "C4_Scatter" | "C5_Relay" | "C6_Coolant") }, BountyTier: number, BountyActive: boolean, BountyCooldown: number, BountyTimerRemaining: number, MissionsCompletedMask: number, MissionTotalCount: number, AvatarClassId: ("Tactician" | "Breaker" | "Broker"), AvatarTileIndex: number, AvatarSkillCooldown: number, AvatarSkillCooldownMax: number, ElapsedSeconds: number, NextWaveCountdown: number, OverflowCountdown: number, Gold: number, Dice: number, DiceGeneratorProgress: number, DiceGenLevel: number, SummonOddsLevel: number, BaseDamageLevel: number, HighTierDamageLevel: number, AliveMobs: number, MobCap: number, BoardUnits: number, BoardUnitCap: number, Tiles: { { TileIndex: number, UnitId: ("C1_Trooper" | "C2_Marksman" | "C3_Collector" | "C4_Scatter" | "C5_Relay" | "C6_Coolant"), Count: number, LeadEnergyRatio: number } }, TrackZones: { { Id: number, Kind: ("FrostPocket" | "BountyZone"), X: number, Z: number, Radius: number, Remaining: number } } }): ()
 			Load()
 			SerdesFunctions.WriteEVENT_MatchSnapshot(Value)
 			local Buffer, Size, Instances = SendBuffer, SendCursor, SendInstances
@@ -1917,7 +1972,7 @@ local Returns = table.freeze({
 				PlayersMap[Player] = Save()
 			end
 		end,
-		FireList = function(List: {Player}, Value: { Status: ("Active" | "Won" | "Lost"), EndReason: ("None" | "VictoryWave50" | "OverflowCountdown" | "BossTimer"), Wave: number, MaxWaves: number, Chapter: number, UpcomingBossArchetype: ("None" | "Colossus" | "Blitz" | "Swarm" | "Disruptor"), UpcomingBossWave: number, BossTimerRemaining: number, BossTimerMax: number, DraftActive: boolean, DraftRemainingSeconds: number, DraftChoices: { ("C1_Trooper" | "C2_Marksman" | "C3_Collector" | "C4_Scatter" | "C5_Relay" | "C6_Coolant") }, BountyTier: number, BountyActive: boolean, BountyCooldown: number, BountyTimerRemaining: number, MissionsCompletedMask: number, MissionTotalCount: number, AvatarClassId: ("Tactician" | "Breaker" | "Broker"), AvatarTileIndex: number, AvatarSkillCooldown: number, AvatarSkillCooldownMax: number, ElapsedSeconds: number, NextWaveCountdown: number, OverflowCountdown: number, Gold: number, Dice: number, DiceGeneratorProgress: number, DiceGenLevel: number, SummonOddsLevel: number, BaseDamageLevel: number, HighTierDamageLevel: number, AliveMobs: number, MobCap: number, BoardUnits: number, BoardUnitCap: number, Tiles: { { TileIndex: number, UnitId: ("C1_Trooper" | "C2_Marksman" | "C3_Collector" | "C4_Scatter" | "C5_Relay" | "C6_Coolant"), Count: number, LeadEnergyRatio: number } } }): ()
+		FireList = function(List: {Player}, Value: { Status: ("Active" | "Won" | "Lost"), EndReason: ("None" | "VictoryWave50" | "OverflowCountdown" | "BossTimer"), Wave: number, MaxWaves: number, Chapter: number, UpcomingBossArchetype: ("None" | "Colossus" | "Blitz" | "Swarm" | "Disruptor"), UpcomingBossWave: number, BossTimerRemaining: number, BossTimerMax: number, DraftActive: boolean, DraftRemainingSeconds: number, DraftChoices: { ("C1_Trooper" | "C2_Marksman" | "C3_Collector" | "C4_Scatter" | "C5_Relay" | "C6_Coolant") }, BountyTier: number, BountyActive: boolean, BountyCooldown: number, BountyTimerRemaining: number, MissionsCompletedMask: number, MissionTotalCount: number, AvatarClassId: ("Tactician" | "Breaker" | "Broker"), AvatarTileIndex: number, AvatarSkillCooldown: number, AvatarSkillCooldownMax: number, ElapsedSeconds: number, NextWaveCountdown: number, OverflowCountdown: number, Gold: number, Dice: number, DiceGeneratorProgress: number, DiceGenLevel: number, SummonOddsLevel: number, BaseDamageLevel: number, HighTierDamageLevel: number, AliveMobs: number, MobCap: number, BoardUnits: number, BoardUnitCap: number, Tiles: { { TileIndex: number, UnitId: ("C1_Trooper" | "C2_Marksman" | "C3_Collector" | "C4_Scatter" | "C5_Relay" | "C6_Coolant"), Count: number, LeadEnergyRatio: number } }, TrackZones: { { Id: number, Kind: ("FrostPocket" | "BountyZone"), X: number, Z: number, Radius: number, Remaining: number } } }): ()
 			Load()
 			SerdesFunctions.WriteEVENT_MatchSnapshot(Value)
 			local Buffer, Size, Instances = SendBuffer, SendCursor, SendInstances
@@ -1929,7 +1984,7 @@ local Returns = table.freeze({
 				PlayersMap[Player] = Save()
 			end
 		end,
-		FireExcept = function(Except: Player, Value: { Status: ("Active" | "Won" | "Lost"), EndReason: ("None" | "VictoryWave50" | "OverflowCountdown" | "BossTimer"), Wave: number, MaxWaves: number, Chapter: number, UpcomingBossArchetype: ("None" | "Colossus" | "Blitz" | "Swarm" | "Disruptor"), UpcomingBossWave: number, BossTimerRemaining: number, BossTimerMax: number, DraftActive: boolean, DraftRemainingSeconds: number, DraftChoices: { ("C1_Trooper" | "C2_Marksman" | "C3_Collector" | "C4_Scatter" | "C5_Relay" | "C6_Coolant") }, BountyTier: number, BountyActive: boolean, BountyCooldown: number, BountyTimerRemaining: number, MissionsCompletedMask: number, MissionTotalCount: number, AvatarClassId: ("Tactician" | "Breaker" | "Broker"), AvatarTileIndex: number, AvatarSkillCooldown: number, AvatarSkillCooldownMax: number, ElapsedSeconds: number, NextWaveCountdown: number, OverflowCountdown: number, Gold: number, Dice: number, DiceGeneratorProgress: number, DiceGenLevel: number, SummonOddsLevel: number, BaseDamageLevel: number, HighTierDamageLevel: number, AliveMobs: number, MobCap: number, BoardUnits: number, BoardUnitCap: number, Tiles: { { TileIndex: number, UnitId: ("C1_Trooper" | "C2_Marksman" | "C3_Collector" | "C4_Scatter" | "C5_Relay" | "C6_Coolant"), Count: number, LeadEnergyRatio: number } } }): ()
+		FireExcept = function(Except: Player, Value: { Status: ("Active" | "Won" | "Lost"), EndReason: ("None" | "VictoryWave50" | "OverflowCountdown" | "BossTimer"), Wave: number, MaxWaves: number, Chapter: number, UpcomingBossArchetype: ("None" | "Colossus" | "Blitz" | "Swarm" | "Disruptor"), UpcomingBossWave: number, BossTimerRemaining: number, BossTimerMax: number, DraftActive: boolean, DraftRemainingSeconds: number, DraftChoices: { ("C1_Trooper" | "C2_Marksman" | "C3_Collector" | "C4_Scatter" | "C5_Relay" | "C6_Coolant") }, BountyTier: number, BountyActive: boolean, BountyCooldown: number, BountyTimerRemaining: number, MissionsCompletedMask: number, MissionTotalCount: number, AvatarClassId: ("Tactician" | "Breaker" | "Broker"), AvatarTileIndex: number, AvatarSkillCooldown: number, AvatarSkillCooldownMax: number, ElapsedSeconds: number, NextWaveCountdown: number, OverflowCountdown: number, Gold: number, Dice: number, DiceGeneratorProgress: number, DiceGenLevel: number, SummonOddsLevel: number, BaseDamageLevel: number, HighTierDamageLevel: number, AliveMobs: number, MobCap: number, BoardUnits: number, BoardUnitCap: number, Tiles: { { TileIndex: number, UnitId: ("C1_Trooper" | "C2_Marksman" | "C3_Collector" | "C4_Scatter" | "C5_Relay" | "C6_Coolant"), Count: number, LeadEnergyRatio: number } }, TrackZones: { { Id: number, Kind: ("FrostPocket" | "BountyZone"), X: number, Z: number, Radius: number, Remaining: number } } }): ()
 			Load()
 			SerdesFunctions.WriteEVENT_MatchSnapshot(Value)
 			local Buffer, Size, Instances = SendBuffer, SendCursor, SendInstances

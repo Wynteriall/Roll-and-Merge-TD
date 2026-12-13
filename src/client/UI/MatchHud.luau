@@ -4,9 +4,8 @@
 
 local Vide = require("@game/ReplicatedStorage/Packages/Vide")
 local Theme = require("@game/ReplicatedStorage/Shared/Devkit/Theme")
-local MatchTypes = require("@game/ReplicatedStorage/Shared/Modules/MatchTypes")
+local MatchViewCodec = require("@game/ReplicatedStorage/Shared/Modules/MatchViewCodec")
 local PlayerSettings = require("@game/ReplicatedStorage/Shared/Modules/PlayerSettings")
-local MatchStateController = require("../Controllers/MatchStateController")
 local BossWarningBanner = require("./BossWarningBanner")
 local BottomControlsBar = require("./BottomControlsBar")
 local BountyMissionBar = require("./BountyMissionBar")
@@ -17,43 +16,29 @@ local SettingsModal = require("./SettingsModal")
 local TopStatusBar = require("./TopStatusBar")
 local UpgradesPanel = require("./UpgradesPanel")
 
-type UpgradeTrack = MatchTypes.UpgradeTrack
-type ClientMatchView = MatchStateController.ClientMatchView
+type MatchView = MatchViewCodec.MatchView
+type MatchActionSink = MatchViewCodec.MatchActionSink
 type PlayerSettingsData = PlayerSettings.PlayerSettingsData
-type PerformancePreset = PlayerSettings.PerformancePreset
-type SettingsTab = PlayerSettings.SettingsTab
+type SettingsActionSink = PlayerSettings.SettingsActionSink
 
 export type MatchHudProps = {
-	matchState: () -> ClientMatchView,
+	matchState: () -> MatchView,
 	selectedTile: () -> number?,
 	avatarMoveMode: () -> boolean,
 	settings: () -> PlayerSettingsData,
 	settingsOpen: () -> boolean,
 	viewportScale: () -> number,
 	fpsPingText: () -> string,
-	onSummon: () -> (),
-	onMerge: (number) -> (),
-	onPeelReroll: (number) -> (),
-	onSell: (number) -> (),
-	onPurchaseUpgrade: (UpgradeTrack) -> (),
-	onSelectDraftPick: (number) -> (),
-	onTriggerBounty: () -> (),
-	onCastAvatarSkill: () -> (),
-	onToggleAvatarMoveMode: () -> (),
-	onRestart: () -> (),
-	onReturnToLobby: () -> (),
-	onToggleSettings: () -> (),
-	onCloseSettings: () -> (),
-	onUpdateSetting: ({ [string]: any }) -> (),
-	onApplyPreset: (PerformancePreset) -> (),
-	onResetSettingsTab: (SettingsTab) -> (),
-	onResetAllSettings: () -> (),
+	matchActions: MatchActionSink,
+	settingsActions: SettingsActionSink,
 }
 
 local create = Vide.create
 
 local function MatchHud(props: MatchHudProps): Frame
 	local upgradesOpen = Vide.source(false)
+	local matchActions = props.matchActions
+	local settingsActions = props.settingsActions
 
 	return create("Frame")({
 		Name = "MatchHudRoot",
@@ -68,8 +53,8 @@ local function MatchHud(props: MatchHudProps): Frame
 			matchState = props.matchState,
 			settings = props.settings,
 			fpsPingText = props.fpsPingText,
-			onToggleSettings = props.onToggleSettings,
-			onReturnToLobby = props.onReturnToLobby,
+			onToggleSettings = settingsActions.toggleOpen,
+			onReturnToLobby = matchActions.returnToLobby,
 		}),
 
 		BossWarningBanner({
@@ -78,12 +63,12 @@ local function MatchHud(props: MatchHudProps): Frame
 
 		BountyMissionBar({
 			matchState = props.matchState,
-			onTriggerBounty = props.onTriggerBounty,
+			onTriggerBounty = matchActions.triggerBounty,
 		}),
 
 		PostBossDraftModal({
 			matchState = props.matchState,
-			onSelectDraftPick = props.onSelectDraftPick,
+			onSelectDraftPick = matchActions.selectDraftPick,
 		}),
 
 		create("Frame")({
@@ -110,9 +95,9 @@ local function MatchHud(props: MatchHudProps): Frame
 				matchState = props.matchState,
 				selectedTile = props.selectedTile,
 				settings = props.settings,
-				onMerge = props.onMerge,
-				onPeelReroll = props.onPeelReroll,
-				onSell = props.onSell,
+				onMerge = matchActions.mergeTile,
+				onPeelReroll = matchActions.peelRerollTile,
+				onSell = matchActions.sellTileUnit,
 			}),
 
 			UpgradesPanel({
@@ -120,16 +105,16 @@ local function MatchHud(props: MatchHudProps): Frame
 				visible = function()
 					return upgradesOpen() and props.matchState().status == "Active"
 				end,
-				onPurchaseUpgrade = props.onPurchaseUpgrade,
+				onPurchaseUpgrade = matchActions.purchaseUpgrade,
 			}),
 
 			BottomControlsBar({
 				matchState = props.matchState,
 				upgradesOpen = upgradesOpen,
 				avatarMoveMode = props.avatarMoveMode,
-				onSummon = props.onSummon,
-				onCastAvatarSkill = props.onCastAvatarSkill,
-				onToggleAvatarMoveMode = props.onToggleAvatarMoveMode,
+				onSummon = matchActions.summon,
+				onCastAvatarSkill = matchActions.castAvatarSkill,
+				onToggleAvatarMoveMode = matchActions.toggleAvatarMoveMode,
 				onToggleUpgrades = function()
 					upgradesOpen(not upgradesOpen())
 				end,
@@ -139,18 +124,18 @@ local function MatchHud(props: MatchHudProps): Frame
 		MatchEndOverlay({
 			matchState = props.matchState,
 			settings = props.settings,
-			onRestart = props.onRestart,
-			onReturnToHq = props.onReturnToLobby,
+			onRestart = matchActions.restartMatch,
+			onReturnToHq = matchActions.returnToLobby,
 		}),
 
 		SettingsModal({
 			visible = props.settingsOpen,
 			settings = props.settings,
-			onClose = props.onCloseSettings,
-			onUpdateSetting = props.onUpdateSetting,
-			onApplyPreset = props.onApplyPreset,
-			onResetTab = props.onResetSettingsTab,
-			onResetAll = props.onResetAllSettings,
+			onClose = settingsActions.close,
+			onUpdateSetting = settingsActions.updateSetting,
+			onApplyPreset = settingsActions.applyPerformancePreset,
+			onResetTab = settingsActions.resetTab,
+			onResetAll = settingsActions.resetAll,
 		}),
 	})
 end

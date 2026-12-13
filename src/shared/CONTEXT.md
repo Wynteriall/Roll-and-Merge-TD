@@ -16,7 +16,7 @@ Maps to `ReplicatedStorage/Shared` (replicated to both client and server).
 
 ## Change Impact
 
-- Edits to enums or structs in `Modules/MatchTypes.luau` must match `blink.blink`, `src/server/Services/MatchService.luau`, and `src/client/Controllers/MatchStateController.luau`.
+- Edits to enums or structs in `Modules/MatchTypes.luau` must match `blink.blink`, `Modules/MatchViewCodec.luau`, `src/server/Services/MatchService.luau`, and `src/client/Controllers/MatchStateController.luau`.
 - New pure modules or rule changes belong in `tests/unit/*.spec.luau` and must be required in `tests/unit/run.luau`.
 
 ## Done When

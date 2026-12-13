@@ -11,6 +11,7 @@ type UnitId = MatchTypes.UnitId
 type UpgradeTrack = MatchTypes.UpgradeTrack
 type UnitInstanceState = MatchTypes.UnitInstanceState
 type TileState = MatchTypes.TileState
+type MatchTileMap = MatchTypes.MatchTileMap
 type MatchReadView = MatchTypes.MatchReadView
 type MatchState = MatchTypes.MatchState
 type ActionResult = MatchTypes.ActionResult
@@ -107,7 +108,7 @@ local function findStackableTile(state: MatchState, unitId: UnitId): number?
 	return nil
 end
 
-local function findEmptyTile(tiles: { [number]: TileState? }): number?
+local function findEmptyTile(tiles: MatchTileMap): number?
 	for i = 1, GameConfig.GRID_SIZE do
 		if tiles[i] == nil then
 			return i

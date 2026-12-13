@@ -6,10 +6,10 @@ local AvatarClassLogic = require("./AvatarClassLogic")
 local BountyMissionLogic = require("./BountyMissionLogic")
 local ChapterLogic = require("./ChapterLogic")
 local CombatLogic = require("./CombatLogic")
-local GameConfig = require("./GameConfig")
 local MatchLogic = require("./MatchLogic")
 local MatchRewards = require("./MatchRewards")
 local MatchTypes = require("./MatchTypes")
+local MatchViewCodec = require("./MatchViewCodec")
 
 type ActionResult = MatchTypes.ActionResult
 type BossArchetype = MatchTypes.BossArchetype
@@ -20,7 +20,6 @@ type MatchState = MatchTypes.MatchState
 type MatchStatus = MatchTypes.MatchStatus
 type RngFn = MatchTypes.RngFn
 type ShotEvent = MatchTypes.ShotEvent
-type TileState = MatchTypes.TileState
 type UnitId = MatchTypes.UnitId
 type UpgradeTrack = MatchTypes.UpgradeTrack
 
@@ -47,52 +46,9 @@ export type MatchCommand =
 	| { kind: "CastAvatarSkill" }
 	| { kind: "RestartMatch", classId: ClassId? }
 
-export type TileSnapshot = {
-	TileIndex: number,
-	UnitId: UnitId,
-	Count: number,
-	LeadEnergyRatio: number,
-}
-
-export type MatchSnapshot = {
-	Status: MatchStatus,
-	EndReason: MatchEndReason,
-	Wave: number,
-	MaxWaves: number,
-	Chapter: number,
-	UpcomingBossArchetype: BossArchetype,
-	UpcomingBossWave: number,
-	BossTimerRemaining: number,
-	BossTimerMax: number,
-	DraftActive: boolean,
-	DraftRemainingSeconds: number,
-	DraftChoices: { UnitId },
-	BountyTier: number,
-	BountyActive: boolean,
-	BountyCooldown: number,
-	BountyTimerRemaining: number,
-	MissionsCompletedMask: number,
-	MissionTotalCount: number,
-	AvatarClassId: ClassId,
-	AvatarTileIndex: number,
-	AvatarSkillCooldown: number,
-	AvatarSkillCooldownMax: number,
-	ElapsedSeconds: number,
-	NextWaveCountdown: number,
-	OverflowCountdown: number,
-	Gold: number,
-	Dice: number,
-	DiceGeneratorProgress: number,
-	DiceGenLevel: number,
-	SummonOddsLevel: number,
-	BaseDamageLevel: number,
-	HighTierDamageLevel: number,
-	AliveMobs: number,
-	MobCap: number,
-	BoardUnits: number,
-	BoardUnitCap: number,
-	Tiles: { TileSnapshot },
-}
+export type TileSnapshot = MatchViewCodec.TileSnapshot
+export type TrackZoneSnapshot = MatchViewCodec.TrackZoneSnapshot
+export type MatchSnapshot = MatchViewCodec.MatchSnapshot
 
 export type EnemySnapshot = {
 	Id: number,
@@ -159,6 +115,7 @@ export type Session = {
 	_snapshotAccum: number,
 	_enemyAccum: number,
 	_lastEnemyCount: number,
+	_lastTrackZoneCount: number,
 	_rewardsCredited: boolean,
 }
 
@@ -168,21 +125,6 @@ local EMPTY_SHOTS: { ShotEvent } = table.freeze({}) :: { ShotEvent }
 local EMPTY_MISSIONS: { string } = table.freeze({}) :: { string }
 
 local MatchSession = {}
-
-local function computeLeadEnergyRatio(tile: TileState): number
-	local def = GameConfig.getUnitDef(tile.unitId)
-	if def.energyCost <= 0 or #tile.units == 0 then
-		return 0
-	end
-	local maxEnergy = 0
-	for i = 1, #tile.units do
-		local e = tile.units[i].energy
-		if e > maxEnergy then
-			maxEnergy = e
-		end
-	end
-	return math.clamp(maxEnergy / def.energyCost, 0, 1)
-end
 
 function MatchSession.create(config: SessionConfig?): Session
 	local classId: ClassId? = if config ~= nil then config.classId else nil
@@ -204,6 +146,7 @@ function MatchSession.create(config: SessionConfig?): Session
 		_snapshotAccum = 0,
 		_enemyAccum = 0,
 		_lastEnemyCount = 0,
+		_lastTrackZoneCount = 0,
 		_rewardsCredited = false,
 	}
 end
@@ -218,6 +161,7 @@ function MatchSession.dispatch(session: Session, command: MatchCommand): Dispatc
 		session._snapshotAccum = 0
 		session._enemyAccum = 0
 		session._lastEnemyCount = 0
+		session._lastTrackZoneCount = 0
 		session._rewardsCredited = false
 		return {
 			result = { ok = true },
@@ -283,6 +227,7 @@ function MatchSession.dispatch(session: Session, command: MatchCommand): Dispatc
 	local enemiesDirty = res.ok and mutatesEnemies
 	if snapshotDirty then
 		session._snapshotAccum = 0
+		session._lastTrackZoneCount = #state.trackZones
 	end
 	if enemiesDirty then
 		session._enemyAccum = 0
@@ -334,6 +279,8 @@ function MatchSession.step(session: Session, dt: number): StepOutput
 
 	local enemyCount = #state.enemies
 	local countChanged = enemyCount ~= session._lastEnemyCount
+	local zoneCount = #state.trackZones
+	local zoneCountChanged = zoneCount ~= session._lastTrackZoneCount
 
 	session._snapshotAccum += dt
 	local stateChanged = gainedDice > 0
@@ -346,10 +293,12 @@ function MatchSession.step(session: Session, dt: number): StepOutput
 		or stepResult.wonNow
 		or stepResult.lostNow
 		or countChanged
+		or zoneCountChanged
 
 	local snapshotDirty = stateChanged or session._snapshotAccum >= session._snapshotSyncInterval
 	if snapshotDirty then
 		session._snapshotAccum = 0
+		session._lastTrackZoneCount = zoneCount
 	end
 
 	session._enemyAccum += dt
@@ -375,68 +324,8 @@ end
 function MatchSession.getSnapshot(session: Session): MatchSnapshot
 	local state = session._state
 	session._snapshotAccum = 0
-
-	local tileList: { TileSnapshot } = {}
-	for tileIdx = 1, GameConfig.GRID_SIZE do
-		local tile = state.tiles[tileIdx]
-		if tile ~= nil and tile.count > 0 then
-			local unitId: UnitId = tile.unitId
-			table.insert(tileList, {
-				TileIndex = tileIdx,
-				UnitId = unitId,
-				Count = tile.count,
-				LeadEnergyRatio = computeLeadEnergyRatio(tile),
-			})
-		end
-	end
-
-	local draft = state.pendingDraft
-	local draftChoices: { UnitId } = {}
-	if draft ~= nil then
-		for i = 1, #draft.choices do
-			draftChoices[i] = draft.choices[i]
-		end
-	end
-
-	return {
-		Status = state.status,
-		EndReason = state.endReason,
-		Wave = state.wave,
-		MaxWaves = GameConfig.MAX_WAVES,
-		Chapter = state.chapter,
-		UpcomingBossArchetype = state.upcomingBossArchetype,
-		UpcomingBossWave = state.upcomingBossWave,
-		BossTimerRemaining = math.max(0, state.bossTimerRemaining),
-		BossTimerMax = math.max(0, state.bossTimerMax),
-		DraftActive = draft ~= nil,
-		DraftRemainingSeconds = if draft ~= nil then math.max(0, draft.remainingSeconds) else 0,
-		DraftChoices = draftChoices,
-		BountyTier = state.bountyTier,
-		BountyActive = state.activeBountyEnemyId ~= nil,
-		BountyCooldown = math.max(0, state.bountyCooldownRemaining),
-		BountyTimerRemaining = math.max(0, state.bountyTimerRemaining),
-		MissionsCompletedMask = BountyMissionLogic.computeCompletedMissionMask(state),
-		MissionTotalCount = #GameConfig.IN_MATCH_MISSIONS,
-		AvatarClassId = state.avatarClassId,
-		AvatarTileIndex = state.avatarTileIndex,
-		AvatarSkillCooldown = math.max(0, state.avatarSkillCooldown),
-		AvatarSkillCooldownMax = math.max(0, state.avatarSkillCooldownMax),
-		ElapsedSeconds = math.max(0, state.elapsedSeconds),
-		NextWaveCountdown = math.max(0, state.nextWaveCountdown),
-		OverflowCountdown = math.max(0, state.overflowCountdown),
-		Gold = math.max(0, math.floor(state.gold)),
-		Dice = math.max(0, math.floor(state.dice)),
-		DiceGeneratorProgress = math.clamp(state.diceGeneratorProgress, 0, 0.9999),
-		DiceGenLevel = state.upgrades.DiceGenerator,
-		SummonOddsLevel = state.upgrades.SummonOdds,
-		BaseDamageLevel = state.upgrades.BaseDamage,
-		HighTierDamageLevel = state.upgrades.HighTierDamage,
-		AliveMobs = #state.enemies,
-		MobCap = GameConfig.MOB_CAP,
-		BoardUnits = MatchLogic.getTotalBoardUnits(state),
-		BoardUnitCap = state.boardUnitCap,
-		Tiles = tileList,
-	}
+	session._lastTrackZoneCount = #state.trackZones
+	return MatchViewCodec.encodeSnapshot(state)
 end
 
 function MatchSession.getEnemyFrame(session: Session): EnemyFrame

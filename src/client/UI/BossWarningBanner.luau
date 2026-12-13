@@ -5,12 +5,12 @@
 local Vide = require("@game/ReplicatedStorage/Packages/Vide")
 local Theme = require("@game/ReplicatedStorage/Shared/Devkit/Theme")
 local ChapterLogic = require("@game/ReplicatedStorage/Shared/Modules/ChapterLogic")
-local MatchStateController = require("../Controllers/MatchStateController")
+local MatchViewCodec = require("@game/ReplicatedStorage/Shared/Modules/MatchViewCodec")
 
-type ClientMatchView = MatchStateController.ClientMatchView
+type MatchView = MatchViewCodec.MatchView
 
 export type BossWarningBannerProps = {
-	matchState: () -> ClientMatchView,
+	matchState: () -> MatchView,
 }
 
 local create = Vide.create

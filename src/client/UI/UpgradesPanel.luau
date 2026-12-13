@@ -7,14 +7,13 @@ local Theme = require("@game/ReplicatedStorage/Shared/Devkit/Theme")
 local GameConfig = require("@game/ReplicatedStorage/Shared/Modules/GameConfig")
 local MatchLogic = require("@game/ReplicatedStorage/Shared/Modules/MatchLogic")
 local MatchTypes = require("@game/ReplicatedStorage/Shared/Modules/MatchTypes")
-local MatchStateController = require("../Controllers/MatchStateController")
-local HudHelpers = require("./HudHelpers")
+local MatchViewCodec = require("@game/ReplicatedStorage/Shared/Modules/MatchViewCodec")
 
 type UpgradeTrack = MatchTypes.UpgradeTrack
-type ClientMatchView = MatchStateController.ClientMatchView
+type MatchView = MatchViewCodec.MatchView
 
 export type UpgradesPanelProps = {
-	matchState: () -> ClientMatchView,
+	matchState: () -> MatchView,
 	visible: () -> boolean,
 	onPurchaseUpgrade: (UpgradeTrack) -> (),
 }
@@ -26,7 +25,7 @@ local function makeUpgradeButton(
 	layoutOrder: number,
 	track: UpgradeTrack,
 	title: string,
-	matchState: () -> ClientMatchView,
+	matchState: () -> MatchView,
 	statFormatter: (number) -> string,
 	onPurchase: (UpgradeTrack) -> ()
 ): TextButton
@@ -35,7 +34,7 @@ local function makeUpgradeButton(
 	local activeColor = if currency == "Gold" then Theme.Colors.Warning else Theme.Colors.Accent
 
 	local function isEnabled(): boolean
-		return MatchLogic.canPurchaseUpgrade(HudHelpers.asReadView(matchState()), track)
+		return MatchLogic.canPurchaseUpgrade(matchState(), track)
 	end
 
 	return create("TextButton")({
@@ -59,8 +58,7 @@ local function makeUpgradeButton(
 				local lockNote = if track == "SummonOdds" then "Rare Soon" else "Leg+ Soon"
 				return string.format("%s\n(%s)", title, lockNote)
 			end
-			local readView = HudHelpers.asReadView(matchState())
-			local level = MatchLogic.getUpgradeLevel(readView, track) or 1
+			local level = MatchLogic.getUpgradeLevel(matchState(), track) or 1
 			local cost = GameConfig.getUpgradeCost(track, level)
 			local statText = statFormatter(level)
 			if cost == nil then

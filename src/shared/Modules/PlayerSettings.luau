@@ -147,6 +147,15 @@ export type StoredPlayerSettings = {
 	},
 }
 
+export type SettingsActionSink = {
+	toggleOpen: () -> (),
+	close: () -> (),
+	updateSetting: ({ [string]: any }) -> (),
+	applyPerformancePreset: (PerformancePreset) -> (),
+	resetTab: (SettingsTab) -> (),
+	resetAll: () -> (),
+}
+
 local PlayerSettings = {}
 
 PlayerSettings.SETTINGS_VERSION = 1

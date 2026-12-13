@@ -17,7 +17,7 @@ Maps to `ServerScriptService/Server` (never replicated to clients).
 ## Change Impact
 
 - Adding a Service requires registering it in `modules` inside `init.server.luau`.
-- Adding or changing RPC payloads requires running `blink blink.blink --yes` and updating `src/client/Controllers/MatchStateController.luau`.
+- Adding or changing RPC payloads requires running `blink blink.blink --yes` and updating `src/shared/Modules/MatchViewCodec.luau` plus the owning client controller (`MatchStateController`, `ProfileController`, `SettingsController`, `SessionController`).
 - Changing saved player profile fields requires updating `src/shared/Modules/PlayerProfile.luau` (and adding a sequential migrator when bumping `SCHEMA_VERSION`) plus `tests/unit/player_profile.spec.luau`.
 
 ## Done When

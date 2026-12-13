@@ -1,6 +1,7 @@
 --!strict
 
 local Vide = require("@game/ReplicatedStorage/Packages/Vide")
+local MatchViewCodec = require("@game/ReplicatedStorage/Shared/Modules/MatchViewCodec")
 local BountyMissionBar = require("./BountyMissionBar")
 local HudHelpers = require("./HudHelpers")
 
@@ -12,7 +13,7 @@ return {
 	},
 	story = function(props: { controls: { [string]: any } })
 		local stateDerived = Vide.derive(function()
-			local mock = HudHelpers.createMockView()
+			local mock = MatchViewCodec.createMockView()
 			mock.bountyActive = HudHelpers.readControl(props.controls.bountyActive, false)
 			mock.bountyTimerRemaining = if mock.bountyActive then 14.2 else 0
 			mock.bountyCooldown = HudHelpers.readControl(props.controls.bountyCooldown, 0)
