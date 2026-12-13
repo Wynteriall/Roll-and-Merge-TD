@@ -148,19 +148,7 @@ function DebuffEngine.applyTileSilence(
 end
 
 function DebuffEngine.spawnTrackZone(state: MatchState, zone: TrackZoneState): ()
-	if #state.trackZones >= GameConfig.MAX_TRACK_ZONES then
-		local evictIdx = 1
-		for i = 1, #state.trackZones do
-			if state.trackZones[i].kind == zone.kind then
-				evictIdx = i
-				break
-			end
-		end
-		table.remove(state.trackZones, evictIdx)
-	end
-	zone.id = state.nextZoneId
-	state.nextZoneId += 1
-	table.insert(state.trackZones, zone)
+	MatchUtil.appendCappedTrackZone(state, zone)
 end
 
 function DebuffEngine.spawnFrostPocketZone(
@@ -188,12 +176,21 @@ function DebuffEngine.tickTileTimers(state: MatchState, dt: number): ()
 	for tileIdx = 1, GameConfig.GRID_SIZE do
 		local surge = state.tileSurges[tileIdx]
 		if surge ~= nil then
-			surge.remaining -= dt
+			if surge.remaining > 0 then
+				surge.remaining -= dt
+			end
 			if surge.energyRechargeRemaining ~= nil then
 				surge.energyRechargeRemaining -= dt
 				if surge.energyRechargeRemaining <= 0 then
 					surge.energyRechargeRemaining = nil
 					surge.energyRechargeBonus = nil
+				end
+			end
+			if surge.nextSkillDamageRemaining ~= nil then
+				surge.nextSkillDamageRemaining -= dt
+				if surge.nextSkillDamageRemaining <= 0 then
+					surge.nextSkillDamageRemaining = nil
+					surge.nextSkillDamageBonus = nil
 				end
 			end
 			if surge.silenceShieldRemaining ~= nil then
@@ -203,7 +200,11 @@ function DebuffEngine.tickTileTimers(state: MatchState, dt: number): ()
 				end
 			end
 			if surge.remaining <= 0 then
-				if surge.silenceShieldRemaining ~= nil and surge.silenceShieldRemaining > 0 then
+				local keepForShield = surge.silenceShieldRemaining ~= nil
+					and surge.silenceShieldRemaining > 0
+				local keepForSkillBonus = surge.nextSkillDamageBonus ~= nil
+					and surge.nextSkillDamageBonus > 0
+				if keepForShield or keepForSkillBonus then
 					surge.remaining = 0
 					surge.attackSpeedBonus = 0
 					surge.attackBonus = nil
@@ -381,6 +382,7 @@ function DebuffEngine.tickEnemies(
 					if debuffs.woundedTimer <= 0 then
 						debuffs.woundedTimer = 0
 						debuffs.woundedStacks = 0
+						debuffs.woundedMaxCap = 0
 					end
 				end
 
@@ -390,6 +392,7 @@ function DebuffEngine.tickEnemies(
 						debuffs.chillTimer = 0
 						debuffs.chillSlow = 0
 						debuffs.chillStacks = 0
+						debuffs.hasExternalChill = false
 					end
 				end
 
@@ -446,6 +449,7 @@ function DebuffEngine.tickEnemies(
 						debuffs.burnCritChance = 0
 						debuffs.burnPopDamage = 0
 						debuffs.burnPopRadius = 0
+						debuffs.burnPopRefresh = 0
 						debuffs.napalmDeathLevel = 0
 						debuffs.napalmDeathDamage = 0
 					end

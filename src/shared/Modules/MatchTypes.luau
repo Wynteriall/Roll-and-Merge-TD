@@ -139,6 +139,7 @@ export type UnitDefinition = {
 	range: number,
 	rangeBand: RangeBand,
 	bossPriority: boolean,
+	preferShielded: boolean?,
 	bossSoftCounters: { BossArchetype },
 	shape: AttackShape,
 	targeting: TargetingMode,
@@ -205,6 +206,7 @@ export type TileSurgeState = {
 	energyRechargeBonus: number?,
 	energyRechargeRemaining: number?,
 	nextSkillDamageBonus: number?,
+	nextSkillDamageRemaining: number?,
 	silenceShieldRemaining: number?,
 }
 
@@ -273,9 +275,11 @@ export type MatchReadView = {
 export type EnemyDebuffState = {
 	woundedStacks: number,
 	woundedTimer: number,
+	woundedMaxCap: number,
 	chillSlow: number,
 	chillStacks: number,
 	chillTimer: number,
+	hasExternalChill: boolean,
 	freezeTimer: number,
 	freezeShatterDamage: number,
 	freezeCritChance: number,
@@ -294,6 +298,7 @@ export type EnemyDebuffState = {
 	burnTimer: number,
 	burnPopDamage: number,
 	burnPopRadius: number,
+	burnPopRefresh: number,
 	napalmDeathLevel: number,
 	napalmDeathDamage: number,
 	contractTimer: number,

@@ -292,7 +292,8 @@ function CombatLogic.step(state: MatchState, dt: number, rng: RngFn?): CombatSte
 							tileX,
 							tileZ,
 							rangeSq,
-							def.targeting
+							def.targeting,
+							def.preferShielded
 						)
 
 						if primaryIdx ~= nil then
@@ -366,6 +367,7 @@ function CombatLogic.step(state: MatchState, dt: number, rng: RngFn?): CombatSte
 								then
 									skillBonus += surge.nextSkillDamageBonus
 									surge.nextSkillDamageBonus = nil
+									surge.nextSkillDamageRemaining = nil
 								end
 								actionCtx.baseDamage = baseDamage * (1 + skillBonus)
 								unitInst.energy = 0

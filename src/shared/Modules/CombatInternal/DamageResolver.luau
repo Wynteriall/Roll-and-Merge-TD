@@ -15,7 +15,6 @@ type EnemyDebuffState = MatchTypes.EnemyDebuffState
 type EnemyState = MatchTypes.EnemyState
 type MatchState = MatchTypes.MatchState
 type RngFn = MatchTypes.RngFn
-type TrackZoneState = MatchTypes.TrackZoneState
 type UnitDefinition = MatchTypes.UnitDefinition
 type UnitId = MatchTypes.UnitId
 
@@ -179,21 +178,6 @@ local function getEnemyXZ(
 	return TrackGeometry.sampleTrackXZ(enemy.totalDistanceTraveled)
 end
 
-local function appendCappedTrackZone(state: MatchState, zone: TrackZoneState): ()
-	if #state.trackZones >= GameConfig.MAX_TRACK_ZONES then
-		local evictIdx = 1
-		for i = 1, #state.trackZones do
-			if state.trackZones[i].kind == zone.kind then
-				evictIdx = i
-				break
-			end
-		end
-		table.remove(state.trackZones, evictIdx)
-	end
-	table.insert(state.trackZones, zone)
-	state.nextZoneId += 1
-end
-
 local function awardContractPayout(
 	state: MatchState,
 	debuffs: EnemyDebuffState,
@@ -244,6 +228,7 @@ local function spreadBurnOnDeath(
 	local burnCritMult = debuffs.burnCritMult
 	local burnPopDamage = debuffs.burnPopDamage
 	local burnPopRadius = debuffs.burnPopRadius
+	local burnPopRefresh = debuffs.burnPopRefresh
 	local hasAcid = debuffs.acidStacks > 0 and debuffs.acidTimer > 0
 	local acidDps = debuffs.acidDps
 	local acidCritChance = debuffs.acidCritChance
@@ -288,16 +273,20 @@ local function spreadBurnOnDeath(
 					DamageResolver.applyDamage(popCtx)
 				end
 				if other.hp > 0 then
+					local spreadDuration = if burnPopRefresh > 0
+						then GameConfig.BURN_BASE_DURATION
+						else burnTimer
 					DebuffRules.applyBurn(
 						other,
 						burnDps,
-						burnTimer,
+						spreadDuration,
 						burnCritChance,
 						burnCritMult,
 						burnPopDamage,
 						burnPopRadius,
 						napalmLevel,
-						napalmDamage
+						napalmDamage,
+						burnPopRefresh
 					)
 				end
 			end
@@ -346,14 +335,15 @@ local function spreadBurnOnDeath(
 							burnPopDamage,
 							burnPopRadius,
 							napalmLevel,
-							napalmDamage
+							napalmDamage,
+							burnPopRefresh
 						)
 					end
 				end
 			end
 		end
 
-		appendCappedTrackZone(state, {
+		MatchUtil.appendCappedTrackZone(state, {
 			id = state.nextZoneId,
 			kind = "AcidFire",
 			x = originX,
@@ -553,7 +543,7 @@ function DamageResolver.applyDamage(ctx: DamageContext): (number, boolean)
 	end
 
 	-- R3_Fixer Contract Mark Boss HP-threshold Dice payout (every 25% Max HP lost while marked)
-	local isHighValue = enemy.isBoss or enemy.isElite == true or enemy.maxShield > 0
+	local isHighValue = enemy.isBoss or enemy.isElite == true
 	if enemy.isBoss and debuffs.contractTimer > 0 and enemy.maxHp > 0 then
 		local hpRatio = enemy.hp / enemy.maxHp
 		while

@@ -13,9 +13,11 @@ function DebuffRules.createEnemyDebuffs(): EnemyDebuffState
 	return {
 		woundedStacks = 0,
 		woundedTimer = 0,
+		woundedMaxCap = 0,
 		chillSlow = 0,
 		chillStacks = 0,
 		chillTimer = 0,
+		hasExternalChill = false,
 		freezeTimer = 0,
 		freezeShatterDamage = 0,
 		freezeCritChance = 0,
@@ -34,6 +36,7 @@ function DebuffRules.createEnemyDebuffs(): EnemyDebuffState
 		burnTimer = 0,
 		burnPopDamage = 0,
 		burnPopRadius = 0,
+		burnPopRefresh = 0,
 		napalmDeathLevel = 0,
 		napalmDeathDamage = 0,
 		contractTimer = 0,
@@ -52,9 +55,11 @@ end
 function DebuffRules.clearEnemyDebuffs(debuffs: EnemyDebuffState): ()
 	debuffs.woundedStacks = 0
 	debuffs.woundedTimer = 0
+	debuffs.woundedMaxCap = 0
 	debuffs.chillSlow = 0
 	debuffs.chillStacks = 0
 	debuffs.chillTimer = 0
+	debuffs.hasExternalChill = false
 	debuffs.freezeTimer = 0
 	debuffs.freezeShatterDamage = 0
 	debuffs.freezeCritChance = 0
@@ -73,6 +78,7 @@ function DebuffRules.clearEnemyDebuffs(debuffs: EnemyDebuffState): ()
 	debuffs.burnTimer = 0
 	debuffs.burnPopDamage = 0
 	debuffs.burnPopRadius = 0
+	debuffs.burnPopRefresh = 0
 	debuffs.napalmDeathLevel = 0
 	debuffs.napalmDeathDamage = 0
 	debuffs.contractTimer = 0
@@ -164,10 +170,11 @@ function DebuffRules.applyWounded(
 		return
 	end
 	local addStacks = if stacks ~= nil then math.max(1, math.floor(stacks)) else 1
-	local cap = if maxStacksOverride ~= nil
-		then math.max(1, math.floor(maxStacksOverride))
-		else GameConfig.WOUNDED_MAX_STACKS
 	local debuffs = enemy.debuffs
+	if maxStacksOverride ~= nil and maxStacksOverride > debuffs.woundedMaxCap then
+		debuffs.woundedMaxCap = math.floor(maxStacksOverride)
+	end
+	local cap = math.max(GameConfig.WOUNDED_MAX_STACKS, debuffs.woundedMaxCap)
 	if debuffs.woundedStacks < cap then
 		debuffs.woundedStacks = math.min(cap, debuffs.woundedStacks + addStacks)
 	end
@@ -208,7 +215,8 @@ function DebuffRules.applyBurn(
 	popDamage: number?,
 	popRadius: number?,
 	napalmLevel: number?,
-	napalmDamage: number?
+	napalmDamage: number?,
+	popRefresh: number?
 ): ()
 	if enemy.hp <= 0 or duration <= 0 or dps <= 0 then
 		return
@@ -229,6 +237,9 @@ function DebuffRules.applyBurn(
 	end
 	if popRadius ~= nil and popRadius > debuffs.burnPopRadius then
 		debuffs.burnPopRadius = popRadius
+	end
+	if popRefresh ~= nil and popRefresh > debuffs.burnPopRefresh then
+		debuffs.burnPopRefresh = popRefresh
 	end
 	if napalmLevel ~= nil and napalmLevel > debuffs.napalmDeathLevel then
 		debuffs.napalmDeathLevel = napalmLevel
@@ -278,7 +289,8 @@ function DebuffRules.applyChill(
 	shatterCritMult: number?,
 	shatterRadius: number?,
 	shatterChillSlow: number?,
-	shatterBossPctHp: number?
+	shatterBossPctHp: number?,
+	isExternalChill: boolean?
 ): boolean
 	if enemy.hp <= 0 or duration <= 0 then
 		return false
@@ -290,12 +302,16 @@ function DebuffRules.applyChill(
 	elseif slowPercent == debuffs.chillSlow then
 		debuffs.chillTimer = math.max(debuffs.chillTimer, duration)
 	end
+	if isExternalChill == true then
+		debuffs.hasExternalChill = true
+	end
 
 	local addStacks = if chillStacks ~= nil then math.max(0, math.floor(chillStacks)) else 0
 	if addStacks > 0 and debuffs.freezeTimer <= 0 then
 		debuffs.chillStacks += addStacks
 		if debuffs.chillStacks >= GameConfig.CHILL_FREEZE_THRESHOLD then
 			debuffs.chillStacks = 0
+			debuffs.hasExternalChill = false
 			local mult = DebuffRules.getBossControlMultiplier(enemy.isBoss, debuffs.hardCcDrCount)
 			if enemy.isBoss then
 				debuffs.hardCcDrCount += 1
@@ -337,6 +353,7 @@ function DebuffRules.applyFreeze(
 	local effective = duration * mult
 	debuffs.freezeTimer = math.max(debuffs.freezeTimer, effective)
 	debuffs.chillStacks = 0
+	debuffs.hasExternalChill = false
 	if debuffs.chillTimer <= 0 or 0.35 > debuffs.chillSlow then
 		debuffs.chillSlow = math.max(debuffs.chillSlow, 0.35)
 		debuffs.chillTimer = math.max(debuffs.chillTimer, 3.5)

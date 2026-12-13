@@ -4,7 +4,9 @@
 local GameConfig = require("../GameConfig")
 local MatchTypes = require("../MatchTypes")
 
+type MatchState = MatchTypes.MatchState
 type RngFn = MatchTypes.RngFn
+type TrackZoneState = MatchTypes.TrackZoneState
 
 local MatchUtil = {}
 
@@ -28,6 +30,22 @@ function MatchUtil.getTileColRow(tileIdx: number): (number, number)
 	local col = (zeroIdx % GameConfig.GRID_COLS) + 1
 	local row = math.floor(zeroIdx / GameConfig.GRID_COLS) + 1
 	return col, row
+end
+
+function MatchUtil.appendCappedTrackZone(state: MatchState, zone: TrackZoneState): ()
+	if #state.trackZones >= GameConfig.MAX_TRACK_ZONES then
+		local evictIdx = 1
+		for i = 1, #state.trackZones do
+			if state.trackZones[i].kind == zone.kind then
+				evictIdx = i
+				break
+			end
+		end
+		table.remove(state.trackZones, evictIdx)
+	end
+	zone.id = state.nextZoneId
+	state.nextZoneId += 1
+	table.insert(state.trackZones, zone)
 end
 
 return table.freeze(MatchUtil)

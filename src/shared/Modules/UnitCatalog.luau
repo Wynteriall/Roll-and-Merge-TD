@@ -913,6 +913,7 @@ local UNITS: { [UnitId]: UnitDefinition } = table.freeze({
 		range = 24.5,
 		rangeBand = "MidLong" :: MatchTypes.RangeBand,
 		bossPriority = true,
+		preferShielded = true,
 		bossSoftCounters = table.freeze({
 			"Colossus" :: BossArchetype,
 			"Disruptor" :: BossArchetype,

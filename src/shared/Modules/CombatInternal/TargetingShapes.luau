@@ -73,7 +73,8 @@ function TargetingShapes.selectPrimaryTarget(
 	tileX: number,
 	tileZ: number,
 	rangeSq: number,
-	targeting: TargetingMode
+	targeting: TargetingMode,
+	preferShielded: boolean?
 ): number?
 	local enemyCount = #enemies
 	local bestIdx: number? = nil
@@ -97,6 +98,42 @@ function TargetingShapes.selectPrimaryTarget(
 	end
 
 	if targeting == "BossPriority" then
+		if preferShielded == true then
+			local bestScore = -1
+			local bestDist = -1
+			for eIdx = 1, enemyCount do
+				local enemy = enemies[eIdx]
+				if enemy.hp > 0 then
+					local dx = enemyX[eIdx] - tileX
+					local dz = enemyZ[eIdx] - tileZ
+					if (dx * dx + dz * dz) <= rangeSq then
+						local tier = 0
+						if enemy.isBoss and enemy.shield > 0 then
+							tier = 5
+						elseif enemy.isBoss then
+							tier = 4
+						elseif enemy.isElite == true and enemy.shield > 0 then
+							tier = 3
+						elseif enemy.isElite == true then
+							tier = 2
+						elseif enemy.shield > 0 then
+							tier = 1
+						end
+						local score = tier * 1e12 + enemy.hp + enemy.shield
+						if
+							score > bestScore
+							or (score == bestScore and enemy.totalDistanceTraveled > bestDist)
+						then
+							bestScore = score
+							bestDist = enemy.totalDistanceTraveled
+							bestIdx = eIdx
+						end
+					end
+				end
+			end
+			return bestIdx
+		end
+
 		local bestBossIdx: number? = nil
 		local bestBossDist = -1
 		local bestStrongIdx: number? = nil
@@ -319,12 +356,25 @@ function TargetingShapes.selectTargetsForShape(
 				local dz = enemyZ[eIdx] - tileZ
 				if (dx * dx + dz * dz) <= rangeSq then
 					local e = enemies[eIdx]
-					local score = if def.targeting == "First"
-						then e.totalDistanceTraveled
-						elseif def.targeting == "BossPriority" then (if e.isBoss
-							then 1e12
-							else 0) + e.hp + e.shield
-						else e.hp + e.shield
+					local score: number
+					if def.targeting == "First" then
+						score = e.totalDistanceTraveled
+					elseif def.targeting == "BossPriority" then
+						if def.preferShielded == true then
+							local tier = if e.isBoss and e.shield > 0
+								then 5
+								elseif e.isBoss then 4
+								elseif e.isElite == true and e.shield > 0 then 3
+								elseif e.isElite == true then 2
+								elseif e.shield > 0 then 1
+								else 0
+							score = tier * 1e12 + e.hp + e.shield
+						else
+							score = (if e.isBoss then 1e12 else 0) + e.hp + e.shield
+						end
+					else
+						score = e.hp + e.shield
+					end
 					if
 						score > bestScore
 						or (score == bestScore and e.totalDistanceTraveled > bestProgress)

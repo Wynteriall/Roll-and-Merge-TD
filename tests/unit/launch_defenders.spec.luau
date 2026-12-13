@@ -166,6 +166,7 @@ test.suite("LaunchDefenders", function()
 			end
 			check.equal(boss.debuffs.acidStacks, GameConfig.ACID_MAX_STACKS)
 			check.is_true(add.debuffs.acidStacks >= 1)
+			check.equal(add.hp, 1000)
 
 			-- Apply 2 extra debuffs (Wounded + Burn) before 4th shot -> Lv12 Venom Spike scales with 3 distinct debuffs!
 			DebuffEngine.applyWounded(boss, 5.0, 1)
@@ -216,17 +217,26 @@ test.suite("LaunchDefenders", function()
 			check.equal(state.dice, 6)
 			check.is_true(fixer.units[1].energy >= 20 and fixer.units[1].energy < 21)
 
-			-- Normal enemy killed while marked at Lv1 pays base 3 Dice
-			local stateLv1 = MatchLogic.createInitialState()
-			stateLv1.wave = 1
-			stateLv1.nextWaveCountdown = 100
-			stateLv1.dice = 0
-			stateLv1.enemies = { makeEnemy(1, 20, nearDist) }
-			local fixer1 = makeTile("R3_Fixer", 1, 1)
-			fixer1.units[1].energy = 75
-			stateLv1.tiles[15] = fixer1
-			CombatLogic.step(stateLv1, 0.05, makeConstRng(0.99))
-			check.equal(stateLv1.dice, 3)
+			-- Normal enemy killed while marked at Lv1 pays base 3 Dice; Lv12 excludes plain Shielded mobs but doubles Elites
+			local function measureMarkedKillDice(
+				level: number,
+				shield: number,
+				isElite: boolean
+			): number
+				local s = MatchLogic.createInitialState()
+				s.wave = 5
+				s.nextWaveCountdown = 100
+				s.dice = 0
+				s.enemies = { makeEnemy(1, 10, nearDist, { shield = shield, isElite = isElite }) }
+				local f = makeTile("R3_Fixer", 1, level)
+				f.units[1].energy = 75
+				s.tiles[15] = f
+				CombatLogic.step(s, 0.05, makeConstRng(0.99))
+				return s.dice
+			end
+			check.equal(measureMarkedKillDice(1, 0, false), 3)
+			check.equal(measureMarkedKillDice(12, 5, false), 3)
+			check.equal(measureMarkedKillDice(12, 0, true), 6)
 		end
 	)
 
@@ -241,8 +251,9 @@ test.suite("LaunchDefenders", function()
 
 			-- Tile 1 (col 1, row 1): Lv12 Capacitor
 			-- Tile 2 (col 2, row 1): another R4_Capacitor (MUST be skipped by Surge Transfer)
-			-- Tile 4 (col 4, row 1, distance 13.5 <= 18 InRange): C1_Trooper (receives ER + Energy + nextSkillDamageBonus)
-			-- Tile 18 (col 6, row 3, distance 24.23 > 18): C4_Scatter (outside InRange)
+			-- Tile 4 (col 4, row 1, dist 13.5 <= 21 InRange): C1_Trooper (receives ER + Energy + nextSkillDamageBonus)
+			-- Tile 17 (col 5, row 3, dist 20.12 <= 21 InRange): C1_Trooper (edge of 21-stud InRange)
+			-- Tile 18 (col 6, row 3, dist 24.23 > 21): C4_Scatter (outside InRange)
 			local cap1 = makeTile("R4_Capacitor", 1, 12)
 			cap1.units[1].energy = 75
 			state.tiles[1] = cap1
@@ -253,6 +264,9 @@ test.suite("LaunchDefenders", function()
 			trooper.units[1].energy = 40
 			trooper.units[1].attackCooldown = 999
 			state.tiles[4] = trooper
+			local edgeTrooper = makeTile("C1_Trooper", 1, 1)
+			edgeTrooper.units[1].attackCooldown = 999
+			state.tiles[17] = edgeTrooper
 			local scatter = makeTile("C4_Scatter", 1, 1)
 			scatter.units[1].attackCooldown = 999
 			state.tiles[18] = scatter
@@ -262,14 +276,30 @@ test.suite("LaunchDefenders", function()
 				math.abs(CombatLogic.getTileStats(state, 4).energyRechargeMultiplier - 1.18) < 1e-4
 			)
 			check.is_true(
+				math.abs(CombatLogic.getTileStats(state, 17).energyRechargeMultiplier - 1.18) < 1e-4
+			)
+			check.is_true(
 				math.abs(CombatLogic.getTileStats(state, 18).energyRechargeMultiplier - 1.0) < 1e-4
 			)
 
-			CombatLogic.step(state, 0.05, makeConstRng(0.99))
-			-- Trooper received +22 Energy (capped at 60) while sibling Capacitor stayed below 1 (only passive energyPerSec)
+			-- Pre-existing 2.0s AS surge on tile 4 must NOT be extended to 6.0s by Lv12 Surge Transfer
+			state.tileSurges[4] = {
+				remaining = 2.0,
+				attackSpeedBonus = 0.25,
+			}
+
+			local capStep = CombatLogic.step(state, 0.05, makeConstRng(0.99))
+			check.is_true(capStep.shots[1].isSkill)
+			check.equal(capStep.shots[1].damage, 0)
+			check.equal(state.enemies[1].hp, 5000)
+
+			-- Trooper + edgeTrooper received +22 Energy (capped at 60) while sibling Capacitor stayed below 1
 			check.equal(trooper.units[1].energy, 60)
+			check.equal(edgeTrooper.units[1].energy, 22)
 			check.is_true(cap2.units[1].energy < 1)
 			check.equal(scatter.units[1].energy, 0)
+			check.is_true(state.tileSurges[4].remaining <= 2.0)
+			check.is_true((state.tileSurges[4].nextSkillDamageRemaining or 0) >= 5.9)
 
 			-- Trooper's next Overdrive Burst consumes +25% Tech Skill Damage bonus
 			cap1.units[1].attackCooldown = 999
@@ -279,6 +309,7 @@ test.suite("LaunchDefenders", function()
 			-- 14 * 1.15 (Overdrive) * 1.25 (Lv12 Surge Transfer) = 20.125 per round
 			check.is_true(math.abs(skillStep.shots[1].damage - 20.125) < 1e-3)
 			check.equal(state.tileSurges[4].nextSkillDamageBonus, nil)
+			check.equal(state.tileSurges[4].nextSkillDamageRemaining, nil)
 		end
 	)
 
@@ -420,6 +451,41 @@ test.suite("LaunchDefenders", function()
 			check.equal(boss.debuffs.freezeTimer, 0)
 			check.is_true(boss.debuffs.chillTimer > 0)
 			check.equal(boss.debuffs.woundedStacks, 5)
+
+			-- Lv12 E1_Siege lifts target Wounded cap to 5 for teammates like C2_Marksman
+			local nearDist = findNearestTrackDistance(15)
+			local sharedBoss = makeEnemy(1, 5000, nearDist, { isBoss = true })
+			local soloBoss = makeEnemy(2, 5000, nearDist, { isBoss = true })
+
+			local capState = MatchLogic.createInitialState()
+			capState.wave = 5
+			capState.nextWaveCountdown = 100
+			capState.enemies = { sharedBoss }
+			local siege12 = makeTile("E1_Siege", 1, 12)
+			capState.tiles[14] = siege12
+			CombatLogic.step(capState, 0.05, makeConstRng(0.99))
+			check.equal(sharedBoss.debuffs.woundedStacks, 2)
+
+			siege12.units[1].attackCooldown = 999
+			local marksman = makeTile("C2_Marksman", 1, 1)
+			capState.tiles[15] = marksman
+			for _ = 1, 3 do
+				marksman.units[1].attackCooldown = 0
+				CombatLogic.step(capState, 0.05, makeConstRng(0.99))
+			end
+			check.equal(sharedBoss.debuffs.woundedStacks, 5)
+
+			local soloState = MatchLogic.createInitialState()
+			soloState.wave = 5
+			soloState.nextWaveCountdown = 100
+			soloState.enemies = { soloBoss }
+			local soloMarksman = makeTile("C2_Marksman", 1, 1)
+			soloState.tiles[15] = soloMarksman
+			for _ = 1, 5 do
+				soloMarksman.units[1].attackCooldown = 0
+				CombatLogic.step(soloState, 0.05, makeConstRng(0.99))
+			end
+			check.equal(soloBoss.debuffs.woundedStacks, 3)
 		end
 	)
 
@@ -491,7 +557,10 @@ test.suite("LaunchDefenders", function()
 			check.is_true(DebuffEngine.applyTileSilence(state, 13, 5.0))
 			check.is_true(CombatLogic.getTileStats(state, 13).isSilenced)
 
-			CombatLogic.step(state, 0.05, makeConstRng(0.99))
+			local stimStep = CombatLogic.step(state, 0.05, makeConstRng(0.99))
+			check.is_true(stimStep.shots[1].isSkill)
+			check.equal(stimStep.shots[1].damage, 0)
+			check.equal(state.enemies[1].hp, 5000)
 			check.is_false(CombatLogic.getTileStats(state, 13).isSilenced)
 			check.is_true(CombatLogic.getTileStats(state, 13).attackBonus > 0.35)
 			check.is_false(DebuffEngine.applyTileSilence(state, 13, 3.0))
@@ -559,6 +628,35 @@ test.suite("LaunchDefenders", function()
 			thermite.units[1].attackCooldown = 999
 			CombatLogic.step(state, 1.0, makeConstRng(0.99))
 			check.is_true(survivor.debuffs.burnDps > burnBefore)
+
+			-- Burn death-pop timer refresh: Lv1 preserves remaining burnTimer; Lv6 refreshes to GameConfig.BURN_BASE_DURATION (3.0s)
+			local function measureSurvivingBurnTimerAfterPop(level: number): number
+				local s = MatchLogic.createInitialState()
+				s.wave = 1
+				s.nextWaveCountdown = 100
+				local f = makeEnemy(1, 500, nearDist + 1.0)
+				local surv = makeEnemy(2, 5000, nearDist)
+				s.enemies = { f, surv }
+
+				local th = makeTile("E5_Thermite", 1, level)
+				s.tiles[15] = th
+				CombatLogic.step(s, 0.05, makeConstRng(0.99))
+
+				-- Let Burn tick down for 2.0s without further Thermite shots
+				th.units[1].attackCooldown = 999
+				CombatLogic.step(s, 1.0, makeConstRng(0.99))
+				CombatLogic.step(s, 1.0, makeConstRng(0.99))
+
+				-- Finish frail via C1_Trooper and observe survivor burnTimer
+				f.hp = 1
+				s.tiles[14] = makeTile("C1_Trooper", 1, 1)
+				CombatLogic.step(s, 0.05, makeConstRng(0.99))
+				return surv.debuffs.burnTimer
+			end
+			check.is_true(measureSurvivingBurnTimerAfterPop(1) < 1.2)
+			check.is_true(
+				measureSurvivingBurnTimerAfterPop(6) >= GameConfig.BURN_BASE_DURATION - 0.1
+			)
 		end
 	)
 
@@ -659,6 +757,27 @@ test.suite("LaunchDefenders", function()
 			check.equal(boss.debuffs.freezeTimer, 0)
 			check.is_true(boss.debuffs.chillTimer > 0)
 			check.is_true(salvoStep.shots[1].damage > 1500)
+
+			local function measureSalvoDamage(level: number, isBoss: boolean): number
+				local s = MatchLogic.createInitialState()
+				s.wave = 5
+				s.nextWaveCountdown = 100
+				local e = makeEnemy(1, 200000, nearDist, { isBoss = isBoss })
+				DebuffEngine.applyWounded(e, 20.0, 3)
+				s.enemies = { e }
+				local b = makeTile("L2_Barrage", 1, level)
+				b.units[1].energy = 85
+				s.tiles[15] = b
+				local res = CombatLogic.step(s, 0.05, makeConstRng(0.99))
+				return res.shots[1].damage
+			end
+			-- Non-Boss: Lv12 Bunker Buster must NOT double pctHpCapPerRocket (identical to Lv6)
+			check.is_true(
+				math.abs(measureSalvoDamage(12, false) - measureSalvoDamage(6, false)) < 1e-4
+			)
+			-- Boss: Lv12 Bunker Buster doubles 8th rocket cap (+600 * 1.45 Wounded * 1.35 Boss = +1174.5)
+			local bossDelta = measureSalvoDamage(12, true) - measureSalvoDamage(6, true)
+			check.is_true(math.abs(bossDelta - (600 * 1.45 * 1.35)) < 1e-3)
 		end
 	)
 
@@ -695,6 +814,38 @@ test.suite("LaunchDefenders", function()
 			end
 			check.equal(skillBolts, 8)
 			check.is_true(boss.debuffs.shieldRegenBlockTimer > 0)
+
+			-- preferShielded prioritization & unshielded-only 6th-hit Overcharge cadence
+			local cadenceState = MatchLogic.createInitialState()
+			cadenceState.wave = 5
+			cadenceState.nextWaveCountdown = 100
+			local frontUnshielded = makeEnemy(1, 50000, nearDist + 5.0, { isBoss = true })
+			local backShielded = makeEnemy(2, 50000, nearDist, { shield = 10000, isBoss = true })
+			cadenceState.enemies = { frontUnshielded, backShielded }
+
+			local cipherLv1 = makeTile("L3_Cipher", 1, 1)
+			cadenceState.tiles[15] = cipherLv1
+			local firstShotStep = CombatLogic.step(cadenceState, 0.05, makeConstRng(0.99))
+			-- Must prioritize backShielded ahead of frontUnshielded
+			check.equal(firstShotStep.shots[1].enemyId, backShielded.id)
+			-- Hitting active Shield without breaking does NOT increment 6th-hit counter
+			check.equal(cipherLv1.units[1].shotCount, 0)
+
+			-- Drop shield and isolate single unshielded Boss: 5 hits don't Overcharge, 6th triggers Overcharge
+			cadenceState.enemies = { backShielded }
+			backShielded.shield = 0
+			cipherLv1.units[1].energy = 0
+			for _ = 1, 5 do
+				cipherLv1.units[1].attackCooldown = 0
+				local step = CombatLogic.step(cadenceState, 0.05, makeConstRng(0.99))
+				check.equal(#step.shots, 1)
+			end
+			check.equal(cipherLv1.units[1].shotCount, 5)
+			cipherLv1.units[1].attackCooldown = 0
+			local sixthStep = CombatLogic.step(cadenceState, 0.05, makeConstRng(0.99))
+			check.equal(cipherLv1.units[1].shotCount, 6)
+			check.equal(#sixthStep.shots, 2) -- basic hit + Overcharge Splash
+			check.equal(sixthStep.shots[2].shape, "Splash")
 		end
 	)
 
@@ -805,6 +956,28 @@ test.suite("LaunchDefenders", function()
 			check.equal(mob1.debuffs.freezeTimer, 0)
 			check.is_true(mob1.debuffs.chillTimer > 0)
 			check.is_true(mob2.hp < hp2Before)
+
+			-- C6_Coolant basic Chill + L6_Zero combo: snaps into Freeze in 1 Zero hit
+			local comboState = MatchLogic.createInitialState()
+			comboState.wave = 5
+			comboState.nextWaveCountdown = 100
+			local comboTarget = makeEnemy(1, 5000, nearDist)
+			comboState.enemies = { comboTarget }
+
+			local coolant = makeTile("C6_Coolant", 1, 1)
+			comboState.tiles[14] = coolant
+			CombatLogic.step(comboState, 0.05, makeConstRng(0.99))
+			check.is_true(comboTarget.debuffs.chillTimer > 0)
+			check.equal(comboTarget.debuffs.chillStacks, 0)
+			check.is_true(comboTarget.debuffs.hasExternalChill)
+			check.equal(comboTarget.debuffs.freezeTimer, 0)
+
+			coolant.units[1].attackCooldown = 999
+			local comboZero = makeTile("L6_Zero", 1, 1)
+			comboState.tiles[15] = comboZero
+			CombatLogic.step(comboState, 0.05, makeConstRng(0.99))
+			check.is_true(comboTarget.debuffs.freezeTimer > 0)
+			check.is_false(comboTarget.debuffs.hasExternalChill)
 		end
 	)
 

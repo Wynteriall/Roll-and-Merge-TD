@@ -46,18 +46,72 @@ export type UnitActionContext = {
 
 export type UnitKit = {
 	tuning: { [string]: number },
+	isEnergyBattery: boolean?,
 	basicAttack: ((ctx: UnitActionContext) -> ())?,
 	techSkill: ((ctx: UnitActionContext) -> ())?,
 }
 
 local UnitBehaviorRegistry = {}
+local KITS: { [UnitId]: UnitKit }
 
 local scratchTargets: { number } = {}
 local scratchUniqueTargets: { number } = {}
+local scratchFeedbackIndices: { number } = {}
 local scratchShapeOverrides: TargetingShapes.ShapeOverrides = {}
 local scratchUnitHitReq: DamageResolver.UnitHitRequest? = nil
 local scratchUnitSplashReq: DamageResolver.UnitSplashRequest? = nil
 local scratchShatterReq: DamageResolver.FreezeShatterRequest? = nil
+
+local function prepareShapeOverrides(
+	shape: AttackShape,
+	lineLength: number?,
+	lineWidth: number?,
+	chainTargets: number?,
+	chainRadius: number?,
+	multiTargetCount: number?
+): TargetingShapes.ShapeOverrides
+	scratchShapeOverrides.shape = shape
+	scratchShapeOverrides.lineLength = lineLength
+	scratchShapeOverrides.lineWidth = lineWidth
+	scratchShapeOverrides.chainTargets = chainTargets
+	scratchShapeOverrides.chainRadius = chainRadius
+	scratchShapeOverrides.multiTargetCount = multiTargetCount
+	return scratchShapeOverrides
+end
+
+local function populateShatterReq(
+	ctx: UnitActionContext,
+	enemy: EnemyState,
+	enemyIdx: number,
+	damageMultiplier: number
+): DamageResolver.FreezeShatterRequest
+	local req = scratchShatterReq
+	if req == nil then
+		req = {
+			state = ctx.state,
+			enemy = enemy,
+			damageMultiplier = damageMultiplier,
+			result = ctx.result,
+			rng = ctx.rng,
+			enemyX = ctx.enemyX,
+			enemyZ = ctx.enemyZ,
+			enemyPosCount = ctx.enemyPosCount,
+			enemyIdx = enemyIdx,
+		}
+		scratchShatterReq = req
+	else
+		req.state = ctx.state
+		req.enemy = enemy
+		req.damageMultiplier = damageMultiplier
+		req.result = ctx.result
+		req.rng = ctx.rng
+		req.enemyX = ctx.enemyX
+		req.enemyZ = ctx.enemyZ
+		req.enemyPosCount = ctx.enemyPosCount
+		req.enemyIdx = enemyIdx
+	end
+	return req :: DamageResolver.FreezeShatterRequest
+end
 
 local function recordShot(
 	ctx: UnitActionContext,
@@ -88,7 +142,7 @@ local function recordShot(
 end
 
 local function isHighValueEnemy(enemy: EnemyState): boolean
-	return enemy.isBoss or enemy.isElite == true or enemy.maxShield > 0
+	return enemy.isBoss or enemy.isElite == true
 end
 
 local function getEffectiveCritStats(ctx: UnitActionContext): (number, number)
@@ -345,6 +399,9 @@ local function applyAuraScopeSurge(
 					energyRechargeBonus = energyRechargeBonus,
 					energyRechargeRemaining = if energyRechargeBonus ~= nil then duration else nil,
 					nextSkillDamageBonus = if prev ~= nil then prev.nextSkillDamageBonus else nil,
+					nextSkillDamageRemaining = if prev ~= nil
+						then prev.nextSkillDamageRemaining
+						else nil,
 					silenceShieldRemaining = silenceShieldDuration,
 				}
 			end
@@ -379,8 +436,9 @@ local function grantAuraScopeEnergy(
 			local tile = state.tiles[otherIdx]
 			if tile ~= nil and tile.count > 0 then
 				local otherId: UnitId = tile.unitId
+				local otherKit = KITS[otherId]
 				-- Anti-loop rule: Energy batteries never feed Energy back to other batteries
-				if otherId ~= "R4_Capacitor" and otherId ~= "L4_Helios" then
+				if otherKit == nil or otherKit.isEnergyBattery ~= true then
 					local otherDef = GameConfig.getUnitDef(otherId)
 					if otherDef.energyCost > 0 then
 						for uIdx = 1, tile.count do
@@ -392,15 +450,17 @@ local function grantAuraScopeEnergy(
 						end
 						if nextSkillDamageBonus ~= nil and nextSkillDamageBonus > 0 then
 							local prev = state.tileSurges[otherIdx]
-							if prev ~= nil and prev.remaining > 0 then
+							if prev ~= nil then
 								prev.nextSkillDamageBonus =
 									math.max(prev.nextSkillDamageBonus or 0, nextSkillDamageBonus)
-								prev.remaining = math.max(prev.remaining, 6.0)
+								prev.nextSkillDamageRemaining =
+									math.max(prev.nextSkillDamageRemaining or 0, 6.0)
 							else
 								state.tileSurges[otherIdx] = {
-									remaining = 6.0,
+									remaining = 0,
 									attackSpeedBonus = 0,
 									nextSkillDamageBonus = nextSkillDamageBonus,
+									nextSkillDamageRemaining = 6.0,
 								}
 							end
 						end
@@ -465,7 +525,6 @@ local R2_TUNING = table.freeze({
 	acidDuration = 4.5,
 	acidDps = 5.0,
 	lv6BurstRadius = 5.0,
-	lv6BurstDamageMult = 0.35,
 	lv12Cadence = 4,
 	lv12PerDebuffMult = 0.25,
 })
@@ -478,7 +537,6 @@ local R3_TUNING = table.freeze({
 })
 
 local R4_TUNING = table.freeze({
-	skillDamageMult = 1.35,
 	surgeEnergyAmount = 22,
 	lv12NextSkillBonus = 0.25,
 })
@@ -527,7 +585,6 @@ local E2_TUNING = table.freeze({
 })
 
 local E3_TUNING = table.freeze({
-	skillDamageMult = 1.4,
 	surgeAsBonus = 0.25,
 	surgeAttackBonus = 0.25,
 	surgeDuration = 4.5,
@@ -581,6 +638,7 @@ local L1_TUNING = table.freeze({
 	lv6CleaveRadius = 8.5,
 	cleaveDamageMult = 1.65,
 	woundedCritMultBonus = 0.50,
+	asPerStack = 0.08,
 	overdriveAsPerStack = 0.08,
 	overdriveMaxStacks = 5,
 })
@@ -706,7 +764,7 @@ local function getL6ShatterParams(
 	return shatterDmg, critChance, critMult, shatterRadius, shatterChillSlow, shatterBossPctHp
 end
 
-local KITS: { [UnitId]: UnitKit } = table.freeze({
+KITS = table.freeze({
 	C1_Trooper = table.freeze({
 		tuning = C1_TUNING,
 		basicAttack = nil,
@@ -872,7 +930,14 @@ local KITS: { [UnitId]: UnitKit } = table.freeze({
 					ctx.primaryTarget,
 					C6_TUNING.chillSlow,
 					C6_TUNING.chillDuration * (1 + ctx.aura.controlProcBonus),
-					0
+					0,
+					nil,
+					nil,
+					nil,
+					nil,
+					nil,
+					nil,
+					true
 				)
 			end
 			recordShot(
@@ -965,13 +1030,6 @@ local KITS: { [UnitId]: UnitKit } = table.freeze({
 				local dx = ctx.targetX - ctx.tileX
 				local dz = ctx.targetZ - ctx.tileZ
 				local targetDist = math.sqrt(dx * dx + dz * dz)
-				scratchShapeOverrides.shape = "Line"
-				scratchShapeOverrides.lineLength = targetDist + R1_TUNING.lv12ExtraLineLength
-				scratchShapeOverrides.lineWidth = ctx.def.lineWidth
-				scratchShapeOverrides.chainTargets = nil
-				scratchShapeOverrides.chainRadius = nil
-				scratchShapeOverrides.multiTargetCount = nil
-
 				local targetIndices = TargetingShapes.selectTargetsForShape(
 					ctx.state.enemies,
 					ctx.enemyX,
@@ -982,7 +1040,14 @@ local KITS: { [UnitId]: UnitKit } = table.freeze({
 					ctx.def,
 					ctx.effectiveRange,
 					scratchTargets,
-					scratchShapeOverrides
+					prepareShapeOverrides(
+						"Line",
+						targetDist + R1_TUNING.lv12ExtraLineLength,
+						ctx.def.lineWidth,
+						nil,
+						nil,
+						nil
+					)
 				)
 				for tPos = 1, #targetIndices do
 					local hitIdx = targetIndices[tPos]
@@ -1057,7 +1122,6 @@ local KITS: { [UnitId]: UnitKit } = table.freeze({
 					local radiusSq = R2_TUNING.lv6BurstRadius * R2_TUNING.lv6BurstRadius
 					local enemies = ctx.state.enemies
 					local enemyCount = math.min(#enemies, ctx.enemyPosCount)
-					local burstDmg = ctx.baseDamage * R2_TUNING.lv6BurstDamageMult
 					for eIdx = 1, enemyCount do
 						if eIdx ~= ctx.primaryIdx then
 							local other = enemies[eIdx]
@@ -1065,17 +1129,14 @@ local KITS: { [UnitId]: UnitKit } = table.freeze({
 								local dx = ctx.enemyX[eIdx] - ctx.targetX
 								local dz = ctx.enemyZ[eIdx] - ctx.targetZ
 								if (dx * dx + dz * dz) <= radiusSq then
-									hitEnemy(ctx, other, eIdx, burstDmg)
-									if other.hp > 0 then
-										DebuffEngine.applyAcid(
-											other,
-											3.0,
-											R2_TUNING.acidDps * 0.5,
-											1,
-											critChance,
-											critMult
-										)
-									end
+									DebuffEngine.applyAcid(
+										other,
+										3.0,
+										R2_TUNING.acidDps * 0.5,
+										1,
+										critChance,
+										critMult
+									)
 								end
 							end
 						end
@@ -1161,6 +1222,7 @@ local KITS: { [UnitId]: UnitKit } = table.freeze({
 	}),
 	R4_Capacitor = table.freeze({
 		tuning = R4_TUNING,
+		isEnergyBattery = true,
 		basicAttack = nil,
 		techSkill = function(ctx: UnitActionContext): ()
 			local nextSkillBonus = if ctx.unitInst.level >= 12
@@ -1168,19 +1230,13 @@ local KITS: { [UnitId]: UnitKit } = table.freeze({
 				else nil
 			grantAuraScopeEnergy(ctx, R4_TUNING.surgeEnergyAmount, nextSkillBonus)
 
-			local applied, isCrit = hitEnemy(
-				ctx,
-				ctx.primaryTarget,
-				ctx.primaryIdx,
-				ctx.baseDamage * R4_TUNING.skillDamageMult
-			)
 			recordShot(
 				ctx,
 				ctx.primaryTarget.id,
-				applied,
+				0,
 				"Single",
 				true,
-				isCrit,
+				false,
 				ctx.targetX,
 				ctx.targetZ,
 				0,
@@ -1194,22 +1250,17 @@ local KITS: { [UnitId]: UnitKit } = table.freeze({
 			local targetCount = if ctx.unitInst.level >= 6
 				then R5_TUNING.lv6BasicTargets
 				else (ctx.def.multiTargetCount or 2)
-			scratchShapeOverrides.shape = "MultiTarget"
-			scratchShapeOverrides.multiTargetCount = targetCount
-			scratchShapeOverrides.lineLength = nil
-			scratchShapeOverrides.lineWidth = nil
-			scratchShapeOverrides.chainTargets = nil
-			scratchShapeOverrides.chainRadius = nil
-			executeShapeHits(ctx, "MultiTarget", false, 1.0, nil, scratchShapeOverrides)
+			executeShapeHits(
+				ctx,
+				"MultiTarget",
+				false,
+				1.0,
+				nil,
+				prepareShapeOverrides("MultiTarget", nil, nil, nil, nil, targetCount)
+			)
 		end,
 		techSkill = function(ctx: UnitActionContext): ()
 			local beams = R5_TUNING.skillBeamCount
-			scratchShapeOverrides.shape = "MultiTarget"
-			scratchShapeOverrides.multiTargetCount = beams
-			scratchShapeOverrides.lineLength = nil
-			scratchShapeOverrides.lineWidth = nil
-			scratchShapeOverrides.chainTargets = nil
-			scratchShapeOverrides.chainRadius = nil
 
 			local targetIndices = TargetingShapes.selectTargetsForShape(
 				ctx.state.enemies,
@@ -1221,7 +1272,7 @@ local KITS: { [UnitId]: UnitKit } = table.freeze({
 				ctx.def,
 				ctx.effectiveRange,
 				scratchTargets,
-				scratchShapeOverrides
+				prepareShapeOverrides("MultiTarget", nil, nil, nil, nil, beams)
 			)
 			local uniqueCount = #targetIndices
 			if uniqueCount == 0 then
@@ -1333,17 +1384,6 @@ local KITS: { [UnitId]: UnitKit } = table.freeze({
 		end,
 		techSkill = function(ctx: UnitActionContext): ()
 			local isLv6 = ctx.unitInst.level >= 6
-			scratchShapeOverrides.shape = "Chain"
-			scratchShapeOverrides.chainTargets = if isLv6
-				then R6_TUNING.lv6SkillTargets
-				else R6_TUNING.skillTargets
-			scratchShapeOverrides.chainRadius = if isLv6
-				then R6_TUNING.lv6ChainRadius
-				else R6_TUNING.skillChainRadius
-			scratchShapeOverrides.lineLength = nil
-			scratchShapeOverrides.lineWidth = nil
-			scratchShapeOverrides.multiTargetCount = nil
-
 			local targetIndices = TargetingShapes.selectTargetsForShape(
 				ctx.state.enemies,
 				ctx.enemyX,
@@ -1354,7 +1394,14 @@ local KITS: { [UnitId]: UnitKit } = table.freeze({
 				ctx.def,
 				ctx.effectiveRange,
 				scratchTargets,
-				scratchShapeOverrides
+				prepareShapeOverrides(
+					"Chain",
+					nil,
+					nil,
+					if isLv6 then R6_TUNING.lv6SkillTargets else R6_TUNING.skillTargets,
+					if isLv6 then R6_TUNING.lv6ChainRadius else R6_TUNING.skillChainRadius,
+					nil
+				)
 			)
 			local stunDur = R6_TUNING.skillStunDuration * (1 + ctx.aura.controlProcBonus)
 			local mult = R6_TUNING.skillDamageMult
@@ -1394,14 +1441,6 @@ local KITS: { [UnitId]: UnitKit } = table.freeze({
 				then E1_TUNING.lv12WoundedDuration
 				else E1_TUNING.woundedDuration
 
-			scratchShapeOverrides.shape = "Line"
-			scratchShapeOverrides.lineLength = ctx.effectiveRange
-				+ (if isLv12 then E1_TUNING.lv12ExtraLineLength else 0)
-			scratchShapeOverrides.lineWidth = ctx.def.lineWidth
-			scratchShapeOverrides.chainTargets = nil
-			scratchShapeOverrides.chainRadius = nil
-			scratchShapeOverrides.multiTargetCount = nil
-
 			local targetIndices = TargetingShapes.selectTargetsForShape(
 				ctx.state.enemies,
 				ctx.enemyX,
@@ -1412,7 +1451,14 @@ local KITS: { [UnitId]: UnitKit } = table.freeze({
 				ctx.def,
 				ctx.effectiveRange,
 				scratchTargets,
-				scratchShapeOverrides
+				prepareShapeOverrides(
+					"Line",
+					ctx.effectiveRange + (if isLv12 then E1_TUNING.lv12ExtraLineLength else 0),
+					ctx.def.lineWidth,
+					nil,
+					nil,
+					nil
+				)
 			)
 			for tPos = 1, #targetIndices do
 				local hitIdx = targetIndices[tPos]
@@ -1590,19 +1636,13 @@ local KITS: { [UnitId]: UnitKit } = table.freeze({
 				silenceShield
 			)
 
-			local applied, isCrit = hitEnemy(
-				ctx,
-				ctx.primaryTarget,
-				ctx.primaryIdx,
-				ctx.baseDamage * E3_TUNING.skillDamageMult
-			)
 			recordShot(
 				ctx,
 				ctx.primaryTarget.id,
-				applied,
+				0,
 				"Single",
 				true,
-				isCrit,
+				false,
 				ctx.targetX,
 				ctx.targetZ,
 				0,
@@ -1711,10 +1751,12 @@ local KITS: { [UnitId]: UnitKit } = table.freeze({
 		tuning = E5_TUNING,
 		basicAttack = function(ctx: UnitActionContext): ()
 			local critChance, critMult = getEffectiveCritStats(ctx)
-			local popRadius = if ctx.unitInst.level >= 6
+			local isLv6 = ctx.unitInst.level >= 6
+			local popRadius = if isLv6
 				then E5_TUNING.lv6PopRadius
 				else GameConfig.BURN_SPREAD_RADIUS
 			local popDamage = ctx.baseDamage * E5_TUNING.popDamageMult
+			local popRefresh = if isLv6 then 1 else 0
 			local burnDps = ctx.baseDamage * E5_TUNING.burnDpsRatio
 
 			local radius = ctx.def.splashRadius
@@ -1745,7 +1787,8 @@ local KITS: { [UnitId]: UnitKit } = table.freeze({
 								popDamage,
 								popRadius,
 								nil,
-								nil
+								nil,
+								popRefresh
 							)
 						end
 					end
@@ -1767,10 +1810,12 @@ local KITS: { [UnitId]: UnitKit } = table.freeze({
 		end,
 		techSkill = function(ctx: UnitActionContext): ()
 			local critChance, critMult = getEffectiveCritStats(ctx)
-			local popRadius = if ctx.unitInst.level >= 6
+			local isLv6 = ctx.unitInst.level >= 6
+			local popRadius = if isLv6
 				then E5_TUNING.lv6PopRadius
 				else GameConfig.BURN_SPREAD_RADIUS
 			local popDamage = ctx.baseDamage * E5_TUNING.popDamageMult
+			local popRefresh = if isLv6 then 1 else 0
 			local burnDps = ctx.baseDamage * E5_TUNING.skillBurnDpsRatio
 
 			local radius = E5_TUNING.skillRadius
@@ -1802,7 +1847,8 @@ local KITS: { [UnitId]: UnitKit } = table.freeze({
 								popDamage,
 								popRadius,
 								nil,
-								nil
+								nil,
+								popRefresh
 							)
 						end
 					end
@@ -2117,7 +2163,6 @@ local KITS: { [UnitId]: UnitKit } = table.freeze({
 
 			for r = 1, rockets do
 				local isBunkerBuster = isLv12 and r == rockets
-				local cap = L2_TUNING.pctHpCapPerRocket * (if isBunkerBuster then 2 else 1)
 				for eIdx = 1, enemyCount do
 					local enemy = enemies[eIdx]
 					if enemy.hp > 0 then
@@ -2127,8 +2172,10 @@ local KITS: { [UnitId]: UnitKit } = table.freeze({
 							local pctRate = if enemy.isBoss
 								then L2_TUNING.bossPctMaxHp
 								else L2_TUNING.mobPctMaxHp
+							local cap = L2_TUNING.pctHpCapPerRocket
 							if isBunkerBuster and enemy.isBoss then
 								pctRate *= 2
+								cap *= 2
 							end
 							local pctDmg = math.min(cap, enemy.maxHp * pctRate)
 							local ctrlBonus = if DebuffEngine.isControlled(enemy.debuffs)
@@ -2170,14 +2217,15 @@ local KITS: { [UnitId]: UnitKit } = table.freeze({
 	L3_Cipher = table.freeze({
 		tuning = L3_TUNING,
 		basicAttack = function(ctx: UnitActionContext): ()
-			ctx.unitInst.shotCount += 1
 			local target = ctx.primaryTarget
 			local prevShield = target.shield
 			local applied, isCrit = hitEnemy(ctx, target, ctx.primaryIdx, ctx.baseDamage)
 			local brokeShield = prevShield > 0 and target.shield <= 0
-			local sixthBossHit = prevShield <= 0
-				and isHighValueEnemy(target)
-				and (ctx.unitInst.shotCount % 6 == 0)
+			local sixthBossHit = false
+			if prevShield <= 0 and isHighValueEnemy(target) then
+				ctx.unitInst.shotCount += 1
+				sixthBossHit = (ctx.unitInst.shotCount % 6 == 0)
+			end
 
 			recordShot(
 				ctx,
@@ -2199,12 +2247,6 @@ local KITS: { [UnitId]: UnitKit } = table.freeze({
 		techSkill = function(ctx: UnitActionContext): ()
 			local isLv6 = ctx.unitInst.level >= 6
 			local bolts = if isLv6 then L3_TUNING.lv6Bolts else L3_TUNING.bolts
-			scratchShapeOverrides.shape = "MultiTarget"
-			scratchShapeOverrides.multiTargetCount = 3
-			scratchShapeOverrides.lineLength = nil
-			scratchShapeOverrides.lineWidth = nil
-			scratchShapeOverrides.chainTargets = nil
-			scratchShapeOverrides.chainRadius = nil
 
 			local targetIndices = TargetingShapes.selectTargetsForShape(
 				ctx.state.enemies,
@@ -2216,7 +2258,7 @@ local KITS: { [UnitId]: UnitKit } = table.freeze({
 				ctx.def,
 				ctx.effectiveRange,
 				scratchTargets,
-				scratchShapeOverrides
+				prepareShapeOverrides("MultiTarget", nil, nil, nil, nil, 3)
 			)
 			local uniqueCount = #targetIndices
 			if uniqueCount == 0 then
@@ -2239,7 +2281,8 @@ local KITS: { [UnitId]: UnitKit } = table.freeze({
 						ctx.tileX,
 						ctx.tileZ,
 						ctx.rangeSq,
-						ctx.def.targeting
+						ctx.def.targeting,
+						ctx.def.preferShielded
 					)
 					if fallback ~= nil then
 						tIdx = fallback
@@ -2281,17 +2324,19 @@ local KITS: { [UnitId]: UnitKit } = table.freeze({
 	}),
 	L4_Helios = table.freeze({
 		tuning = L4_TUNING,
+		isEnergyBattery = true,
 		basicAttack = function(ctx: UnitActionContext): ()
 			local chainTargets = if ctx.unitInst.level >= 6
 				then L4_TUNING.lv6ChainTargets
 				else (ctx.def.chainTargets or 4)
-			scratchShapeOverrides.shape = "Chain"
-			scratchShapeOverrides.chainTargets = chainTargets
-			scratchShapeOverrides.chainRadius = ctx.def.chainRadius
-			scratchShapeOverrides.lineLength = nil
-			scratchShapeOverrides.lineWidth = nil
-			scratchShapeOverrides.multiTargetCount = nil
-			executeShapeHits(ctx, "Chain", false, 1.0, nil, scratchShapeOverrides)
+			executeShapeHits(
+				ctx,
+				"Chain",
+				false,
+				1.0,
+				nil,
+				prepareShapeOverrides("Chain", nil, nil, chainTargets, ctx.def.chainRadius, nil)
+			)
 		end,
 		techSkill = function(ctx: UnitActionContext): ()
 			grantAuraScopeEnergy(ctx, L4_TUNING.skillEnergyAmount, nil)
@@ -2302,7 +2347,10 @@ local KITS: { [UnitId]: UnitKit } = table.freeze({
 			local enemyCount = math.min(#enemies, ctx.enemyPosCount)
 			local totalDmg = 0
 			local anyCrit = false
-			local feedbackIndices: { number }? = if ctx.unitInst.level >= 6 then {} else nil
+			local isLv6 = ctx.unitInst.level >= 6
+			if isLv6 then
+				table.clear(scratchFeedbackIndices)
+			end
 
 			for eIdx = 1, enemyCount do
 				local enemy = enemies[eIdx]
@@ -2317,18 +2365,18 @@ local KITS: { [UnitId]: UnitKit } = table.freeze({
 						if isCrit then
 							anyCrit = true
 						end
-						if feedbackIndices ~= nil and prevShield > 0 and enemy.shield <= 0 then
-							table.insert(feedbackIndices, eIdx)
+						if isLv6 and prevShield > 0 and enemy.shield <= 0 then
+							table.insert(scratchFeedbackIndices, eIdx)
 						end
 					end
 				end
 			end
 
-			if feedbackIndices ~= nil and #feedbackIndices > 0 then
+			if isLv6 and #scratchFeedbackIndices > 0 then
 				local fbRadSq = L4_TUNING.lv6FeedbackRadius * L4_TUNING.lv6FeedbackRadius
 				local fbDmg = ctx.baseDamage * L4_TUNING.lv6FeedbackMult
-				for i = 1, #feedbackIndices do
-					local anchorIdx = feedbackIndices[i]
+				for i = 1, #scratchFeedbackIndices do
+					local anchorIdx = scratchFeedbackIndices[i]
 					local ax = ctx.enemyX[anchorIdx]
 					local az = ctx.enemyZ[anchorIdx]
 					for eIdx = 1, enemyCount do
@@ -2544,11 +2592,15 @@ local KITS: { [UnitId]: UnitKit } = table.freeze({
 							anyCrit = true
 						end
 						if enemy.hp > 0 then
+							local chillStacks = if enemy.debuffs.hasExternalChill
+									and enemy.debuffs.freezeTimer <= 0
+								then GameConfig.CHILL_FREEZE_THRESHOLD
+								else 1
 							DebuffEngine.applyChill(
 								enemy,
 								L6_TUNING.chillSlow,
 								L6_TUNING.chillDuration * (1 + ctx.aura.controlProcBonus),
-								1,
+								chillStacks,
 								shatterDmg,
 								critChance,
 								critMult,
@@ -2612,33 +2664,13 @@ local KITS: { [UnitId]: UnitKit } = table.freeze({
 								debuffs.freezeShatterBossPctHp =
 									math.max(debuffs.freezeShatterBossPctHp, shatterBossPctHp)
 
-								local shatterReq = scratchShatterReq
-								if shatterReq == nil then
-									shatterReq = {
-										state = ctx.state,
-										enemy = enemy,
-										damageMultiplier = GameConfig.EARLY_SHATTER_MULT,
-										result = ctx.result,
-										rng = ctx.rng,
-										enemyX = ctx.enemyX,
-										enemyZ = ctx.enemyZ,
-										enemyPosCount = ctx.enemyPosCount,
-										enemyIdx = eIdx,
-									}
-									scratchShatterReq = shatterReq
-								else
-									shatterReq.state = ctx.state
-									shatterReq.enemy = enemy
-									shatterReq.damageMultiplier = GameConfig.EARLY_SHATTER_MULT
-									shatterReq.result = ctx.result
-									shatterReq.rng = ctx.rng
-									shatterReq.enemyX = ctx.enemyX
-									shatterReq.enemyZ = ctx.enemyZ
-									shatterReq.enemyPosCount = ctx.enemyPosCount
-									shatterReq.enemyIdx = eIdx
-								end
 								totalDmg += DamageResolver.resolveFreezeShatter(
-									shatterReq :: DamageResolver.FreezeShatterRequest
+									populateShatterReq(
+										ctx,
+										enemy,
+										eIdx,
+										GameConfig.EARLY_SHATTER_MULT
+									)
 								)
 							else
 								DebuffEngine.applyFreeze(
@@ -2709,10 +2741,13 @@ function UnitBehaviorRegistry.getInstanceModifiers(
 		then (unitInst.selfErBoost or 0)
 		else 0
 
-	if unitId == "R1_Gunner" then
-		asBonus += (unitInst.spoolStacks or 0) * R1_TUNING.asPerStack
-	elseif unitId == "L1_Goliath" then
-		asBonus += (unitInst.spoolStacks or 0) * L1_TUNING.overdriveAsPerStack
+	local spoolStacks = unitInst.spoolStacks or 0
+	if spoolStacks > 0 then
+		local kit = KITS[unitId]
+		local perStack = if kit ~= nil then kit.tuning.asPerStack else nil
+		if perStack ~= nil then
+			asBonus += spoolStacks * perStack
+		end
 	end
 
 	return asBonus, erBonus
