@@ -94,20 +94,20 @@
 
 - **50-Wave Structure & Loss Conditions** · `P1 · Core Match`
   `Design: Locked · Code: Prototype · Assets: None`
-  Have: Wave 1–50 cap + Wave-50 Victory state (`VictoryWave50`), `10s` Mob Cap Overflow Countdown (`OverflowCountdown`) with cancel-below-cap recovery, and match clock in `CombatLogic.luau`.
-  Lack: 10-wave Chapter cadence, Boss timer loss trigger, and Normal/Hard/Hell difficulty + Hard Mode Side Dungeon rules.
+  Have: Wave 1–50 cap + Wave-50 Victory state (`VictoryWave50`), `10s` Mob Cap Overflow Countdown (`OverflowCountdown`) with cancel-below-cap recovery, and match clock in `CombatLogic.luau`; **3-Layer Modular Enemy Engine** (Lean Roster + Scaling Curves + Composable Modifiers) locked and Hard Mode Side Dungeon dropped.
+  Lack: Customizable Co-op modifier knobs, Mothership Breach `20–30`-wave accelerated chapter preset, and Boss Rush curve wiring.
   Ref: [Wave Structure](./design/match-flow/wave-structure.md)
 
 - **Telegraphed Boss Chapters & Post-Boss Drafts** · `P1 · Core Match`
-  `Design: Locked · Code: None · Assets: None`
-  Have: Early Boss announcement, 4 Boss archetypes (`Colossus`, `Blitz`, `Swarm`, `Disruptor`), Mid-Chapter Wave 5 Mini-Boss Enhanced Pull, and Defender-only Post-Boss Draft rules.
-  Lack: All server/client implementation and Boss/Mini-Boss entity sheets.
+  `Design: Locked · Code: Prototype · Assets: None`
+  Have: Early Boss announcement, 4 Boss archetypes (`Colossus`, `Blitz`, `Swarm`, `Disruptor`), Mid-Chapter Wave 5 Mini-Boss Enhanced Pull, and Defender-only Post-Boss Draft rules wired with archetype fixtures in code.
+  Lack: Final Boss/Mini-Boss entity sheets and production enemy roster.
   Ref: [Boss Chapters](./design/match-flow/boss-chapters.md)
 
 - **Bounties & In-Match Missions** · `P1 · Core Match`
-  `Design: Locked · Code: None · Assets: None`
-  Have: Player-spawned escalating Bounty ladder + static In-Match Missions design.
-  Lack: Concrete mission list, bounty tuning numbers, and all code/UI.
+  `Design: Locked · Code: Prototype · Assets: None`
+  Have: Player-spawned escalating Bounty ladder + static In-Match Missions implemented in solo match loop.
+  Lack: Final mission catalog and bounty numeric balance pass.
   Ref: [Bounties & Missions](./design/match-flow/bounties-and-missions.md)
 
 ---
@@ -116,8 +116,8 @@
 
 - **World, Factions & Damage Model** · `P1 · Core Match`
   `Design: Locked · Code: Prototype · Assets: None`
-  Have: Modern tactical vs. alien bugs tone, 4 human factions + `Xeno-Lab`, `Physical / EMP / Elemental` split, HP + Shields, and 6 debuffs (`Wounded`, `Acid`, `Burn`, `Chill/Freeze`, `Stun`, `Root`); initial Shields, EMP shield multiplier, `Wounded`, and `Chill` running in `CombatLogic.luau`.
-  Lack: Full `Burn`, `Stun`, `Root`, `Acid`, and Freeze combat engine coverage across all rarities.
+  Have: Modern tactical vs. alien bugs tone, 4 human factions + `Xeno-Lab`, `Physical / EMP / Elemental` split, HP + Shields, and 6 debuffs (`Wounded`, `Acid`, `Burn`, `Chill/Freeze`, `Stun`, `Root`) running in `CombatLogic.luau`.
+  Lack: Full combat engine coverage across Rare/Epic/Legendary/Champion units.
   Ref: [World & Factions](./design/units-and-meta/world-and-factions.md) · [Unit Roster & Damage](./design/units-and-meta/unit-roster-and-damage.md)
 
 - **Launch Defenders (`24 / 24` Drafted · `6 / 24` Wired)** · `P1 · Core Match`
@@ -134,8 +134,8 @@
 
 - **Enemies, Mini-Bosses & Chapter Bosses (`0` Designed)** · `P1 · Core Match`
   `Design: Missing · Code: Prototype · Assets: None`
-  Have: Shared templates (`enemy.md`, `boss.md`) and 6 locked Enemy Specializations (`Basic`, `Tank`, `Runner`, `Splitter`, `Shielded`, `Disruptor`); basic single-type enemy loop in code.
-  Lack: Enemy roster per chapter, `4` Mini-Bosses, `4` Chapter Bosses, mechanics, and bug models/VFX.
+  Have: Shared templates (`enemy.md`, `boss.md`), 6 locked Enemy Specializations (`Basic`, `Tank`, `Runner`, `Splitter`, `Shielded`, `Disruptor`), and locked 3-Layer Modular Enemy Engine; basic archetype fixtures in code.
+  Lack: Lean core bug roster (`6–8` base enemies), `4` Mini-Bosses, `4` Chapter Bosses, shared modifier catalog, and bug models/VFX.
   Ref: [Roster Coverage](./design/content/roster-coverage.md)
 
 ---
@@ -143,14 +143,14 @@
 ## Pillar 3 — Avatar & Classes
 
 - **Active Player Avatar on the 6x3 Grid** · `P1 · Core Match`
-  `Design: Locked · Code: None · Assets: None`
-  Have: Snap-to-tile placement alongside units (doesn't use tile or 20-unit cap), off-track boundary, shared-track Active Skill rules.
-  Lack: Avatar grid dragging, tile-captain aura application, Hard Mode Side Dungeon interaction rules, and Roblox rig animation hooks.
+  `Design: Locked · Code: Prototype · Assets: None`
+  Have: Snap-to-tile placement/dragging with magnetic snap alongside units (doesn't use tile or 20-unit cap), off-track boundary, Tile Captain passive auras, and shared-track Active Skill rules running in solo matches.
+  Lack: Roblox rig animation hooks and Commander tuning pass.
   Ref: [Player Avatar](./design/avatar-and-classes/player-avatar.md)
 
 - **Starter Classes & Commander Progression** · `P2 · Vertical Slice`
-  `Design: Draft · Code: None · Assets: None`
-  Have: 3 starter class concepts (`Tactician`, `Breaker`, `Broker`) and fixed-in-match / short out-of-match Mastery rule.
+  `Design: Draft · Code: Prototype · Assets: None`
+  Have: 3 starter classes (`Tactician`, `Breaker`, `Broker`) shipped in solo matches (`AvatarClassLogic.luau`) and fixed-in-match / short out-of-match Mastery rule.
   Lack: Commander rework/naming alignment (flagged in `charms.md`), exact Active Skill cooldowns/effects, 5-level Mastery perk forks, and class unlock/select UI.
   Ref: [Classes & Progression](./design/avatar-and-classes/classes.md)
 
@@ -158,22 +158,22 @@
 
 ## Pillar 4 — Modes & Multiplayer
 
-- **2-Player Co-op, Solo Mode & Leaver Protection** · `P2 · Vertical Slice`
-  `Design: Locked · Code: Prototype · Assets: None`
-  Have: Separate economies, shared-track help, Solo HP scaling, and disconnect/leaver protection rules; Solo Lobby ↔ Match session launch & return loop runs in `SessionService.luau` + `MatchService.luau`.
-  Lack: 2P shared-arena server session, teammate board rendering, ping/quick-comm tools, Solo toggle vs. Mothership Breach final check, and leaver bot/handoff code.
-  Ref: [Co-op & Solo](./design/multiplayer/coop-and-solo.md)
+- **2-Player & 4-Player Co-op (Customizable Main Grind)** · `P2 · Vertical Slice`
+  `Design: Locked (Core) · Code: Prototype · Assets: None`
+  Have: Separate economies, shared-track help, Leaver Protection, **Customizable Difficulty/Trait Modifiers** for boosted Gold/Charm/Scroll grind, and **stacking `+25%` per Roblox friend** bonus (`+25%` in 2P, up to `+75%` in 4P); Solo Lobby ↔ Match session launch runs in `SessionService.luau` + `MatchService.luau`.
+  Lack: 2P/4P shared-arena server session, teammate board rendering, ping/quick-comm tools, 4P mobile board layout, and modifier picker UI.
+  Ref: [Co-op & Solo](./design/multiplayer/coop-and-solo.md) · [Game Modes](./design/multiplayer/game-modes.md)
 
-- **Mothership Breach (Solo Counter-Invasion)** · `P3 · Soft Launch`
-  `Design: Draft · Code: None · Assets: None`
-  Have: Story framing, Sky-Carrier North Breach Pier anchor, highest-player leaderboard, and server-wide milestone celebration buffs concept.
-  Lack: Deck/Sector progression structure (endless vs. curated), seasonal vs. permanent climb, buff durations/effects, and implementation.
+- **Mothership Breach (Solo Main Progression Campaign)** · `P2–P3 · Progression`
+  `Design: Locked (Core) · Code: None · Assets: None`
+  Have: Locked as primary solo progression campaign — curated fixed-difficulty **`20–30`-wave** (`5–7` min) Chapters with accelerated economy pacing, big first-time clear Gems/unlocks (paired with Profile Level unlocks), normal replay rewards, First-Clear server announcements, highest-player leaderboard, and Server-Wide Buffs.
+  Lack: Concrete Chapter 1–N preset table, server-buff duration/effects, and implementation.
   Ref: [Game Modes](./design/multiplayer/game-modes.md)
 
-- **4-Player Co-op & PvP Sparring** · `P4 · Live-Ops`
+- **Boss Rush & PvP Sparring** · `P4 · Live-Ops`
   `Design: Draft · Code: None · Assets: None`
-  Have: Mode concepts, Sky-Carrier launch pods / NE PvP Arena pier, and MMR/leaderboard intent.
-  Lack: 4P board/track layout for mobile FPS/visibility, PvP ruleset (endurance vs. sabotage vs. score attack), Charm/level normalization for fair MMR, and code.
+  Have: Boss Rush concept (reusing modular bosses for highest-damage/fastest-clear leaderboards) and PvP Sparring concept (NE PvP Arena pier, MMR + leaderboard).
+  Lack: Boss Rush scoring/phase curve, PvP ruleset (endurance vs. sabotage vs. score attack), Charm/level normalization for fair MMR, and code.
   Ref: [Game Modes](./design/multiplayer/game-modes.md)
 
 - **Live Match Spectating** · `P4 · Live-Ops`
