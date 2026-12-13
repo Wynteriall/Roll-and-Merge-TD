@@ -132,12 +132,14 @@ Guardrail from [Boss Chapters](../match-flow/boss-chapters.md): dedicated soft c
 
 ## Enemies by Chapter
 
+Base chassis (`MOB_Drone` Basic, `MOB_Aegis` Shielded, and `MOB_Bounty` Bounty) appear across all Chapters and scale via [Modular Enemy Modifiers](../match-flow/enemy-modifiers.md).
+
 | Trait | Normal | Elite | Chapter Add | Mini-Boss | Boss |
 | :--- | :--- | :--- | :--- | :--- | :--- |
-| Colossus | | | | | |
-| Blitz | | | | | |
-| Swarm | | | | | |
-| Disruptor | | | | | |
+| Colossus | `MOB_Drone`, `MOB_Beetle` | `MOB_Beetle`, `MOB_Aegis` | `none` | *(drafting next)* | *(drafting next)* |
+| Blitz | `MOB_Drone`, `MOB_Skitter` | `MOB_Aegis` | `none` | *(drafting next)* | *(drafting next)* |
+| Swarm | `MOB_Drone`, `MOB_Pod` | `MOB_Pod` | `MOB_Broodling` | *(drafting next)* | *(drafting next)* |
+| Disruptor | `MOB_Drone`, `MOB_Aegis` | `MOB_Jammer` | `none` | *(drafting next)* | *(drafting next)* |
 
 ---
 
@@ -147,4 +149,4 @@ Update this list by hand after each design pass.
 
 - **Launch Defenders (24 / 24 Draft):** All 4 factions (6/6 each, ≥1 per rarity), all 3 Damage Types (10 Physical / 8 EMP / 6 Elemental), all 6 Debuffs, and all 4 Boss traits (Epic ≥1 & Legendary) are covered!
 - **Champions (0 / 8 unit sheets · Pass 1 complete — 8 / 8 concepts slotted):** Ready for **Pass 2** (assign 7 human factions + finalize Push-Your-Luck Gambles, including at least one high-stakes risk/reward gamble alongside `CH4`'s cooldown-lockout Hangar Expansion), then **Pass 3** (balanced 18-Defender recipes), **Pass 4** (kits, Lv 1/6/12 spikes, Signature Charms), and **Pass 5** (`CH1`–`CH8` files). See [Open Decisions](../open-decisions.md).
-- **Enemies & Bosses (0 / 8 Bosses, enemies undesigned):** 6 Enemy Specializations locked; draft Chapter Enemies, Mini-Bosses, and Chapter Bosses before the numeric balance pass.
+- **Enemies (8 / 8 Core Chassis Draft) & Bosses (0 / 8 Draft):** `8` modular base enemies (`MOB_Drone`–`MOB_Bounty`) + `6` extensible modifiers locked; next up are the `4` Mini-Bosses and `4` Chapter Bosses before the numeric balance pass.
