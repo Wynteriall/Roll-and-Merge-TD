@@ -391,69 +391,48 @@ function MatchViewCodec.createDefaultView(): MatchView
 end
 
 function MatchViewCodec.createMockView(overrides: MatchViewOverrides?): MatchView
-	local view: MatchView = {
-		synced = true,
-		status = "Active",
-		endReason = "None",
-		wave = 12,
-		maxWaves = GameConfig.MAX_WAVES,
-		chapter = 2,
-		upcomingBossArchetype = "Blitz",
-		upcomingBossWave = 20,
-		bossTimerRemaining = 0,
-		bossTimerMax = 0,
-		draftActive = false,
-		draftRemainingSeconds = 0,
-		draftChoices = {},
-		bountyTier = 2,
-		bountyActive = false,
-		bountyCooldown = 0,
-		bountyTimerRemaining = 0,
-		missionsCompletedMask = 2,
-		missionTotalCount = #GameConfig.IN_MATCH_MISSIONS,
-		avatarClassId = "Tactician",
-		avatarTileIndex = GameConfig.AVATAR_DEFAULT_TILE,
-		avatarSkillCooldown = 0,
-		avatarSkillCooldownMax = GameConfig.AVATAR_SKILL_COOLDOWN,
-		elapsedSeconds = 185,
-		nextWaveCountdown = 6.4,
-		overflowCountdown = 0,
-		gold = 145,
-		dice = 32,
-		diceGeneratorProgress = 0.65,
-		upgrades = {
-			DiceGenerator = 2,
-			SummonOdds = 3,
-			BaseDamage = 2,
-			HighTierDamage = 1,
+	local view = MatchViewCodec.createDefaultView()
+	view.synced = true
+	view.wave = 12
+	view.chapter = 2
+	view.upcomingBossArchetype = "Blitz"
+	view.upcomingBossWave = 20
+	view.bountyTier = 2
+	view.missionsCompletedMask = 2
+	view.elapsedSeconds = 185
+	view.nextWaveCountdown = 6.4
+	view.gold = 145
+	view.dice = 32
+	view.diceGeneratorProgress = 0.65
+	view.upgrades = {
+		DiceGenerator = 2,
+		SummonOdds = 3,
+		BaseDamage = 2,
+		HighTierDamage = 1,
+	}
+	view.aliveMobs = 18
+	view.boardUnits = 7
+	view.tiles = {
+		[1] = {
+			unitId = "C1_Trooper",
+			count = 3,
+			leadEnergyRatio = 0.72,
 		},
-		aliveMobs = 18,
-		mobCap = GameConfig.MOB_CAP,
-		boardUnits = 7,
-		boardUnitCap = GameConfig.BOARD_UNIT_CAP,
-		tiles = {
-			[1] = {
-				unitId = "C1_Trooper",
-				count = 3,
-				leadEnergyRatio = 0.72,
-			},
-			[2] = {
-				unitId = "C2_Marksman",
-				count = 1,
-				leadEnergyRatio = 0,
-			},
-			[3] = {
-				unitId = "C5_Relay",
-				count = 2,
-				leadEnergyRatio = 0.45,
-			},
-			[8] = {
-				unitId = "C6_Coolant",
-				count = 1,
-				leadEnergyRatio = 0.85,
-			},
+		[2] = {
+			unitId = "C2_Marksman",
+			count = 1,
+			leadEnergyRatio = 0,
 		},
-		trackZones = {},
+		[3] = {
+			unitId = "C5_Relay",
+			count = 2,
+			leadEnergyRatio = 0.45,
+		},
+		[8] = {
+			unitId = "C6_Coolant",
+			count = 1,
+			leadEnergyRatio = 0.85,
+		},
 	}
 
 	if overrides ~= nil then

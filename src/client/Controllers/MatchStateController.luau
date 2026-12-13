@@ -245,6 +245,12 @@ function MatchStateController.Start(): ()
 	end))
 end
 
+function MatchStateController.Destroy(): ()
+	controllerTrove:Clean()
+	resetLocalMatchState()
+	started = false
+end
+
 if __STUDIO_DEV__ ~= false and RunService:IsStudio() then
 	StudioBridge.expose("MatchStateController", {
 		getSnapshot = function(): MatchView
