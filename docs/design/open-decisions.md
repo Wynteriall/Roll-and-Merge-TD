@@ -2,30 +2,29 @@
 
 ## Active Focus Tracks (Separate Draft Notes — Pick One Per Session)
 
-Champions are **paused** for now to keep momentum high on the broader game vision. Each brainstorm topic below has its own note ready for a focused follow-up session:
+Each brainstorm topic below has its own note ready for a focused session (Champion design has resumed and completed Pass 1):
 
 - **[Live Spectating Architecture](./lobby-and-liveops/lobby-and-spectating.md#seeing-live-matches--spectating-draft--open-follow-up):** 3D Sky-Carrier HQ layout, tiers, Palette A, and module roster are **locked**; remaining open question is same-server arenas vs. sub-place `TeleportService` spectating.
 - **[Game Modes, Story Framing & Leaderboards](./multiplayer/game-modes.md):** 2P & 4P Co-op (main alien-defense grind), **Mothership Breach** (solo counter-invasion, extra rewards, highest-player leaderboard, and server-wide milestone celebration buffs), and PvP sparring (MMR + leaderboard rewards).
 - **[Clans & Rotating Weekly Events](./lobby-and-liveops/clans-and-events.md):** *Survivor.io*-inspired Clans, Clan Shop, Clan vs. Clan Expeditions, and rotating weekly ticket/chest events (see [Survivor.io reference](../reference/meta-and-analysis/survivor-io-liveops.md)).
 
-## Paused / Resume Later: Champion Design (Breadth-First, 5 Passes)
+## Active / Resumed: Champion Design (Breadth-First, 5 Passes)
 
 Design all 8 Champions together from broad synergies down to unit sheets (Pass 1 Synergies → Pass 2 Factions & Gambles → Pass 3 Recipes & Ingredient Load → Pass 4 Kits/Spikes/Charms → Pass 5 Unit Sheets). Use pure Tower Defense / *Roll and Merge TD* framing (avoid MOBA character references).
 
-### Pass 1 Status (5 / 8 Concepts Slotted · 3 Open)
+### Pass 1 Status (8 / 8 Concepts Slotted — Complete)
 
-- **Slotted Pass 1 Concepts:**
-  - **`CH1` (Physical · from `L1_Goliath`):** **Melee Crit-Splash Blademaster** — melee basic attacks trigger **Splash AoE** whenever a Critical Hit lands; passive kill-stack increases **Crit Damage + Attack Speed**; Tech Skill scales directly with **Attack Speed** (rapid multi-slash flurry).
-  - **`CH5` (Elemental · Xeno-Lab · from `L5_Caustic`):** **Evolving Bio-Apex** — captured alien specimen that mutates mid-match and scales off total enemy debuff density + Crit-able Elemental DoTs.
-  - **`CH6` (Elemental · from `L6_Zero`):** **Elemental Reaction Conductor** — combines mixed statuses (`Cryo`, `Shock`, `Burn`, `Acid`) into explosive cross-elemental chain reactions.
+- **Slotted Pass 1 Concepts (`1 Wave/AoE + 1 Boss/Single-Target` across all 3 Damage Types + 2 Supports):**
+  - **`CH1` (Physical · Wave/AoE · from `L1_Goliath`):** **Melee Crit-Splash Blademaster** — melee basic attacks trigger **Splash AoE** whenever a Critical Hit lands; passive kill-stack increases **Crit Damage + Attack Speed**; Tech Skill scales directly with **Attack Speed** (rapid multi-slash flurry).
+  - **`CH2` (Physical · Back-Row Boss Killer · from `L2_Barrage`):** **Bounty-Hunter Executioner** — **Zero-Energy / Silence-immune** back-row Boss Killer; permanently scales from Bounty, Mini-Boss, and Boss kills; executes **Controlled** enemies below a `%Max HP` threshold; **Contract** gamble candidate for Pass 2.
+  - **`CH3` (EMP · Global Boss Killer · from `L3_Cipher`):** **Orbital Sky-Laser** — **Global** continuous EMP beam locking any target on the shared track; ramps damage the longer it stays locked (resets on target switch), shredding Shields and Colossus Bosses while naturally weak to swarms.
+  - **`CH4` (EMP · Wave/Swarm Summoner · from `L4_Helios`):** **Drone-Hangar Carrier** — own-board merges add autonomous EMP drones (scaling from CH4's Attack, Attack Speed, and ally buff auras; rendered as 4-drone squadrons for frame budget). **Hangar Expansion** gamble doubles max capacity (`8 → 16 → 32`) with **no drone loss on fail—cooldown lockout after both success and failure** (plus failure pity). Reaching `32` drones automatically fuses them into **1 permanent Flagship Drone** (avoiding "Mothership" naming collision with alien Mothership) that empowers a fixed **16-drone upgraded escort cap** (no further expansion gambles; overflow merges at `1 + 16` feed bonus Energy). Tech Skill **Overclock Hunt** boosts drone speed/Attack Speed and lifts range limits to chase enemies across the full track.
+  - **`CH5` (Elemental · Xeno-Lab · Boss/DoT Apex · from `L5_Caustic`):** **Evolving Bio-Apex** — captured alien specimen that mutates mid-match and scales off enemy debuffs + Crit-able Elemental DoTs *(sharpen in Pass 2/4 as a single-target/Boss-devouring DoT Carry + high-stakes Mutation gamble so it stays distinct from `CH6`)*.
+  - **`CH6` (Elemental · Wave/Control Combo · from `L6_Zero`):** **Elemental Reaction Conductor** — combines mixed statuses (`Cryo`, `Shock`, `Burn`, `Acid`) into explosive cross-elemental AoE chain reactions.
   - **`CH7` (Support 1 · Common–Epic · No Economy):** **Ally-Side Echo Synchronizer** — links 6×3 grid tiles to echo ally attacks/Tech Skills, share buff uptime, and resist Disruptor locks.
-  - **`CH8` (Support 2 · Common–Epic · No Economy):** **Enemy-Side Vortex & Damage-Link** — pulls/clumps enemies on the shared track and splashes Boss/Elite damage + debuffs across both Co-op boards.
-- **Open Discussion When Resuming (`CH2`–`CH4`):** Lock playstyles for the final 3 Carry slots to cover remaining roster gaps (**dedicated Wave 40–50 Boss Killers**, **back-row/global Disruptor safety**, **at least one Zero-Energy / Silence-immune Carry**, and **distinct TD toys**):
-  - **`CH2` (Physical · Back-Row Boss Killer · from `L2_Barrage`):** Candidates — **Bounty-Hunter Executioner** *(Zero-Energy, Silence-immune, permanently scales from Bounty/Mini-Boss/Boss kills)* vs. **Overclocked Siege Walker** *(push-your-luck heavy artillery mode)* vs. **Track Minefield Trapper** / **Loaded-Dice Gambler** / **Dual-Mode Stance**.
-  - **`CH3` (EMP · Boss Killer · from `L3_Cipher`):** Candidates — **Orbital Sky-Laser** *(Global continuous EMP beam locking Bosses across the shared track)* vs. **Merge-Powered Rail Mech** *(permanently upgrades EMP array on every 3-stack Merge / Defender Sell)*.
-  - **`CH4` (EMP · Mob Clearer · from `L4_Helios`):** Candidates — **Drone-Swarm Carrier** *(Summoner launching autonomous EMP drone squads over the track)* vs. **Domino EMP Chain-Bomber** *(unstable EMP charges that chain-detonate on Shield-break or kill)*.
-- **Follow-On Passes (After `CH2`–`CH4` Lock):**
-  - **Pass 2:** Assign the 7 human-faction slots (`2/2/2/1` across Vanguard, Syndicate, Field Ops, Catalyst alongside Xeno-Lab) and assign **Push-Your-Luck Gambles** + failure penalties (delete, downgrade, or lockout).
+  - **`CH8` (Support 2 · Common–Epic · No Economy):** **Enemy-Side Vortex & Damage-Link** — pulls/clumps enemies on the shared track and splashes Boss/Elite damage + debuffs across Co-op boards.
+- **Next Passes (Ready for Pass 2):**
+  - **Pass 2:** Assign the 7 human-faction slots (`2/2/2/1` across Vanguard, Syndicate, Field Ops, Catalyst alongside Xeno-Lab) and finalize **Push-Your-Luck Gambles** + failure penalties (`CH4` cooldown lockout locked; assign at least one high-stakes risk/reward gamble such as `CH5` Mutation and finalize `CH2` Contract).
   - **Pass 3:** Map all 18 Common–Epic Defenders across the 8 Champion recipes with balanced ingredient load (1–2 recipes each, zero orphans).
   - **Pass 4–5:** Flesh out Lv 1/6/12 spikes, Boss soft counters, Champion Signature Charms, and write `CH1`–`CH8` unit sheets.
 

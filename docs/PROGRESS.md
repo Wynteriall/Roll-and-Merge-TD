@@ -28,7 +28,7 @@
 
 - **2. Units, Enemies & Bosses** (`P1–P3`)
   `Design: Partial · Code: Prototype · Assets: Placeholder`
-  `24/24` Defenders drafted (`6/6` Commons wired in `UnitCatalog.luau` with 3-damage-type Shields, all 6 debuffs, 5 attack shapes, Energy/Tech Skills, independent stack procs, cached auras, and 4 Chapter Boss archetype fixtures + Mini-Bosses); Champions paused at `5/8` concepts, `0` Enemies & `0/8` Bosses drafted in final sheets; Rare/Epic/Legendary/Champion rosters still uncoded.
+  `24/24` Defenders drafted (`6/6` Commons wired in `UnitCatalog.luau` with 3-damage-type Shields, all 6 debuffs, 5 attack shapes, Energy/Tech Skills, independent stack procs, cached auras, and 4 Chapter Boss archetype fixtures + Mini-Bosses); Champions at `8/8` Pass 1 concepts (ready for Pass 2), `0` Enemies & `0/8` Bosses drafted in final sheets; Rare/Epic/Legendary/Champion rosters still uncoded.
 
 - **3. Avatar & Classes** (`P1–P2`)
   `Design: Draft · Code: Prototype · Assets: None`
@@ -70,7 +70,7 @@
 
 ### 2. Core Gameplay Content Still Undesigned
 - **Enemies & Bosses (`0/8` Bosses, `0` Enemies)** (`P1`) — Blocking real Wave 1–50 implementation; 6 Enemy Specializations are locked in [Roster Coverage](./design/content/roster-coverage.md), ready for Chapter Enemy/Boss drafting.
-- **Champions (`0/8` sheets · `5/8` Pass 1 concepts)** (`P3`) — Paused intentionally; need `CH2`–`CH4` concepts, then Passes 2–5 (factions, gambles, 18-Defender recipes, Signature Charms, unit sheets).
+- **Champions (`0/8` sheets · `8/8` Pass 1 concepts)** (`P3`) — Pass 1 concepts locked; ready for Passes 2–5 (factions, gambles, 18-Defender recipes, Signature Charms, unit sheets).
 - **Numeric Balance Pass** (`P1`) — Wave 1–50 HP/Shield curve, Defender DPS/Energy numbers, and the 2 simulation watch-items in [Open Decisions](./design/open-decisions.md).
 
 ### 3. Prototype Code vs. Design Drift (Tech Debt to Clean Before P1)
@@ -126,10 +126,10 @@
   Lack: Rare/Epic/Legendary (`18`) unit catalog & ability wiring, full numeric balance pass, and production 3D unit models.
   Ref: [Roster Coverage](./design/content/roster-coverage.md)
 
-- **Launch Champions (`0 / 8` Sheets · Paused at Pass 1)** · `P3 · Soft Launch`
+- **Launch Champions (`0 / 8` Sheets · Pass 1 Complete)** · `P3 · Soft Launch`
   `Design: Draft · Code: Prototype · Assets: None`
-  Have: 6+2 Carry/Support split locked, guardrails locked, `5/8` Pass 1 concepts slotted (`CH1`, `CH5`, `CH6`, `CH7`, `CH8`), placeholder `MythicX` craft in code.
-  Lack: `CH2`–`CH4` concepts, Pass 2 (factions + Push-Your-Luck Gambles), Pass 3 (18-Defender recipes), Pass 4–5 (kits, Signature Charms, unit sheets), real code & models.
+  Have: 6+2 Carry/Support split locked, guardrails locked, all `8/8` Pass 1 concepts slotted (`CH1`–`CH8`), placeholder `MythicX` craft in code.
+  Lack: Pass 2 (factions + Push-Your-Luck Gambles), Pass 3 (18-Defender recipes), Pass 4–5 (kits, Signature Charms, unit sheets), real code & models.
   Ref: [Open Decisions](./design/open-decisions.md) · [Roster Coverage](./design/content/roster-coverage.md)
 
 - **Enemies, Mini-Bosses & Chapter Bosses (`0` Designed)** · `P1 · Core Match`
