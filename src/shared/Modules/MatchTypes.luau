@@ -10,6 +10,78 @@ export type Faction = "Vanguard" | "Syndicate" | "FieldOps" | "Catalyst" | "Xeno
 export type DamageType = "Physical" | "EMP" | "Elemental"
 export type AttackShape = "Single" | "Splash" | "MultiTarget" | "Chain" | "Line"
 export type TargetingMode = "First" | "BossPriority" | "Strongest"
+export type CoreEnemyId =
+	"MOB_Drone"
+	| "MOB_Beetle"
+	| "MOB_Skitter"
+	| "MOB_Broodling"
+	| "MOB_Pod"
+	| "MOB_Aegis"
+	| "MOB_Jammer"
+	| "MOB_Bounty"
+export type EnemyId = string
+export type EnemyCategory = "Normal" | "Elite" | "ChapterAdd" | "Bounty"
+export type EnemyVisualShape = "Block" | "Ball"
+export type EnemyModifierId =
+	"MOD_Intensity"
+	| "MOD_Overcharge"
+	| "MOD_Frenzy"
+	| "MOD_Fission"
+	| "MOD_Static"
+	| "MOD_DualTrait"
+export type EnemyModifierConfig = { [string]: number }
+export type EnemyScalingCurve = {
+	hpMultiplier: number,
+	shieldMultiplier: number,
+	speedMultiplier: number,
+	spawnDensityMultiplier: number,
+	bossTimerMultiplier: number,
+	bountyPayoutMultiplier: number,
+}
+export type TileSlowState = {
+	remaining: number,
+	slowAmount: number,
+}
+export type EnemyVisualProfile = {
+	sizeX: number,
+	sizeY: number,
+	sizeZ: number,
+	heightOffset: number,
+	shape: EnemyVisualShape,
+	bodyColor: RgbColor,
+	accentColor: RgbColor,
+}
+export type EnemyDefinition = {
+	id: EnemyId,
+	displayName: string,
+	category: EnemyCategory,
+	canBeElite: boolean,
+	specialization: EnemySpecialization,
+	secondarySpecialization: EnemySpecialization?,
+	hpFactor: number,
+	speedFactor: number,
+	shieldRatio: number,
+	mobCapWeight: number,
+	eliteMobCapWeight: number,
+	goldFactor: number,
+	minWave: number,
+	onDeathSplitEnemyId: EnemyId?,
+	onDeathSplitCount: number,
+	eliteSplitCount: number,
+	canStaticPulse: boolean,
+	pulseInterval: number,
+	pulseTelegraphDuration: number,
+	pulseEffectDuration: number,
+	pulseTargetCount: number,
+	pulseSlowAmount: number,
+	visualArchetype: CoreEnemyId,
+	visual: EnemyVisualProfile,
+}
+export type ChapterEnemyPool = {
+	normal: { EnemyId },
+	elite: { EnemyId },
+	chapterAdd: EnemyId?,
+}
 export type EnemySpecialization =
 	"Basic"
 	| "Tank"
@@ -123,6 +195,7 @@ export type TileCombatStats = {
 	controlProcBonus: number,
 	economyProcBonus: number,
 	isSilenced: boolean,
+	isSlowed: boolean,
 }
 
 export type UnitDefinition = {
@@ -315,6 +388,7 @@ export type EnemyDebuffState = {
 
 export type EnemyState = {
 	id: number,
+	enemyId: EnemyId?,
 	hp: number,
 	maxHp: number,
 	shield: number,
@@ -322,14 +396,25 @@ export type EnemyState = {
 	baseSpeed: number,
 	totalDistanceTraveled: number,
 	killGold: number,
+	mobCapWeight: number?,
 	isBoss: boolean,
 	isMiniBoss: boolean?,
 	isChapterBoss: boolean?,
 	isBounty: boolean?,
 	isElite: boolean?,
+	isBossSummoned: boolean?,
 	bossChapter: number?,
 	bossArchetype: BossArchetype?,
+	secondaryBossArchetype: BossArchetype?,
 	disruptorCooldown: number?,
+	onDeathSplitEnemyId: EnemyId?,
+	onDeathSplitCount: number?,
+	shieldRegenRate: number?,
+	shieldRegenDelay: number?,
+	jammerCooldown: number?,
+	jammerTelegraphRemaining: number?,
+	jammerTelegraphDuration: number?,
+	jammerTelegraphTiles: { number }?,
 	specialization: EnemySpecialization,
 	debuffs: EnemyDebuffState,
 }
@@ -380,6 +465,9 @@ export type MatchState = {
 	chapter: number,
 	upcomingBossArchetype: BossArchetype,
 	upcomingBossWave: number,
+	secondaryBossArchetype: BossArchetype,
+	enemyCurve: EnemyScalingCurve,
+	activeModifiers: EnemyModifierConfig,
 	activeBossEnemyId: number?,
 	bossTimerRemaining: number,
 	bossTimerMax: number,
@@ -412,6 +500,8 @@ export type MatchState = {
 	tileAuras: { [number]: TileAuraStats },
 	tileSurges: { [number]: TileSurgeState? },
 	tileSilences: { [number]: number? },
+	tileSlows: { [number]: TileSlowState? },
+	tileCleanseImmunity: { [number]: number? },
 	aurasDirty: boolean,
 	trackZones: { TrackZoneState },
 	enemies: { EnemyState },

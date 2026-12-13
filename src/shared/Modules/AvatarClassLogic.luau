@@ -43,10 +43,41 @@ function AvatarClassLogic.moveAvatarToTile(state: MatchState, tileIndex: number)
 		return { ok = false, reason = "InvalidTileIndex" }
 	end
 	state.avatarTileIndex = tileIndex
-	-- Arriving on a silenced tile cleanses Disruptor silence
+
+	local cleansed = false
+	-- Arriving on a disrupted or telegraphed tile cleanses it and grants brief immunity
 	if state.tileSilences[tileIndex] ~= nil then
 		state.tileSilences[tileIndex] = nil
+		cleansed = true
 	end
+	if state.tileSlows[tileIndex] ~= nil then
+		state.tileSlows[tileIndex] = nil
+		cleansed = true
+	end
+	for eIdx = 1, #state.enemies do
+		local enemy = state.enemies[eIdx]
+		local telegraphTiles = enemy.jammerTelegraphTiles
+		if telegraphTiles ~= nil and (enemy.jammerTelegraphRemaining or 0) > 0 then
+			for tIdx = #telegraphTiles, 1, -1 do
+				if telegraphTiles[tIdx] == tileIndex then
+					table.remove(telegraphTiles, tIdx)
+					cleansed = true
+				end
+			end
+			if #telegraphTiles == 0 then
+				enemy.jammerTelegraphRemaining = 0
+				enemy.jammerTelegraphDuration = 0
+				enemy.jammerTelegraphTiles = nil
+			end
+		end
+	end
+	if cleansed then
+		state.tileCleanseImmunity[tileIndex] = math.max(
+			state.tileCleanseImmunity[tileIndex] or 0,
+			GameConfig.AVATAR_CLEANSE_IMMUNITY_SECONDS
+		)
+	end
+
 	state.aurasDirty = true
 	return {
 		ok = true,
@@ -124,6 +155,7 @@ function AvatarClassLogic.castActiveSkill(state: MatchState): ActionResult
 			if bestTarget.shield > 0 then
 				local crack = bestTarget.shield * GameConfig.BREAKER_SHIELD_CRACK_RATIO
 				bestTarget.shield = math.max(0, bestTarget.shield - crack)
+				bestTarget.shieldRegenDelay = GameConfig.OVERCHARGE_SHIELD_REGEN_DELAY
 			end
 			DebuffRules.applyWounded(
 				bestTarget,

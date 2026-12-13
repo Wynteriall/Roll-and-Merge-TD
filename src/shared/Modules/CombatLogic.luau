@@ -139,7 +139,7 @@ local function computeTileRawModifiers(
 	state: MatchState,
 	tileIndex: number,
 	aura: TileAuraStats
-): (number, number, number, boolean)
+): (number, number, number, boolean, boolean, number)
 	local attackBonus = aura.attackBonus
 	local attackSpeedBonus = aura.attackSpeedBonus
 	local energyRechargeBonus = aura.energyRechargeBonus
@@ -158,6 +158,12 @@ local function computeTileRawModifiers(
 		end
 	end
 
+	local slow = state.tileSlows[tileIndex]
+	local isSlowed = slow ~= nil and slow.remaining > 0
+	local slowFactor = if isSlowed and slow ~= nil
+		then 1 - math.clamp(slow.slowAmount, 0, 0.75)
+		else 1.0
+
 	local tile = state.tiles[tileIndex]
 	local isSilenced = false
 	if tile ~= nil and tile.count > 0 then
@@ -166,7 +172,7 @@ local function computeTileRawModifiers(
 		isSilenced = def.energyCost > 0 and silenceRemaining ~= nil and silenceRemaining > 0
 	end
 
-	return attackBonus, attackSpeedBonus, energyRechargeBonus, isSilenced
+	return attackBonus, attackSpeedBonus, energyRechargeBonus, isSilenced, isSlowed, slowFactor
 end
 
 function CombatLogic.computeDebuffMask(debuffs: EnemyDebuffState): number
@@ -175,9 +181,12 @@ end
 
 function CombatLogic.getTileStats(state: MatchState, tileIndex: number): TileCombatStats
 	local aura = ensureTileAura(state, tileIndex)
-	local attackBonus, rawAsBonus, rawErBonus, isSilenced =
+	local attackBonus, rawAsBonus, rawErBonus, isSilenced, isSlowed, slowFactor =
 		computeTileRawModifiers(state, tileIndex, aura)
 	local attackSpeedMultiplier = 1 + math.min(rawAsBonus, GameConfig.MAX_ATTACK_SPEED_BONUS)
+	if isSlowed then
+		attackSpeedMultiplier = math.max(0.25, attackSpeedMultiplier * slowFactor)
+	end
 	local energyRechargeMultiplier =
 		math.max(0.1, 1 + math.min(rawErBonus, GameConfig.MAX_ENERGY_RECHARGE_BONUS))
 	local critChanceBonus = aura.critChanceBonus
@@ -205,6 +214,7 @@ function CombatLogic.getTileStats(state: MatchState, tileIndex: number): TileCom
 		controlProcBonus = aura.controlProcBonus,
 		economyProcBonus = aura.economyProcBonus,
 		isSilenced = isSilenced,
+		isSlowed = isSlowed,
 	}
 end
 
@@ -229,9 +239,9 @@ function CombatLogic.step(state: MatchState, dt: number, rng: RngFn?): CombatSte
 	-- 2. Wave cadence & staggered enemy spawning
 	WaveDirector.stepWavesAndSpawns(state, dt, result)
 
-	-- 3. Independent unit ticking and combat (sample enemy positions lazily only if a unit fires)
-	local enemyCount = #state.enemies
+	-- 3. Independent unit ticking and combat (sample enemy positions lazily, including mid-step Splitter spawns)
 	local positionsSampled = false
+	local sampledCount = 0
 
 	for tileIdx = 1, GameConfig.GRID_SIZE do
 		local tile = state.tiles[tileIdx]
@@ -239,7 +249,7 @@ function CombatLogic.step(state: MatchState, dt: number, rng: RngFn?): CombatSte
 			local unitId: UnitId = tile.unitId
 			local def = GameConfig.getUnitDef(unitId)
 			local aura = ensureTileAura(state, tileIdx)
-			local attackBonus, rawAsBonus, rawErBonus, isSilenced =
+			local attackBonus, rawAsBonus, rawErBonus, isSilenced, isSlowed, slowFactor =
 				computeTileRawModifiers(state, tileIdx, aura)
 			local empAuraBonus = if def.damageType == "EMP" then aura.empDamageBonus else 0
 			local upgradeMult = GameConfig.getDamageMultiplierForRarity(def.rarity, state.upgrades)
@@ -256,6 +266,9 @@ function CombatLogic.step(state: MatchState, dt: number, rng: RngFn?): CombatSte
 						UnitBehaviorRegistry.getInstanceModifiers(unitId, unitInst)
 					local effectiveAsMult = 1
 						+ math.min(rawAsBonus + instAsBonus, GameConfig.MAX_ATTACK_SPEED_BONUS)
+					if isSlowed then
+						effectiveAsMult = math.max(0.25, effectiveAsMult * slowFactor)
+					end
 					local energyRechargeMult = math.max(
 						0.1,
 						1 + math.min(rawErBonus + instErBonus, GameConfig.MAX_ENERGY_RECHARGE_BONUS)
@@ -273,116 +286,120 @@ function CombatLogic.step(state: MatchState, dt: number, rng: RngFn?): CombatSte
 							math.max(0, unitInst.attackCooldown - dt * effectiveAsMult)
 					end
 
-					if unitInst.attackCooldown <= 0 and enemyCount > 0 then
-						if not positionsSampled then
-							for i = 1, enemyCount do
-								local ex, ez = TrackGeometry.sampleTrackXZ(
-									state.enemies[i].totalDistanceTraveled
-								)
-								scratchPostX[i] = ex
-								scratchPostZ[i] = ez
-							end
-							positionsSampled = true
-						end
-
-						local primaryIdx = TargetingShapes.selectPrimaryTarget(
-							state.enemies,
-							scratchPostX,
-							scratchPostZ,
-							tileX,
-							tileZ,
-							rangeSq,
-							def.targeting,
-							def.preferShielded
-						)
-
-						if primaryIdx ~= nil then
-							unitInst.attackCooldown = 1 / def.attackRate
-							local primaryTarget = state.enemies[primaryIdx]
-							local targetX = scratchPostX[primaryIdx]
-							local targetZ = scratchPostZ[primaryIdx]
-
-							local actionCtx: UnitBehaviorRegistry.UnitActionContext
-							local existingActionCtx = scratchActionCtx
-							if existingActionCtx == nil then
-								actionCtx = {
-									state = state,
-									tileIndex = tileIdx,
-									tileX = tileX,
-									tileZ = tileZ,
-									unitId = unitId,
-									def = def,
-									unitInst = unitInst,
-									aura = aura,
-									baseDamage = baseDamage,
-									effectiveRange = effectiveRange,
-									rangeSq = rangeSq,
-									primaryIdx = primaryIdx,
-									primaryTarget = primaryTarget,
-									targetX = targetX,
-									targetZ = targetZ,
-									enemyX = scratchPostX,
-									enemyZ = scratchPostZ,
-									enemyPosCount = enemyCount,
-									result = result,
-									rng = rng,
-								}
-								scratchActionCtx = actionCtx
-							else
-								actionCtx = existingActionCtx
-								actionCtx.state = state
-								actionCtx.tileIndex = tileIdx
-								actionCtx.tileX = tileX
-								actionCtx.tileZ = tileZ
-								actionCtx.unitId = unitId
-								actionCtx.def = def
-								actionCtx.unitInst = unitInst
-								actionCtx.aura = aura
-								actionCtx.baseDamage = baseDamage
-								actionCtx.effectiveRange = effectiveRange
-								actionCtx.rangeSq = rangeSq
-								actionCtx.primaryIdx = primaryIdx
-								actionCtx.primaryTarget = primaryTarget
-								actionCtx.targetX = targetX
-								actionCtx.targetZ = targetZ
-								actionCtx.enemyX = scratchPostX
-								actionCtx.enemyZ = scratchPostZ
-								actionCtx.enemyPosCount = enemyCount
-								actionCtx.result = result
-								actionCtx.rng = rng
-							end
-
-							if
-								not isSilenced
-								and def.energyCost > 0
-								and unitInst.energy >= def.energyCost
-								and UnitBehaviorRegistry.hasTechSkill(unitId)
-							then
-								local skillBonus = aura.techSkillDamageBonus
-								local surge = state.tileSurges[tileIdx]
-								if
-									surge ~= nil
-									and surge.nextSkillDamageBonus ~= nil
-									and surge.nextSkillDamageBonus > 0
-								then
-									skillBonus += surge.nextSkillDamageBonus
-									surge.nextSkillDamageBonus = nil
-									surge.nextSkillDamageRemaining = nil
+					if unitInst.attackCooldown <= 0 then
+						local liveEnemyCount = #state.enemies
+						if liveEnemyCount > 0 then
+							if not positionsSampled or liveEnemyCount > sampledCount then
+								for i = sampledCount + 1, liveEnemyCount do
+									local ex, ez = TrackGeometry.sampleTrackXZ(
+										state.enemies[i].totalDistanceTraveled
+									)
+									scratchPostX[i] = ex
+									scratchPostZ[i] = ez
 								end
-								actionCtx.baseDamage = baseDamage * (1 + skillBonus)
-								unitInst.energy = 0
-								UnitBehaviorRegistry.executeTechSkill(actionCtx)
-							else
-								UnitBehaviorRegistry.executeBasicAttack(actionCtx)
+								sampledCount = liveEnemyCount
+								positionsSampled = true
+							end
+
+							local primaryIdx = TargetingShapes.selectPrimaryTarget(
+								state.enemies,
+								scratchPostX,
+								scratchPostZ,
+								tileX,
+								tileZ,
+								rangeSq,
+								def.targeting,
+								def.preferShielded
+							)
+
+							if primaryIdx ~= nil then
+								unitInst.attackCooldown = 1 / def.attackRate
+								local primaryTarget = state.enemies[primaryIdx]
+								local targetX = scratchPostX[primaryIdx]
+								local targetZ = scratchPostZ[primaryIdx]
+
+								local actionCtx: UnitBehaviorRegistry.UnitActionContext
+								local existingActionCtx = scratchActionCtx
+								if existingActionCtx == nil then
+									actionCtx = {
+										state = state,
+										tileIndex = tileIdx,
+										tileX = tileX,
+										tileZ = tileZ,
+										unitId = unitId,
+										def = def,
+										unitInst = unitInst,
+										aura = aura,
+										baseDamage = baseDamage,
+										effectiveRange = effectiveRange,
+										rangeSq = rangeSq,
+										primaryIdx = primaryIdx,
+										primaryTarget = primaryTarget,
+										targetX = targetX,
+										targetZ = targetZ,
+										enemyX = scratchPostX,
+										enemyZ = scratchPostZ,
+										enemyPosCount = sampledCount,
+										result = result,
+										rng = rng,
+									}
+									scratchActionCtx = actionCtx
+								else
+									actionCtx = existingActionCtx
+									actionCtx.state = state
+									actionCtx.tileIndex = tileIdx
+									actionCtx.tileX = tileX
+									actionCtx.tileZ = tileZ
+									actionCtx.unitId = unitId
+									actionCtx.def = def
+									actionCtx.unitInst = unitInst
+									actionCtx.aura = aura
+									actionCtx.baseDamage = baseDamage
+									actionCtx.effectiveRange = effectiveRange
+									actionCtx.rangeSq = rangeSq
+									actionCtx.primaryIdx = primaryIdx
+									actionCtx.primaryTarget = primaryTarget
+									actionCtx.targetX = targetX
+									actionCtx.targetZ = targetZ
+									actionCtx.enemyX = scratchPostX
+									actionCtx.enemyZ = scratchPostZ
+									actionCtx.enemyPosCount = sampledCount
+									actionCtx.result = result
+									actionCtx.rng = rng
+								end
+
 								if
 									not isSilenced
 									and def.energyCost > 0
-									and def.energyOnHit > 0
+									and unitInst.energy >= def.energyCost
+									and UnitBehaviorRegistry.hasTechSkill(unitId)
 								then
-									unitInst.energy = math.min(
-										def.energyCost,
-										unitInst.energy + def.energyOnHit * energyRechargeMult
-									)
+									local skillBonus = aura.techSkillDamageBonus
+									local surge = state.tileSurges[tileIdx]
+									if
+										surge ~= nil
+										and surge.nextSkillDamageBonus ~= nil
+										and surge.nextSkillDamageBonus > 0
+									then
+										skillBonus += surge.nextSkillDamageBonus
+										surge.nextSkillDamageBonus = nil
+										surge.nextSkillDamageRemaining = nil
+									end
+									actionCtx.baseDamage = baseDamage * (1 + skillBonus)
+									unitInst.energy = 0
+									UnitBehaviorRegistry.executeTechSkill(actionCtx)
+								else
+									UnitBehaviorRegistry.executeBasicAttack(actionCtx)
+									if
+										not isSilenced
+										and def.energyCost > 0
+										and def.energyOnHit > 0
+									then
+										unitInst.energy = math.min(
+											def.energyCost,
+											unitInst.energy + def.energyOnHit * energyRechargeMult
+										)
+									end
 								end
 							end
 						end

@@ -17,11 +17,13 @@ local MatchViewCodec = require("@game/ReplicatedStorage/Shared/Modules/MatchView
 local PlayerSettings = require("@game/ReplicatedStorage/Shared/Modules/PlayerSettings")
 local TrackGeometry = require("@game/ReplicatedStorage/Shared/Modules/TrackGeometry")
 
+local EnemyVisualConfig = require("../Visuals/EnemyVisualConfig")
 local UnitVisualRegistry = require("../Visuals/UnitVisualRegistry")
 local MatchStateController = require("./MatchStateController")
 local SessionController = require("./SessionController")
 local SettingsController = require("./SettingsController")
 
+type CoreEnemyId = MatchTypes.CoreEnemyId
 type UnitId = MatchTypes.UnitId
 type DamageType = MatchTypes.DamageType
 type RgbColor = MatchTypes.RgbColor
@@ -44,6 +46,9 @@ type UnitSlotVisual = {
 
 type EnemyPoolSlot = {
 	part: Part,
+	accentPart: Part,
+	shieldShell: Part,
+	telegraphRing: Part,
 	billboard: BillboardGui,
 	hpFill: Frame,
 	shieldBg: Frame,
@@ -51,6 +56,12 @@ type EnemyPoolSlot = {
 	debuffLabel: TextLabel,
 	lastDebuffMask: number,
 	lastShapeBadges: boolean,
+	lastArchetype: CoreEnemyId?,
+	lastIsBoss: boolean,
+	lastIsElite: boolean,
+	lastShieldVisible: boolean,
+	lastTelegraphActive: boolean,
+	lastTelegraphProgress: number,
 	active: boolean,
 }
 
@@ -71,6 +82,8 @@ type RingPoolSlot = {
 
 local VISUAL_FOLDER_NAME = "RollAndMergeVisuals"
 local HIDDEN_CFRAME = CFrame.new(0, -240, 0)
+local TELEGRAPH_RING_ROT = CFrame.Angles(0, 0, math.pi * 0.5)
+local ENEMY_POOL_SIZE = GameConfig.MOB_CAP + 20
 local SHOT_POOL_SIZE = 40
 local RING_POOL_SIZE = 16
 local SHOT_DURATION_SECONDS = 0.14
@@ -107,6 +120,8 @@ local unitSlots: { [number]: UnitSlotVisual } = {}
 local enemyPool: { EnemyPoolSlot } = {}
 local shotPool: { ShotPoolSlot } = {}
 local ringPool: { RingPoolSlot } = {}
+local tileDisruptParts: { [number]: Part } = {}
+local tileDisruptMode: { [number]: number } = {}
 local nextShotSlot = 1
 local nextRingSlot = 1
 local basicShotCounter = 0
@@ -215,7 +230,7 @@ end
 
 local function createEnemyPool(parent: Instance): ()
 	enemyPool = {}
-	for i = 1, GameConfig.MOB_CAP do
+	for i = 1, ENEMY_POOL_SIZE do
 		local part = makeVisualPart(
 			string.format("EnemyVisual_%02d", i),
 			Vector3.new(2.1, 2.1, 2.1),
@@ -223,6 +238,34 @@ local function createEnemyPool(parent: Instance): ()
 		)
 		part.Color = Theme.Colors.Danger
 		part.Parent = parent
+
+		local accentPart = makeVisualPart(
+			string.format("EnemyAccent_%02d", i),
+			Vector3.new(1.1, 0.8, 1.0),
+			Enum.Material.Neon
+		)
+		accentPart.Color = Theme.Colors.Warning
+		accentPart.Parent = parent
+
+		local shieldShell = makeVisualPart(
+			string.format("EnemyShield_%02d", i),
+			Vector3.new(2.8, 2.8, 2.8),
+			Enum.Material.ForceField
+		)
+		shieldShell.Shape = Enum.PartType.Ball
+		shieldShell.Color = cachedShieldColor
+		shieldShell.Transparency = 0.62
+		shieldShell.Parent = parent
+
+		local telegraphRing = makeVisualPart(
+			string.format("EnemyTelegraph_%02d", i),
+			Vector3.new(0.14, 3.6, 3.6),
+			Enum.Material.Neon
+		)
+		telegraphRing.Shape = Enum.PartType.Cylinder
+		telegraphRing.Color = EnemyVisualConfig.TELEGRAPH_COLOR
+		telegraphRing.Transparency = 0.4
+		telegraphRing.Parent = parent
 
 		local billboard = Instance.new("BillboardGui")
 		billboard.Name = "EnemyStatus"
@@ -279,6 +322,9 @@ local function createEnemyPool(parent: Instance): ()
 
 		enemyPool[i] = {
 			part = part,
+			accentPart = accentPart,
+			shieldShell = shieldShell,
+			telegraphRing = telegraphRing,
 			billboard = billboard,
 			hpFill = hpFill,
 			shieldBg = shieldBg,
@@ -286,6 +332,12 @@ local function createEnemyPool(parent: Instance): ()
 			debuffLabel = debuffLabel,
 			lastDebuffMask = -1,
 			lastShapeBadges = true,
+			lastArchetype = nil,
+			lastIsBoss = false,
+			lastIsElite = false,
+			lastShieldVisible = false,
+			lastTelegraphActive = false,
+			lastTelegraphProgress = 0,
 			active = false,
 		}
 	end
@@ -374,6 +426,23 @@ local function createIndicators(parent: Instance): ()
 	avatarRing.Transparency = 0.35
 	avatarRing.Parent = parent
 	avatarMarkerRing = avatarRing
+
+	tileDisruptParts = {}
+	tileDisruptMode = {}
+	local disruptDiam = TrackGeometry.TILE_SIZE + 0.12
+	for tileIdx = 1, GameConfig.GRID_SIZE do
+		local dRing = makeVisualPart(
+			string.format("TileDisruptRing_%02d", tileIdx),
+			Vector3.new(0.12, disruptDiam, disruptDiam),
+			Enum.Material.Neon
+		)
+		dRing.Shape = Enum.PartType.Cylinder
+		dRing.Color = EnemyVisualConfig.TELEGRAPH_COLOR
+		dRing.Transparency = 0.35
+		dRing.Parent = parent
+		tileDisruptParts[tileIdx] = dRing
+		tileDisruptMode[tileIdx] = 0
+	end
 end
 
 local function refreshCombatPalette(settings: PlayerSettings.PlayerSettingsData): ()
@@ -395,7 +464,9 @@ local function refreshCombatPalette(settings: PlayerSettings.PlayerSettingsData)
 		local slot = enemyPool[i]
 		slot.hpFill.BackgroundColor3 = cachedHpColor
 		slot.shieldFill.BackgroundColor3 = cachedShieldColor
+		slot.shieldShell.Color = cachedShieldColor
 		slot.debuffLabel.TextColor3 = cachedDebuffTextColor
+		slot.lastArchetype = nil
 	end
 end
 
@@ -547,6 +618,35 @@ local function refreshBoardAndIndicators(): ()
 			avRing.CFrame = HIDDEN_CFRAME
 		end
 	end
+	for tileIdx = 1, GameConfig.GRID_SIZE do
+		local bit = bit32.lshift(1, tileIdx - 1)
+		local mode = 0
+		if bit32.band(state.telegraphedTilesMask, bit) ~= 0 then
+			mode = 3
+		elseif bit32.band(state.silencedTilesMask, bit) ~= 0 then
+			mode = 2
+		elseif bit32.band(state.slowedTilesMask, bit) ~= 0 then
+			mode = 1
+		end
+		if tileDisruptMode[tileIdx] ~= mode then
+			tileDisruptMode[tileIdx] = mode
+			local dPart: Part? = tileDisruptParts[tileIdx]
+			if dPart ~= nil then
+				if mode == 0 then
+					dPart.CFrame = HIDDEN_CFRAME
+				else
+					local pos = TrackGeometry.getTilePosition("Active", tileIdx)
+					dPart.Color = if mode == 3
+						then EnemyVisualConfig.TELEGRAPH_COLOR
+						elseif mode == 2 then EnemyVisualConfig.SILENCE_COLOR
+						else EnemyVisualConfig.SLOW_COLOR
+					dPart.Transparency = if mode == 3 then 0.2 else 0.4
+					dPart.CFrame = CFrame.new(origin + Vector3.new(pos.x, pos.y + 0.22, pos.z))
+						* CFrame.Angles(0, 0, math.pi * 0.5)
+				end
+			end
+		end
+	end
 end
 
 local function spawnAoeRing(
@@ -599,11 +699,10 @@ local function spawnShotBeam(shot: ClientShotEvent): ()
 	local extrap = if state.status == "Active"
 		then math.min(now - enemy.receivedAt, MAX_EXTRAPOLATION_SECONDS)
 		else 0
-	local targetSample =
-		TrackGeometry.sampleTrackPosition(enemy.distance + extrap * GameConfig.ENEMY_BASE_SPEED)
+	local sx, sz = TrackGeometry.sampleTrackXZYaw(enemy.distance + extrap * enemy.speed)
 
 	local fromVec = origin + Vector3.new(tilePos.x, tilePos.y + 1.8, tilePos.z)
-	local toVec = origin + Vector3.new(targetSample.x, targetSample.y + 1.2, targetSample.z)
+	local toVec = origin + Vector3.new(sx, TrackGeometry.TRACK_Y + 1.2, sz)
 	local delta = toVec - fromVec
 	local dist = delta.Magnitude
 	if dist < 0.05 then
@@ -633,7 +732,7 @@ local function spawnShotBeam(shot: ClientShotEvent): ()
 			else nil
 		local ringDuration = if zoneDuration ~= nil then zoneDuration else RING_DURATION_SECONDS
 		spawnAoeRing(
-			origin + Vector3.new(targetSample.x, targetSample.y + 0.35, targetSample.z),
+			origin + Vector3.new(sx, TrackGeometry.TRACK_Y + 0.35, sz),
 			shot.radius,
 			beamColor,
 			ringDuration
@@ -641,7 +740,7 @@ local function spawnShotBeam(shot: ClientShotEvent): ()
 	elseif shot.isSkill then
 		-- Tech Skill burst indicator even for Single / Line / Chain / MultiTarget skills
 		spawnAoeRing(
-			origin + Vector3.new(targetSample.x, targetSample.y + 0.4, targetSample.z),
+			origin + Vector3.new(sx, TrackGeometry.TRACK_Y + 0.4, sz),
 			2.6,
 			beamColor,
 			RING_DURATION_SECONDS
@@ -650,7 +749,7 @@ local function spawnShotBeam(shot: ClientShotEvent): ()
 
 	if shot.goldProc > 0 and vfxDensity ~= "Minimal" then
 		spawnAoeRing(
-			origin + Vector3.new(targetSample.x, targetSample.y + 0.5, targetSample.z),
+			origin + Vector3.new(sx, TrackGeometry.TRACK_Y + 0.5, sz),
 			2.0,
 			GOLD_PROC_COLOR
 		)
@@ -683,21 +782,88 @@ local function onRenderStepped(_dt: number): ()
 				bit32.band(enemy.debuffMask, MatchTypes.DebuffFlags.CHILL) ~= 0
 			then CHILL_EXTRAP_SPEED_FACTOR
 			else 1.0
-		local sample = TrackGeometry.sampleTrackPosition(
-			enemy.distance + extrap * GameConfig.ENEMY_BASE_SPEED * speedFactor
-		)
+		local sx, sz, syaw =
+			TrackGeometry.sampleTrackXZYaw(enemy.distance + extrap * enemy.speed * speedFactor)
 
-		local sizeScalar = if enemy.isBoss then 2.8 else 2.1
-		slot.part.Size = Vector3.new(sizeScalar, sizeScalar, sizeScalar)
-		slot.part.Color = if enemy.isBoss then cachedBossColor else Theme.Colors.Danger
-		slot.part.CFrame = CFrame.new(
-			origin + Vector3.new(sample.x, sample.y + sizeScalar * 0.52, sample.z)
-		) * CFrame.Angles(0, sample.yaw, 0)
+		local preset = EnemyVisualConfig.getPreset(enemy.archetype)
+		if
+			slot.lastArchetype ~= enemy.archetype
+			or slot.lastIsBoss ~= enemy.isBoss
+			or slot.lastIsElite ~= enemy.isElite
+		then
+			slot.lastArchetype = enemy.archetype
+			slot.lastIsBoss = enemy.isBoss
+			slot.lastIsElite = enemy.isElite
+
+			local bodySize = if enemy.isBoss
+				then preset.bossSize
+				elseif enemy.isElite then preset.eliteSize
+				else preset.normalSize
+			slot.part.Shape = preset.partShape
+			slot.part.Size = bodySize
+			slot.part.Color = if enemy.isBoss then cachedBossColor else preset.bodyColor
+			slot.accentPart.Size = if enemy.isBoss
+				then preset.bossAccentSize
+				elseif enemy.isElite then preset.eliteAccentSize
+				else preset.normalAccentSize
+			slot.accentPart.Color = if enemy.isElite and not enemy.isBoss
+				then EnemyVisualConfig.ELITE_TRIM_COLOR
+				else preset.accentColor
+			slot.shieldShell.Size = if enemy.isBoss
+				then preset.bossShieldSize
+				elseif enemy.isElite then preset.eliteShieldSize
+				else preset.normalShieldSize
+			slot.billboard.StudsOffset = Vector3.new(0, bodySize.Y * 0.65 + 0.75, 0)
+		end
+
+		local centerOffsetY = if enemy.isBoss
+			then preset.bossCenterOffsetY
+			elseif enemy.isElite then preset.eliteCenterOffsetY
+			else preset.normalCenterOffsetY
+		local accentRelCf = if enemy.isBoss
+			then preset.bossAccentCFrame
+			elseif enemy.isElite then preset.eliteAccentCFrame
+			else preset.normalAccentCFrame
+		local bodyCf = CFrame.new(
+			origin.X + sx,
+			origin.Y + TrackGeometry.TRACK_Y + centerOffsetY,
+			origin.Z + sz
+		) * CFrame.Angles(0, syaw, 0)
+		slot.part.CFrame = bodyCf
+		slot.accentPart.CFrame = bodyCf * accentRelCf
+
+		local hasShield = enemy.maxShield > 0 and enemy.shield > 0
+		if hasShield then
+			slot.shieldShell.CFrame = bodyCf
+			slot.lastShieldVisible = true
+		elseif slot.lastShieldVisible then
+			slot.shieldShell.CFrame = HIDDEN_CFRAME
+			slot.lastShieldVisible = false
+		end
+
+		if enemy.telegraphProgress > 0 then
+			if slot.lastTelegraphProgress ~= enemy.telegraphProgress then
+				slot.lastTelegraphProgress = enemy.telegraphProgress
+				local diam = 2.6 + enemy.telegraphProgress * 3.8
+				slot.telegraphRing.Size = Vector3.new(0.14, diam, diam)
+				slot.telegraphRing.Transparency = 0.25 + (1 - enemy.telegraphProgress) * 0.45
+			end
+			slot.telegraphRing.CFrame = CFrame.new(
+				origin.X + sx,
+				origin.Y + TrackGeometry.TRACK_Y + 0.18,
+				origin.Z + sz
+			) * TELEGRAPH_RING_ROT
+			slot.lastTelegraphActive = true
+		elseif slot.lastTelegraphActive then
+			slot.telegraphRing.CFrame = HIDDEN_CFRAME
+			slot.lastTelegraphActive = false
+			slot.lastTelegraphProgress = 0
+		end
 
 		local ratio = if enemy.maxHp > 0 then math.clamp(enemy.hp / enemy.maxHp, 0, 1) else 0
 		slot.hpFill.Size = UDim2.fromScale(ratio, 1)
 
-		if enemy.maxShield > 0 and enemy.shield > 0 then
+		if hasShield then
 			slot.shieldBg.Visible = true
 			slot.shieldFill.Size =
 				UDim2.fromScale(math.clamp(enemy.shield / enemy.maxShield, 0, 1), 1)
@@ -728,6 +894,16 @@ local function onRenderStepped(_dt: number): ()
 		local slot = enemyPool[i]
 		if slot.active then
 			slot.part.CFrame = HIDDEN_CFRAME
+			slot.accentPart.CFrame = HIDDEN_CFRAME
+			if slot.lastShieldVisible then
+				slot.shieldShell.CFrame = HIDDEN_CFRAME
+				slot.lastShieldVisible = false
+			end
+			if slot.lastTelegraphActive then
+				slot.telegraphRing.CFrame = HIDDEN_CFRAME
+				slot.lastTelegraphActive = false
+				slot.lastTelegraphProgress = 0
+			end
 			slot.billboard.Enabled = false
 			slot.active = false
 		end
@@ -794,6 +970,8 @@ local function exitMatchVisuals(): ()
 	enemyPool = {}
 	shotPool = {}
 	ringPool = {}
+	tileDisruptParts = {}
+	tileDisruptMode = {}
 	basicShotCounter = 0
 	selectionHighlight = nil
 	dragTargetHighlight = nil

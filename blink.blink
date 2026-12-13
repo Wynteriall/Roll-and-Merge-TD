@@ -90,6 +90,17 @@ enum ClassIdEnum = {
     Broker,
 }
 
+enum EnemyArchetypeEnum = {
+    MOB_Drone,
+    MOB_Beetle,
+    MOB_Skitter,
+    MOB_Broodling,
+    MOB_Pod,
+    MOB_Aegis,
+    MOB_Jammer,
+    MOB_Bounty,
+}
+
 enum TrackZoneKindEnum = {
     FrostPocket,
     BountyZone,
@@ -281,18 +292,25 @@ struct MatchSnapshotPayload {
     MobCap: u16,
     BoardUnits: u16,
     BoardUnitCap: u16,
+    SilencedTilesMask: u32,
+    SlowedTilesMask: u32,
+    TelegraphedTilesMask: u32,
     Tiles: TileSnapshot[],
     TrackZones: TrackZoneSnapshot[],
 }
 
 struct EnemySnapshot {
     Id: u32,
+    Archetype: EnemyArchetypeEnum,
     Distance: f32,
+    Speed: f32,
     Hp: f32,
     MaxHp: f32,
     Shield: f32,
     MaxShield: f32,
     IsBoss: boolean,
+    IsElite: boolean,
+    TelegraphProgress: f32,
     DebuffMask: u8,
 }
 

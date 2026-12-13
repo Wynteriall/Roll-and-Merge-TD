@@ -48,4 +48,12 @@ function MatchUtil.appendCappedTrackZone(state: MatchState, zone: TrackZoneState
 	table.insert(state.trackZones, zone)
 end
 
+function MatchUtil.isFrontRowTile(tileIdx: number): boolean
+	if not MatchUtil.isValidTileIndex(tileIdx) then
+		return false
+	end
+	local _, row = MatchUtil.getTileColRow(tileIdx)
+	return row == GameConfig.FRONT_ROW_INDEX
+end
+
 return table.freeze(MatchUtil)

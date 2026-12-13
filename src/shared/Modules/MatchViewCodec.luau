@@ -3,6 +3,7 @@
 -- shared between MatchSession, MatchStateController, BoardVisualController, and UI.
 
 local BountyMissionLogic = require("./BountyMissionLogic")
+local EnemyCatalog = require("./EnemyCatalog")
 local GameConfig = require("./GameConfig")
 local MatchLogic = require("./MatchLogic")
 local MatchTypes = require("./MatchTypes")
@@ -74,6 +75,9 @@ export type MatchSnapshot = {
 	MobCap: number,
 	BoardUnits: number,
 	BoardUnitCap: number,
+	SilencedTilesMask: number,
+	SlowedTilesMask: number,
+	TelegraphedTilesMask: number,
 	Tiles: { TileSnapshot },
 	TrackZones: { TrackZoneSnapshot },
 }
@@ -114,6 +118,9 @@ export type MatchView = {
 	mobCap: number,
 	boardUnits: number,
 	boardUnitCap: number,
+	silencedTilesMask: number,
+	slowedTilesMask: number,
+	telegraphedTilesMask: number,
 	tiles: { [number]: TileView? },
 	trackZones: { TrackZoneView },
 }
@@ -153,6 +160,9 @@ export type MatchViewOverrides = {
 	mobCap: number?,
 	boardUnits: number?,
 	boardUnitCap: number?,
+	silencedTilesMask: number?,
+	slowedTilesMask: number?,
+	telegraphedTilesMask: number?,
 	tiles: { [number]: TileView? }?,
 	trackZones: { TrackZoneView }?,
 }
@@ -186,6 +196,38 @@ local function computeLeadEnergyRatio(tile: TileState): number
 		end
 	end
 	return math.clamp(maxEnergy / def.energyCost, 0, 1)
+end
+
+function MatchViewCodec.computeTileDisruptMasks(state: MatchState): (number, number, number)
+	local silencedMask = 0
+	local slowedMask = 0
+	local telegraphedMask = 0
+
+	for tileIdx = 1, GameConfig.GRID_SIZE do
+		local silence = state.tileSilences[tileIdx]
+		if silence ~= nil and silence > 0 then
+			silencedMask = bit32.bor(silencedMask, bit32.lshift(1, tileIdx - 1))
+		end
+		local slow = state.tileSlows[tileIdx]
+		if slow ~= nil and slow.remaining > 0 then
+			slowedMask = bit32.bor(slowedMask, bit32.lshift(1, tileIdx - 1))
+		end
+	end
+
+	for eIdx = 1, #state.enemies do
+		local enemy = state.enemies[eIdx]
+		local telegraphTiles = enemy.jammerTelegraphTiles
+		if enemy.hp > 0 and (enemy.jammerTelegraphRemaining or 0) > 0 and telegraphTiles ~= nil then
+			for j = 1, #telegraphTiles do
+				local tIdx = telegraphTiles[j]
+				if tIdx >= 1 and tIdx <= GameConfig.GRID_SIZE then
+					telegraphedMask = bit32.bor(telegraphedMask, bit32.lshift(1, tIdx - 1))
+				end
+			end
+		end
+	end
+
+	return silencedMask, slowedMask, telegraphedMask
 end
 
 function MatchViewCodec.encodeSnapshot(state: MatchState): MatchSnapshot
@@ -226,6 +268,8 @@ function MatchViewCodec.encodeSnapshot(state: MatchState): MatchSnapshot
 		end
 	end
 
+	local silencedMask, slowedMask, telegraphedMask = MatchViewCodec.computeTileDisruptMasks(state)
+
 	return {
 		Status = state.status,
 		EndReason = state.endReason,
@@ -259,10 +303,13 @@ function MatchViewCodec.encodeSnapshot(state: MatchState): MatchSnapshot
 		SummonOddsLevel = state.upgrades.SummonOdds,
 		BaseDamageLevel = state.upgrades.BaseDamage,
 		HighTierDamageLevel = state.upgrades.HighTierDamage,
-		AliveMobs = #state.enemies,
+		AliveMobs = EnemyCatalog.computeMobCapLoad(state.enemies),
 		MobCap = GameConfig.MOB_CAP,
 		BoardUnits = MatchLogic.getTotalBoardUnits(state),
 		BoardUnitCap = state.boardUnitCap,
+		SilencedTilesMask = silencedMask,
+		SlowedTilesMask = slowedMask,
+		TelegraphedTilesMask = telegraphedMask,
 		Tiles = tileList,
 		TrackZones = zoneList,
 	}
@@ -339,6 +386,9 @@ function MatchViewCodec.decodeSnapshot(payload: MatchSnapshot): MatchView
 		mobCap = payload.MobCap,
 		boardUnits = payload.BoardUnits,
 		boardUnitCap = payload.BoardUnitCap,
+		silencedTilesMask = payload.SilencedTilesMask,
+		slowedTilesMask = payload.SlowedTilesMask,
+		telegraphedTilesMask = payload.TelegraphedTilesMask,
 		tiles = tiles,
 		trackZones = trackZones,
 	}
@@ -385,6 +435,9 @@ function MatchViewCodec.createDefaultView(): MatchView
 		mobCap = GameConfig.MOB_CAP,
 		boardUnits = 0,
 		boardUnitCap = GameConfig.BOARD_UNIT_CAP,
+		silencedTilesMask = 0,
+		slowedTilesMask = 0,
+		telegraphedTilesMask = 0,
 		tiles = {},
 		trackZones = {},
 	}
@@ -537,6 +590,15 @@ function MatchViewCodec.createMockView(overrides: MatchViewOverrides?): MatchVie
 		end
 		if overrides.boardUnitCap ~= nil then
 			view.boardUnitCap = overrides.boardUnitCap
+		end
+		if overrides.silencedTilesMask ~= nil then
+			view.silencedTilesMask = overrides.silencedTilesMask
+		end
+		if overrides.slowedTilesMask ~= nil then
+			view.slowedTilesMask = overrides.slowedTilesMask
+		end
+		if overrides.telegraphedTilesMask ~= nil then
+			view.telegraphedTilesMask = overrides.telegraphedTilesMask
 		end
 		if overrides.tiles ~= nil then
 			view.tiles = overrides.tiles

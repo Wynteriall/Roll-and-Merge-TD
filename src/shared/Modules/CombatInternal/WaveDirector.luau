@@ -4,92 +4,62 @@
 
 local BountyMissionLogic = require("../BountyMissionLogic")
 local ChapterLogic = require("../ChapterLogic")
+local EnemyCatalog = require("../EnemyCatalog")
+local EnemyModifiers = require("../EnemyModifiers")
 local GameConfig = require("../GameConfig")
 local EnemyFactory = require("../MatchInternal/EnemyFactory")
 local MatchTypes = require("../MatchTypes")
 
-type BossArchetype = MatchTypes.BossArchetype
 type CombatStepResult = MatchTypes.CombatStepResult
 type EnemyState = MatchTypes.EnemyState
 type MatchState = MatchTypes.MatchState
 
 local WaveDirector = {}
 
-local function spawnOneEnemy(state: MatchState): ()
-	local baseHp = GameConfig.getWaveEnemyHp(state.wave)
-	local isChapterBoss = (state.wave > 0)
-		and (state.wave % GameConfig.CHAPTER_SIZE == 0)
-		and (state.spawnedInWave == GameConfig.ENEMIES_PER_WAVE)
-	local isMiniBoss = not isChapterBoss
-		and (state.wave > 0)
-		and (state.wave % GameConfig.BOSS_WAVE_INTERVAL == 0)
-		and (state.spawnedInWave == GameConfig.ENEMIES_PER_WAVE)
-	local isBoss = isChapterBoss or isMiniBoss
+local function spawnOneEnemy(state: MatchState, waveCfg: ChapterLogic.ResolvedWaveConfig): ()
+	local totalSpawns =
+		math.max(waveCfg.enemiesPerWave, state.spawnedInWave + state.pendingWaveSpawns)
+	local params =
+		ChapterLogic.planWaveEnemySpawn(state, state.wave, state.spawnedInWave, totalSpawns)
+	local enemy = EnemyFactory.spawnEnemy(state, params)
 
-	local maxHp = baseHp
-	local maxShield = 0
-	local baseSpeed = GameConfig.ENEMY_BASE_SPEED
-	local bossChapter: number? = nil
-	local bossArchetype: BossArchetype = "None"
-	local disruptorCooldown = 0
-
-	if isChapterBoss then
-		local chapter = ChapterLogic.getChapterForWave(state.wave)
-		bossChapter = chapter
-		bossArchetype = ChapterLogic.getChapterArchetype(chapter)
-		local stats = ChapterLogic.getArchetypeStats(bossArchetype)
-		maxHp = math.floor(baseHp * stats.hpMult)
-		maxShield = math.floor(maxHp * stats.shieldRatio)
-		baseSpeed = GameConfig.ENEMY_BASE_SPEED * stats.speedMult
-		if bossArchetype == "Disruptor" then
-			disruptorCooldown = GameConfig.DISRUPTOR_SILENCE_INTERVAL
-		end
-	elseif isMiniBoss then
-		maxHp = math.floor(baseHp * GameConfig.BOSS_HP_MULT)
-		maxShield = math.floor(maxHp * GameConfig.BOSS_SHIELD_RATIO)
-	elseif state.wave >= GameConfig.SHIELD_START_WAVE and (state.spawnedInWave % 3 == 0) then
-		maxShield = math.floor(maxHp * GameConfig.SHIELD_HP_RATIO)
-	end
-
-	local enemy = EnemyFactory.spawnEnemy(state, {
-		hp = maxHp,
-		shield = maxShield,
-		baseSpeed = baseSpeed,
-		killGold = GameConfig.getEnemyKillGold(state.wave),
-		isBoss = isBoss,
-		isMiniBoss = isMiniBoss,
-		isChapterBoss = isChapterBoss,
-		bossChapter = bossChapter,
-		bossArchetype = bossArchetype,
-		disruptorCooldown = disruptorCooldown,
-		specialization = if maxShield > 0 then "Shielded" else "Basic",
-	})
-
-	if isChapterBoss then
-		local stats = ChapterLogic.getArchetypeStats(bossArchetype)
+	if enemy.isChapterBoss then
+		local primaryTrait: MatchTypes.BossArchetype = enemy.bossArchetype
+			or "Colossus" :: MatchTypes.BossArchetype
+		local stats = ChapterLogic.getArchetypeStats(primaryTrait)
+		local timerSeconds =
+			math.max(10, math.floor(stats.timerSeconds * waveCfg.bossTimerMultiplier))
 		state.activeBossEnemyId = enemy.id
-		state.bossTimerRemaining = stats.timerSeconds
-		state.bossTimerMax = stats.timerSeconds
+		state.bossTimerRemaining = timerSeconds
+		state.bossTimerMax = timerSeconds
 
-		if bossArchetype == "Swarm" then
-			local addHp = math.max(10, math.floor(baseHp * 0.45))
+		if primaryTrait == "Swarm" or enemy.secondaryBossArchetype == "Swarm" then
+			local broodDef = EnemyCatalog.get("MOB_Broodling")
+			local addHp = math.max(
+				10,
+				math.floor(GameConfig.getWaveEnemyHp(math.max(1, state.wave)) * broodDef.hpFactor)
+			)
 			for a = 1, GameConfig.SWARM_BOSS_ADD_COUNT do
-				EnemyFactory.spawnEnemy(state, {
+				local addParams: EnemyFactory.EnemySpawnParams = {
+					enemyId = broodDef.id,
 					hp = addHp,
 					shield = 0,
-					baseSpeed = GameConfig.ENEMY_BASE_SPEED * 1.25,
+					baseSpeed = GameConfig.ENEMY_BASE_SPEED * broodDef.speedFactor,
 					totalDistanceTraveled = a * 1.5,
-					killGold = math.max(
-						1,
-						math.floor(GameConfig.getEnemyKillGold(state.wave) * 0.5)
-					),
+					killGold = 0,
+					mobCapWeight = broodDef.mobCapWeight,
 					isBoss = false,
 					isMiniBoss = false,
 					isChapterBoss = false,
+					isElite = false,
+					isBossSummoned = true,
 					bossArchetype = "None",
+					secondaryBossArchetype = "None",
 					disruptorCooldown = 0,
-					specialization = "Runner",
-				})
+					specialization = broodDef.specialization,
+				}
+				EnemyModifiers.applyToEnemySpawn(addParams, state.enemyCurve, state.activeModifiers)
+				EnemyFactory.spawnEnemy(state, addParams)
 			end
 		end
 	end
@@ -150,8 +120,9 @@ function WaveDirector.stepWavesAndSpawns(
 			result.waveStarted = state.wave
 			result.waveGoldAwarded = waveGold
 
+			local waveCfg = ChapterLogic.resolveWaveConfig(state, state.wave)
 			local wasIdle = state.pendingWaveSpawns <= 0
-			state.pendingWaveSpawns += GameConfig.ENEMIES_PER_WAVE
+			state.pendingWaveSpawns += waveCfg.enemiesPerWave
 			state.spawnedInWave = 0
 			if wasIdle then
 				state.spawnCooldown = 0
@@ -166,11 +137,12 @@ function WaveDirector.stepWavesAndSpawns(
 		if result.waveStarted == nil then
 			state.spawnCooldown -= dt
 		end
+		local waveCfg = ChapterLogic.resolveWaveConfig(state, math.max(1, state.wave))
 		while state.pendingWaveSpawns > 0 and state.spawnCooldown <= 1e-6 do
 			state.spawnedInWave += 1
-			spawnOneEnemy(state)
 			state.pendingWaveSpawns -= 1
-			state.spawnCooldown += GameConfig.ENEMY_SPAWN_INTERVAL_SECONDS
+			spawnOneEnemy(state, waveCfg)
+			state.spawnCooldown += waveCfg.spawnIntervalSeconds
 		end
 	end
 end
@@ -193,8 +165,9 @@ function WaveDirector.stepPostCombat(state: MatchState, dt: number, result: Comb
 		end
 	end
 
-	-- 10s Mob Cap overflow countdown & Wave-50 Victory check
-	if #state.enemies >= GameConfig.MOB_CAP then
+	-- 10s Mob Cap overflow countdown (weighted by EnemyCatalog.getMobCapWeight) & Wave-50 Victory check
+	local mobCapLoad = EnemyCatalog.computeMobCapLoad(state.enemies)
+	if mobCapLoad >= GameConfig.MOB_CAP then
 		if state.overflowCountdown <= 0 then
 			state.overflowCountdown = GameConfig.MOB_CAP_OVERFLOW_SECONDS
 		end

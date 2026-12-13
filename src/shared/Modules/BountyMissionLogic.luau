@@ -2,6 +2,8 @@
 -- Pure deterministic Player-Spawned Bounties (non-lethal escalating ladder)
 -- and Static In-Match Missions (one-time payouts, zero duplicates).
 
+local EnemyCatalog = require("./EnemyCatalog")
+local EnemyModifiers = require("./EnemyModifiers")
 local GameConfig = require("./GameConfig")
 local EnemyFactory = require("./MatchInternal/EnemyFactory")
 local MatchTypes = require("./MatchTypes")
@@ -49,18 +51,24 @@ function BountyMissionLogic.triggerBounty(state: MatchState): ActionResult
 		return { ok = false, reason = "MaxBountyTierReached" }
 	end
 
+	local bountyDef = EnemyCatalog.get("MOB_Bounty")
+	local hpMult, shieldMult =
+		EnemyModifiers.resolveBountyScaling(state.enemyCurve, state.activeModifiers)
+
 	local enemy = EnemyFactory.spawnEnemy(state, {
-		hp = tierCfg.hp,
-		shield = tierCfg.shield,
-		baseSpeed = GameConfig.ENEMY_BASE_SPEED * 0.95,
+		enemyId = bountyDef.id,
+		hp = math.max(1, math.floor(tierCfg.hp * hpMult)),
+		shield = math.floor(tierCfg.shield * shieldMult),
+		baseSpeed = GameConfig.ENEMY_BASE_SPEED * bountyDef.speedFactor,
 		killGold = 0,
+		mobCapWeight = bountyDef.mobCapWeight,
 		isBoss = true,
 		isMiniBoss = false,
 		isChapterBoss = false,
 		isBounty = true,
 		bossArchetype = "None",
 		disruptorCooldown = 0,
-		specialization = if tierCfg.shield > 0 then "Shielded" else "Basic",
+		specialization = bountyDef.specialization,
 	})
 
 	state.activeBountyEnemyId = enemy.id
@@ -90,8 +98,10 @@ function BountyMissionLogic.stepBounty(state: MatchState, dt: number, kills: { K
 		if killed then
 			local tierCfg = BountyMissionLogic.getTierConfig(state.bountyTier)
 			if tierCfg ~= nil then
-				state.gold += tierCfg.goldReward
-				state.dice += tierCfg.diceReward
+				local _, _, payoutMult =
+					EnemyModifiers.resolveBountyScaling(state.enemyCurve, state.activeModifiers)
+				state.gold += math.floor(tierCfg.goldReward * payoutMult)
+				state.dice += math.floor(tierCfg.diceReward * payoutMult)
 			end
 			state.activeBountyEnemyId = nil
 			state.bountyTimerRemaining = 0

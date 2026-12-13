@@ -1,6 +1,7 @@
 --!strict
 -- Pure, Roblox-independent board, economy, and upgrade simulation for Roll & Merge TD.
 
+local EnemyModifiers = require("./EnemyModifiers")
 local GameConfig = require("./GameConfig")
 local MatchUtil = require("./MatchInternal/MatchUtil")
 local MatchTypes = require("./MatchTypes")
@@ -193,19 +194,40 @@ function MatchLogic.placeUnitOrGrantDice(
 	return nil
 end
 
-function MatchLogic.createInitialState(classId: MatchTypes.ClassId?): MatchState
+function MatchLogic.createInitialState(
+	classId: MatchTypes.ClassId?,
+	enemyCurve: MatchTypes.EnemyScalingCurve?,
+	activeModifiers: MatchTypes.EnemyModifierConfig?
+): MatchState
 	local tiles: { [number]: TileState? } = {}
 	local resolvedClass: MatchTypes.ClassId = if classId ~= nil
 		then classId
 		else "Tactician" :: MatchTypes.ClassId
 	local classDef = GameConfig.getClassDef(resolvedClass)
+	local resolvedCurve: MatchTypes.EnemyScalingCurve = if enemyCurve ~= nil
+		then table.clone(enemyCurve)
+		else EnemyModifiers.createDefaultCurve()
+	local resolvedModifiers: MatchTypes.EnemyModifierConfig = if activeModifiers ~= nil
+		then table.clone(activeModifiers)
+		else EnemyModifiers.createDefaultModifiers()
+	local primaryArchetype: MatchTypes.BossArchetype = GameConfig.CHAPTER_ARCHETYPES[1]
+	local secondaryArchetype: MatchTypes.BossArchetype = if EnemyModifiers.getTier(
+			resolvedModifiers,
+			"MOD_DualTrait"
+		) > 0
+		then EnemyModifiers.getSecondaryArchetype(primaryArchetype)
+		else "None"
+
 	return {
 		status = "Active",
 		endReason = "None",
 		wave = 0,
 		chapter = 1,
-		upcomingBossArchetype = GameConfig.CHAPTER_ARCHETYPES[1],
+		upcomingBossArchetype = primaryArchetype,
 		upcomingBossWave = GameConfig.CHAPTER_SIZE,
+		secondaryBossArchetype = secondaryArchetype,
+		enemyCurve = resolvedCurve,
+		activeModifiers = resolvedModifiers,
 		activeBossEnemyId = nil,
 		bossTimerRemaining = 0,
 		bossTimerMax = 0,
@@ -243,6 +265,8 @@ function MatchLogic.createInitialState(classId: MatchTypes.ClassId?): MatchState
 		tileAuras = createEmptyTileAuras(),
 		tileSurges = {},
 		tileSilences = {},
+		tileSlows = {},
+		tileCleanseImmunity = {},
 		aurasDirty = true,
 		trackZones = {},
 		enemies = {},

@@ -18,16 +18,21 @@ local SessionController = require("./SessionController")
 type UpgradeTrack = MatchTypes.UpgradeTrack
 type DamageType = MatchTypes.DamageType
 type AttackShape = MatchTypes.AttackShape
+type CoreEnemyId = MatchTypes.CoreEnemyId
 type MatchView = MatchViewCodec.MatchView
 
 export type ClientEnemyView = {
 	id: number,
+	archetype: CoreEnemyId,
 	distance: number,
+	speed: number,
 	hp: number,
 	maxHp: number,
 	shield: number,
 	maxShield: number,
 	isBoss: boolean,
+	isElite: boolean,
+	telegraphProgress: number,
 	debuffMask: number,
 	receivedAt: number,
 }
@@ -97,12 +102,16 @@ local function applyEnemyFrame(payload: NetTypes.EnemyFramePayload): ()
 		local e = payload.Enemies[i]
 		local view: ClientEnemyView = {
 			id = e.Id,
+			archetype = e.Archetype,
 			distance = e.Distance,
+			speed = e.Speed,
 			hp = e.Hp,
 			maxHp = e.MaxHp,
 			shield = e.Shield,
 			maxShield = e.MaxShield,
 			isBoss = e.IsBoss,
+			isElite = e.IsElite,
+			telegraphProgress = e.TelegraphProgress,
 			debuffMask = e.DebuffMask,
 			receivedAt = now,
 		}

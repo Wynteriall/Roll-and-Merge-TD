@@ -133,18 +133,102 @@ test.suite("MatchViewCodec", function()
 			state.tiles[1] = makeTile("C1_Trooper", 3)
 			state.tiles[4] =
 				makeTile("C6_Coolant", 2, { coolantEnergyCost * 0.2, coolantEnergyCost * 0.8 })
+			state.tileSilences[13] = 2.5
+			state.tileSlows[14] = { remaining = 2.0, slowAmount = 0.35 }
 			table.insert(state.enemies, {
 				id = 99,
+				enemyId = "MOB_Bounty",
 				hp = 100,
 				maxHp = 100,
 				shield = 0,
 				maxShield = 0,
 				baseSpeed = 4,
 				totalDistanceTraveled = 5,
-				killGold = 10,
+				killGold = 0,
+				mobCapWeight = 0,
 				isBoss = true,
 				isBounty = true,
+				specialization = "Shielded",
+				debuffs = {
+					woundedStacks = 0,
+					woundedTimer = 0,
+					chillSlow = 0,
+					chillStacks = 0,
+					chillTimer = 0,
+					freezeTimer = 0,
+					freezeShatterDamage = 0,
+					freezeCritChance = 0,
+					freezeCritMult = 1,
+					acidStacks = 0,
+					acidDps = 0,
+					acidCritChance = 0,
+					acidCritMult = 1,
+					acidTimer = 0,
+					burnDps = 0,
+					burnCritChance = 0,
+					burnCritMult = 1,
+					burnTimer = 0,
+					stunTimer = 0,
+					rootTimer = 0,
+					hardCcDrCount = 0,
+					rootDrCount = 0,
+				},
+			})
+			table.insert(state.enemies, {
+				id = 100,
+				enemyId = "MOB_Drone",
+				hp = 50,
+				maxHp = 50,
+				shield = 0,
+				maxShield = 0,
+				baseSpeed = 14,
+				totalDistanceTraveled = 8,
+				killGold = 3,
+				mobCapWeight = 1,
+				isBoss = false,
 				specialization = "Basic",
+				debuffs = {
+					woundedStacks = 0,
+					woundedTimer = 0,
+					chillSlow = 0,
+					chillStacks = 0,
+					chillTimer = 0,
+					freezeTimer = 0,
+					freezeShatterDamage = 0,
+					freezeCritChance = 0,
+					freezeCritMult = 1,
+					acidStacks = 0,
+					acidDps = 0,
+					acidCritChance = 0,
+					acidCritMult = 1,
+					acidTimer = 0,
+					burnDps = 0,
+					burnCritChance = 0,
+					burnCritMult = 1,
+					burnTimer = 0,
+					stunTimer = 0,
+					rootTimer = 0,
+					hardCcDrCount = 0,
+					rootDrCount = 0,
+				},
+			})
+			table.insert(state.enemies, {
+				id = 101,
+				enemyId = "MOB_Jammer",
+				hp = 90,
+				maxHp = 90,
+				shield = 30,
+				maxShield = 30,
+				baseSpeed = 14,
+				totalDistanceTraveled = 12,
+				killGold = 6,
+				mobCapWeight = 2,
+				isBoss = false,
+				isElite = true,
+				jammerTelegraphRemaining = 1.0,
+				jammerTelegraphDuration = 1.5,
+				jammerTelegraphTiles = { 15 },
+				specialization = "Disruptor",
 				debuffs = {
 					woundedStacks = 0,
 					woundedTimer = 0,
@@ -239,10 +323,13 @@ test.suite("MatchViewCodec", function()
 			check.equal(view.upgrades.SummonOdds, 1)
 			check.equal(view.upgrades.BaseDamage, 3)
 			check.equal(view.upgrades.HighTierDamage, 1)
-			check.equal(view.aliveMobs, 1)
+			check.equal(view.aliveMobs, 3)
 			check.equal(view.mobCap, GameConfig.MOB_CAP)
 			check.equal(view.boardUnits, 5)
 			check.equal(view.boardUnitCap, state.boardUnitCap)
+			check.equal(view.silencedTilesMask, bit32.lshift(1, 12))
+			check.equal(view.slowedTilesMask, bit32.lshift(1, 13))
+			check.equal(view.telegraphedTilesMask, bit32.lshift(1, 14))
 
 			local t1 = view.tiles[1]
 			check.is_true(t1 ~= nil)

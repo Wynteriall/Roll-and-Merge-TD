@@ -3,8 +3,11 @@
 -- Freeze Shatter breaks & AoE chains, Burn death-pops, Napalm eruptions, BountyZone payouts, and Boss hooks.
 
 local ChapterLogic = require("../ChapterLogic")
+local EnemyCatalog = require("../EnemyCatalog")
+local EnemyModifiers = require("../EnemyModifiers")
 local GameConfig = require("../GameConfig")
 local DebuffRules = require("../MatchInternal/DebuffRules")
+local EnemyFactory = require("../MatchInternal/EnemyFactory")
 local MatchUtil = require("../MatchInternal/MatchUtil")
 local MatchTypes = require("../MatchTypes")
 local TrackGeometry = require("../TrackGeometry")
@@ -522,6 +525,7 @@ function DamageResolver.applyDamage(ctx: DamageContext): (number, boolean)
 	local wasAlive = enemy.hp > 0
 	local appliedDamage = 0
 	if enemy.shield > 0 then
+		enemy.shieldRegenDelay = GameConfig.OVERCHARGE_SHIELD_REGEN_DELAY
 		local empMult = if ctx.empShieldMult ~= nil
 			then ctx.empShieldMult
 			else GameConfig.EMP_SHIELD_BONUS_DEFAULT
@@ -593,9 +597,61 @@ function DamageResolver.applyDamage(ctx: DamageContext): (number, boolean)
 	end
 
 	if wasAlive and enemy.hp <= 0 then
+		enemy.jammerTelegraphRemaining = 0
+		enemy.jammerTelegraphDuration = 0
+		enemy.jammerTelegraphTiles = nil
+
 		if debuffs.contractTimer > 0 then
 			awardContractPayout(state, debuffs, isHighValue)
 		end
+
+		-- On-death Splitter (MOB_Pod / MOD_Fission Elites) spawns staggered MOB_Broodlings BEFORE Burn spread
+		local splitId = enemy.onDeathSplitEnemyId
+		local splitCount = enemy.onDeathSplitCount or 0
+		if splitId ~= nil and splitCount > 0 then
+			local splitDef = EnemyCatalog.tryGet(splitId)
+			if splitDef ~= nil then
+				local waveNum = math.max(1, state.wave)
+				local baseHp = GameConfig.getWaveEnemyHp(waveNum)
+				local baseGold = GameConfig.getEnemyKillGold(waveNum)
+				local isBossSummoned = enemy.isBoss or enemy.isBossSummoned == true
+				local broodGold = if isBossSummoned or splitDef.goldFactor <= 0
+					then 0
+					else math.max(1, math.floor(baseGold * splitDef.goldFactor))
+				local splitHp = math.max(1, math.floor(baseHp * splitDef.hpFactor))
+				local splitSpeed = GameConfig.ENEMY_BASE_SPEED * splitDef.speedFactor
+				for k = 1, splitCount do
+					local offset = (k - (splitCount + 1) * 0.5)
+						* GameConfig.SPLIT_BROODLING_STAGGER_STUDS
+					local dist = math.max(0, enemy.totalDistanceTraveled + offset)
+					local childParams: EnemyFactory.EnemySpawnParams = {
+						enemyId = splitDef.id,
+						hp = splitHp,
+						shield = 0,
+						baseSpeed = splitSpeed,
+						totalDistanceTraveled = dist,
+						killGold = broodGold,
+						mobCapWeight = splitDef.mobCapWeight,
+						isBoss = false,
+						isMiniBoss = false,
+						isChapterBoss = false,
+						isElite = false,
+						isBossSummoned = isBossSummoned,
+						bossArchetype = "None",
+						secondaryBossArchetype = "None",
+						disruptorCooldown = 0,
+						specialization = splitDef.specialization,
+					}
+					EnemyModifiers.applyToEnemySpawn(
+						childParams,
+						state.enemyCurve,
+						state.activeModifiers
+					)
+					EnemyFactory.spawnEnemy(state, childParams)
+				end
+			end
+		end
+
 		spreadBurnOnDeath(
 			state,
 			enemy,

@@ -2,6 +2,8 @@
 -- Pure internal debuff simulation, tile surge/silence ticking, track zone ticking,
 -- Energy Drain / Tile Silence, and Disruptor boss periodic silencing.
 
+local EnemyCatalog = require("../EnemyCatalog")
+local EnemyModifiers = require("../EnemyModifiers")
 local GameConfig = require("../GameConfig")
 local DebuffRules = require("../MatchInternal/DebuffRules")
 local MatchUtil = require("../MatchInternal/MatchUtil")
@@ -20,6 +22,8 @@ local DebuffEngine = {}
 local scratchPreX: { number } = {}
 local scratchPreZ: { number } = {}
 local scratchEnergyTiles: { number } = {}
+local scratchFrontRowTiles: { number } = {}
+local scratchFrontRowDistSq: { number } = {}
 local scratchDotReq: DamageResolver.DotDamageRequest? = nil
 local scratchShatterReq: DamageResolver.FreezeShatterRequest? = nil
 local scratchZoneDmgCtx: DamageResolver.DamageContext? = nil
@@ -126,6 +130,9 @@ function DebuffEngine.applyTileSilence(
 	if duration <= 0 then
 		return false
 	end
+	if (state.tileCleanseImmunity[tileIndex] or 0) > 0 then
+		return false
+	end
 	local tile = state.tiles[tileIndex]
 	if tile == nil or tile.count <= 0 then
 		return false
@@ -149,6 +156,35 @@ end
 
 function DebuffEngine.spawnTrackZone(state: MatchState, zone: TrackZoneState): ()
 	MatchUtil.appendCappedTrackZone(state, zone)
+end
+
+function DebuffEngine.applyTileSlow(
+	state: MatchState,
+	tileIndex: number,
+	duration: number,
+	slowAmount: number
+): boolean
+	if duration <= 0 or slowAmount <= 0 then
+		return false
+	end
+	if (state.tileCleanseImmunity[tileIndex] or 0) > 0 then
+		return false
+	end
+	local tile = state.tiles[tileIndex]
+	if tile == nil or tile.count <= 0 then
+		return false
+	end
+	local existing = state.tileSlows[tileIndex]
+	if existing == nil then
+		state.tileSlows[tileIndex] = {
+			remaining = duration,
+			slowAmount = slowAmount,
+		}
+	else
+		existing.remaining = math.max(existing.remaining, duration)
+		existing.slowAmount = math.max(existing.slowAmount, slowAmount)
+	end
+	return true
 end
 
 function DebuffEngine.spawnFrostPocketZone(
@@ -224,6 +260,22 @@ function DebuffEngine.tickTileTimers(state: MatchState, dt: number): ()
 				state.tileSilences[tileIdx] = nil
 			else
 				state.tileSilences[tileIdx] = silence
+			end
+		end
+		local slow = state.tileSlows[tileIdx]
+		if slow ~= nil then
+			slow.remaining -= dt
+			if slow.remaining <= 0 then
+				state.tileSlows[tileIdx] = nil
+			end
+		end
+		local immunity = state.tileCleanseImmunity[tileIdx]
+		if immunity ~= nil then
+			immunity -= dt
+			if immunity <= 0 then
+				state.tileCleanseImmunity[tileIdx] = nil
+			else
+				state.tileCleanseImmunity[tileIdx] = immunity
 			end
 		end
 	end
@@ -601,6 +653,34 @@ function DebuffEngine.tickEnemies(
 				end
 
 				if enemy.hp > 0 then
+					-- Unbroken Shield regeneration (MOD_Overcharge T2+)
+					local shieldRegenRate = enemy.shieldRegenRate or 0
+					if
+						shieldRegenRate > 0
+						and enemy.shield > 0
+						and enemy.shield < enemy.maxShield
+						and debuffs.shieldRegenBlockTimer <= 0
+					then
+						local prevDelay = enemy.shieldRegenDelay or 0
+						if prevDelay > 0 then
+							if dt <= prevDelay then
+								enemy.shieldRegenDelay = prevDelay - dt
+							else
+								local regenDt = dt - prevDelay
+								enemy.shieldRegenDelay = 0
+								enemy.shield = math.min(
+									enemy.maxShield,
+									enemy.shield + enemy.maxShield * shieldRegenRate * regenDt
+								)
+							end
+						else
+							enemy.shield = math.min(
+								enemy.maxShield,
+								enemy.shield + enemy.maxShield * shieldRegenRate * dt
+							)
+						end
+					end
+
 					local isImmobilized = debuffs.freezeTimer > 0
 						or debuffs.stunTimer > 0
 						or debuffs.rootTimer > 0
@@ -609,10 +689,10 @@ function DebuffEngine.tickEnemies(
 						else enemy.baseSpeed * math.max(0, 1 - debuffs.chillSlow)
 					enemy.totalDistanceTraveled += effectiveSpeed * dt
 
-					-- Disruptor Chapter Boss periodically silences an Energy tile unless Stunned/Frozen
+					-- Disruptor Chapter Boss (or Dual-Trait secondary Disruptor Boss) periodically silences an Energy tile unless Stunned/Frozen
 					if
 						enemy.isChapterBoss
-						and enemy.bossArchetype == "Disruptor"
+						and (enemy.bossArchetype == "Disruptor" or enemy.secondaryBossArchetype == "Disruptor")
 						and debuffs.stunTimer <= 0
 						and debuffs.freezeTimer <= 0
 					then
@@ -625,7 +705,10 @@ function DebuffEngine.tickEnemies(
 								local tile = state.tiles[tIdx]
 								if tile ~= nil and tile.count > 0 then
 									local def = GameConfig.getUnitDef(tile.unitId)
-									if def.energyCost > 0 then
+									if
+										def.energyCost > 0
+										and (state.tileCleanseImmunity[tIdx] or 0) <= 0
+									then
 										table.insert(scratchEnergyTiles, tIdx)
 									end
 								end
@@ -646,6 +729,217 @@ function DebuffEngine.tickEnemies(
 							cd = GameConfig.DISRUPTOR_SILENCE_INTERVAL
 						end
 						enemy.disruptorCooldown = cd
+					end
+
+					-- MOB_Jammer telegraphed front-row Static Pulse (Silence on Energy, AS Slow on Zero-Energy)
+					local enemyDef = if enemy.enemyId ~= nil
+						then EnemyCatalog.tryGet(enemy.enemyId)
+						else nil
+					local isJammer = not enemy.isBoss
+						and (
+							(enemyDef ~= nil and enemyDef.canStaticPulse)
+							or enemy.specialization == "Disruptor"
+						)
+					if isJammer and debuffs.stunTimer <= 0 and debuffs.freezeTimer <= 0 then
+						local pulseInterval = if enemyDef ~= nil
+								and enemyDef.pulseInterval > 0
+							then enemyDef.pulseInterval
+							else GameConfig.JAMMER_PULSE_INTERVAL
+						local telegraphDur = if enemyDef ~= nil
+								and enemyDef.pulseTelegraphDuration > 0
+							then enemyDef.pulseTelegraphDuration
+							else GameConfig.JAMMER_TELEGRAPH_SECONDS
+						local effectDur = if enemyDef ~= nil
+								and enemyDef.pulseEffectDuration > 0
+							then enemyDef.pulseEffectDuration
+							else GameConfig.JAMMER_EFFECT_DURATION
+						local targetCount = if enemyDef ~= nil
+								and enemyDef.pulseTargetCount > 0
+							then enemyDef.pulseTargetCount
+							else 2
+						local slowAmount = if enemyDef ~= nil
+								and enemyDef.pulseSlowAmount > 0
+							then enemyDef.pulseSlowAmount
+							else GameConfig.JAMMER_SLOW_AMOUNT
+
+						local staticTier =
+							EnemyModifiers.getTier(state.activeModifiers, "MOD_Static")
+						local staticMult = if staticTier > 0
+							then math.max(0.7, 1 - (staticTier - 1) * 0.12)
+							else 1.0
+
+						local telegraphRem = enemy.jammerTelegraphRemaining or 0
+						if telegraphRem > 0 then
+							telegraphRem -= dt
+							if telegraphRem <= 0 then
+								local targets = enemy.jammerTelegraphTiles
+								if targets ~= nil then
+									for t = 1, #targets do
+										local tileIdx = targets[t]
+										if (state.tileCleanseImmunity[tileIdx] or 0) <= 0 then
+											local tile = state.tiles[tileIdx]
+											if tile ~= nil and tile.count > 0 then
+												local unitDef = GameConfig.getUnitDef(tile.unitId)
+												if unitDef.energyCost > 0 then
+													DebuffEngine.applyTileSilence(
+														state,
+														tileIdx,
+														effectDur
+													)
+												else
+													DebuffEngine.applyTileSlow(
+														state,
+														tileIdx,
+														effectDur,
+														slowAmount
+													)
+												end
+											end
+										end
+									end
+								end
+								enemy.jammerTelegraphRemaining = 0
+								enemy.jammerTelegraphDuration = 0
+								enemy.jammerTelegraphTiles = nil
+								enemy.jammerCooldown = pulseInterval * staticMult
+							else
+								enemy.jammerTelegraphRemaining = telegraphRem
+							end
+						else
+							local cd = (enemy.jammerCooldown or GameConfig.JAMMER_INITIAL_COOLDOWN)
+								- dt
+							if cd <= 0 then
+								local activePulses = 0
+								local disruptedMask = 0
+								local disruptedCount = 0
+								local telegraphedMask = 0
+
+								for tIdx = 1, GameConfig.GRID_SIZE do
+									if MatchUtil.isFrontRowTile(tIdx) then
+										local sil = state.tileSilences[tIdx]
+										local slw = state.tileSlows[tIdx]
+										if
+											(sil ~= nil and sil > 0)
+											or (slw ~= nil and slw.remaining > 0)
+										then
+											local bit = bit32.lshift(1, tIdx - 1)
+											if bit32.band(disruptedMask, bit) == 0 then
+												disruptedMask = bit32.bor(disruptedMask, bit)
+												disruptedCount += 1
+											end
+										end
+									end
+								end
+
+								for eIdx = 1, #enemies do
+									local other = enemies[eIdx]
+									if
+										other.hp > 0
+										and (other.jammerTelegraphRemaining or 0) > 0
+									then
+										activePulses += 1
+										local oTiles = other.jammerTelegraphTiles
+										if oTiles ~= nil then
+											for j = 1, #oTiles do
+												local ot = oTiles[j]
+												local bit = bit32.lshift(1, ot - 1)
+												telegraphedMask = bit32.bor(telegraphedMask, bit)
+												if
+													MatchUtil.isFrontRowTile(ot)
+													and bit32.band(disruptedMask, bit) == 0
+												then
+													disruptedMask = bit32.bor(disruptedMask, bit)
+													disruptedCount += 1
+												end
+											end
+										end
+									end
+								end
+
+								local budget = math.min(
+									targetCount,
+									GameConfig.JAMMER_MAX_DISRUPTED_TILES - disruptedCount
+								)
+								local startedTelegraph = false
+								if
+									activePulses < GameConfig.JAMMER_MAX_CONCURRENT_PULSES
+									and budget > 0
+								then
+									local ex, ez =
+										TrackGeometry.sampleTrackXZ(enemy.totalDistanceTraveled)
+									table.clear(scratchFrontRowTiles)
+									table.clear(scratchFrontRowDistSq)
+									for tIdx = 1, GameConfig.GRID_SIZE do
+										if MatchUtil.isFrontRowTile(tIdx) then
+											local tile = state.tiles[tIdx]
+											local bit = bit32.lshift(1, tIdx - 1)
+											if
+												tile ~= nil
+												and tile.count > 0
+												and (state.tileCleanseImmunity[tIdx] or 0) <= 0
+												and bit32.band(telegraphedMask, bit) == 0
+											then
+												local tx, tz =
+													TrackGeometry.getTileXZ("Active", tIdx)
+												local dx = tx - ex
+												local dz = tz - ez
+												table.insert(scratchFrontRowTiles, tIdx)
+												table.insert(
+													scratchFrontRowDistSq,
+													dx * dx + dz * dz
+												)
+											end
+										end
+									end
+
+									if #scratchFrontRowTiles > 0 then
+										local picked: { number } = {}
+										local pickLimit = math.min(budget, #scratchFrontRowTiles)
+										for _ = 1, pickLimit do
+											local bestSlot: number? = nil
+											local bestD2 = math.huge
+											local bestTileIdx = math.huge
+											for s = 1, #scratchFrontRowTiles do
+												local d2 = scratchFrontRowDistSq[s]
+												local cIdx = scratchFrontRowTiles[s]
+												if
+													d2 >= 0
+													and (
+														d2 < bestD2 - 1e-4
+														or (
+															math.abs(d2 - bestD2) <= 1e-4
+															and cIdx < bestTileIdx
+														)
+													)
+												then
+													bestD2 = d2
+													bestTileIdx = cIdx
+													bestSlot = s
+												end
+											end
+											if bestSlot ~= nil then
+												table.insert(picked, scratchFrontRowTiles[bestSlot])
+												scratchFrontRowDistSq[bestSlot] = -1
+											end
+										end
+
+										if #picked > 0 then
+											enemy.jammerTelegraphTiles = picked
+											enemy.jammerTelegraphDuration = telegraphDur
+											enemy.jammerTelegraphRemaining = telegraphDur
+											enemy.jammerCooldown = 0
+											startedTelegraph = true
+										end
+									end
+								end
+
+								if not startedTelegraph then
+									enemy.jammerCooldown = 0
+								end
+							else
+								enemy.jammerCooldown = cd
+							end
+						end
 					end
 				end
 			end

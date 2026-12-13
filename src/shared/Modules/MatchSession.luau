@@ -6,6 +6,7 @@ local AvatarClassLogic = require("./AvatarClassLogic")
 local BountyMissionLogic = require("./BountyMissionLogic")
 local ChapterLogic = require("./ChapterLogic")
 local CombatLogic = require("./CombatLogic")
+local EnemyCatalog = require("./EnemyCatalog")
 local MatchLogic = require("./MatchLogic")
 local MatchRewards = require("./MatchRewards")
 local MatchTypes = require("./MatchTypes")
@@ -15,6 +16,9 @@ type ActionResult = MatchTypes.ActionResult
 type BossArchetype = MatchTypes.BossArchetype
 type ClassId = MatchTypes.ClassId
 type CombatStepResult = MatchTypes.CombatStepResult
+type CoreEnemyId = MatchTypes.CoreEnemyId
+type EnemyModifierConfig = MatchTypes.EnemyModifierConfig
+type EnemyScalingCurve = MatchTypes.EnemyScalingCurve
 type MatchEndReason = MatchTypes.MatchEndReason
 type MatchState = MatchTypes.MatchState
 type MatchStatus = MatchTypes.MatchStatus
@@ -31,6 +35,8 @@ export type SessionConfig = {
 	doubleRewards: boolean?,
 	snapshotSyncInterval: number?,
 	enemySyncInterval: number?,
+	enemyCurve: EnemyScalingCurve?,
+	activeModifiers: EnemyModifierConfig?,
 }
 
 export type MatchCommand =
@@ -52,12 +58,16 @@ export type MatchSnapshot = MatchViewCodec.MatchSnapshot
 
 export type EnemySnapshot = {
 	Id: number,
+	Archetype: CoreEnemyId,
 	Distance: number,
+	Speed: number,
 	Hp: number,
 	MaxHp: number,
 	Shield: number,
 	MaxShield: number,
 	IsBoss: boolean,
+	IsElite: boolean,
+	TelegraphProgress: number,
 	DebuffMask: number,
 }
 
@@ -112,10 +122,15 @@ export type Session = {
 	_doubleRewards: boolean,
 	_snapshotSyncInterval: number,
 	_enemySyncInterval: number,
+	_enemyCurve: EnemyScalingCurve?,
+	_activeModifiers: EnemyModifierConfig?,
 	_snapshotAccum: number,
 	_enemyAccum: number,
 	_lastEnemyCount: number,
 	_lastTrackZoneCount: number,
+	_lastSilencedMask: number,
+	_lastSlowedMask: number,
+	_lastTelegraphedMask: number,
 	_rewardsCredited: boolean,
 }
 
@@ -136,17 +151,26 @@ function MatchSession.create(config: SessionConfig?): Session
 	local enemyInterval = if config ~= nil and config.enemySyncInterval ~= nil
 		then config.enemySyncInterval
 		else DEFAULT_ENEMY_SYNC_INTERVAL
+	local enemyCurve: EnemyScalingCurve? = if config ~= nil then config.enemyCurve else nil
+	local activeModifiers: EnemyModifierConfig? = if config ~= nil
+		then config.activeModifiers
+		else nil
 
 	return {
-		_state = MatchLogic.createInitialState(classId),
+		_state = MatchLogic.createInitialState(classId, enemyCurve, activeModifiers),
 		_rng = rng,
 		_doubleRewards = doubleRewards,
 		_snapshotSyncInterval = snapshotInterval,
 		_enemySyncInterval = enemyInterval,
+		_enemyCurve = enemyCurve,
+		_activeModifiers = activeModifiers,
 		_snapshotAccum = 0,
 		_enemyAccum = 0,
 		_lastEnemyCount = 0,
 		_lastTrackZoneCount = 0,
+		_lastSilencedMask = 0,
+		_lastSlowedMask = 0,
+		_lastTelegraphedMask = 0,
 		_rewardsCredited = false,
 	}
 end
@@ -157,11 +181,18 @@ function MatchSession.dispatch(session: Session, command: MatchCommand): Dispatc
 
 	if kind == "RestartMatch" then
 		local cmd = command :: { kind: "RestartMatch", classId: ClassId? }
-		session._state = MatchLogic.createInitialState(cmd.classId)
+		session._state = MatchLogic.createInitialState(
+			cmd.classId,
+			session._enemyCurve,
+			session._activeModifiers
+		)
 		session._snapshotAccum = 0
 		session._enemyAccum = 0
 		session._lastEnemyCount = 0
 		session._lastTrackZoneCount = 0
+		session._lastSilencedMask = 0
+		session._lastSlowedMask = 0
+		session._lastTelegraphedMask = 0
 		session._rewardsCredited = false
 		return {
 			result = { ok = true },
@@ -208,8 +239,15 @@ function MatchSession.dispatch(session: Session, command: MatchCommand): Dispatc
 		mutatesEnemies = true
 	elseif kind == "MoveAvatar" then
 		local cmd = command :: { kind: "MoveAvatar", tileIndex: number }
+		local prevTelegraph = session._lastTelegraphedMask
 		res = AvatarClassLogic.moveAvatarToTile(state, cmd.tileIndex)
 		mutatesBoard = true
+		if res.ok and prevTelegraph ~= 0 then
+			local _, _, nextTel = MatchViewCodec.computeTileDisruptMasks(state)
+			if nextTel ~= prevTelegraph then
+				mutatesEnemies = true
+			end
+		end
 	elseif kind == "CastAvatarSkill" then
 		res = AvatarClassLogic.castActiveSkill(state)
 		mutatesEnemies = true
@@ -226,8 +264,12 @@ function MatchSession.dispatch(session: Session, command: MatchCommand): Dispatc
 	local snapshotDirty = res.ok
 	local enemiesDirty = res.ok and mutatesEnemies
 	if snapshotDirty then
+		local silMask, slwMask, telMask = MatchViewCodec.computeTileDisruptMasks(state)
 		session._snapshotAccum = 0
 		session._lastTrackZoneCount = #state.trackZones
+		session._lastSilencedMask = silMask
+		session._lastSlowedMask = slwMask
+		session._lastTelegraphedMask = telMask
 	end
 	if enemiesDirty then
 		session._enemyAccum = 0
@@ -281,6 +323,10 @@ function MatchSession.step(session: Session, dt: number): StepOutput
 	local countChanged = enemyCount ~= session._lastEnemyCount
 	local zoneCount = #state.trackZones
 	local zoneCountChanged = zoneCount ~= session._lastTrackZoneCount
+	local silMask, slwMask, telMask = MatchViewCodec.computeTileDisruptMasks(state)
+	local disruptChanged = silMask ~= session._lastSilencedMask
+		or slwMask ~= session._lastSlowedMask
+		or telMask ~= session._lastTelegraphedMask
 
 	session._snapshotAccum += dt
 	local stateChanged = gainedDice > 0
@@ -294,11 +340,15 @@ function MatchSession.step(session: Session, dt: number): StepOutput
 		or stepResult.lostNow
 		or countChanged
 		or zoneCountChanged
+		or disruptChanged
 
 	local snapshotDirty = stateChanged or session._snapshotAccum >= session._snapshotSyncInterval
 	if snapshotDirty then
 		session._snapshotAccum = 0
 		session._lastTrackZoneCount = zoneCount
+		session._lastSilencedMask = silMask
+		session._lastSlowedMask = slwMask
+		session._lastTelegraphedMask = telMask
 	end
 
 	session._enemyAccum += dt
@@ -323,8 +373,12 @@ end
 
 function MatchSession.getSnapshot(session: Session): MatchSnapshot
 	local state = session._state
+	local silMask, slwMask, telMask = MatchViewCodec.computeTileDisruptMasks(state)
 	session._snapshotAccum = 0
 	session._lastTrackZoneCount = #state.trackZones
+	session._lastSilencedMask = silMask
+	session._lastSlowedMask = slwMask
+	session._lastTelegraphedMask = telMask
 	return MatchViewCodec.encodeSnapshot(state)
 end
 
@@ -338,14 +392,33 @@ function MatchSession.getEnemyFrame(session: Session): EnemyFrame
 	local list: { EnemySnapshot } = table.create(enemyCount) :: { EnemySnapshot }
 	for i = 1, enemyCount do
 		local enemy = enemies[i]
+		local archetype: MatchTypes.CoreEnemyId =
+			EnemyCatalog.resolveVisualArchetype(enemy.enemyId, enemy.specialization, enemy.isBounty)
+		local telegraphProgress = 0
+		if
+			(enemy.jammerTelegraphRemaining or 0) > 0
+			and (enemy.jammerTelegraphDuration or 0) > 0
+		then
+			telegraphProgress = math.clamp(
+				1
+					- enemy.jammerTelegraphRemaining :: number
+						/ (enemy.jammerTelegraphDuration :: number),
+				0.01,
+				1
+			)
+		end
 		list[i] = {
 			Id = enemy.id,
+			Archetype = archetype,
 			Distance = enemy.totalDistanceTraveled,
+			Speed = enemy.baseSpeed,
 			Hp = math.max(0, enemy.hp),
 			MaxHp = enemy.maxHp,
 			Shield = math.max(0, enemy.shield),
 			MaxShield = enemy.maxShield,
 			IsBoss = enemy.isBoss,
+			IsElite = enemy.isElite == true,
+			TelegraphProgress = telegraphProgress,
 			DebuffMask = CombatLogic.computeDebuffMask(enemy.debuffs),
 		}
 	end
@@ -365,7 +438,7 @@ function MatchSession.query(session: Session): SessionQuery
 		dice = state.dice,
 		boardUnits = MatchLogic.getTotalBoardUnits(state),
 		boardUnitCap = state.boardUnitCap,
-		aliveMobs = #state.enemies,
+		aliveMobs = EnemyCatalog.computeMobCapLoad(state.enemies),
 		overflowCountdown = state.overflowCountdown,
 		bountyTier = state.bountyTier,
 		bountyActive = state.activeBountyEnemyId ~= nil,
