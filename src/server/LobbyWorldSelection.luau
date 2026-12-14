@@ -57,13 +57,33 @@ function LobbyWorldSelection.findSaved(
 	for _, stair in ipairs(layout.STAIRS) do
 		requireGroup(stairs, stair.id)
 	end
+	-- Legacy HQs have loose slabs. The Edit-mode ship groups them by elevation.
 	local decks = requireGroup(root, "DeckTiers")
+	local tiers: { [string]: Instance } = {}
+	for _, slab in layout.DECK_SLABS do
+		local group = uniqueChild(decks, slab.tier)
+		if group then
+			checkGroup(group)
+			tiers[slab.tier] = group
+		end
+	end
 	for _, slab in ipairs(layout.DECK_SLABS) do
-		local part = uniqueChild(decks, slab.id)
+		local parent = if next(tiers) then tiers[slab.tier] else decks
+		assert(parent, "Restore deck tier " .. slab.tier)
+		local part = uniqueChild(parent, slab.id)
 		assert(
 			part and part:IsA("BasePart"),
-			"Restore deck slab " .. decks:GetFullName() .. "." .. slab.id
+			"Restore deck slab " .. parent:GetFullName() .. "." .. slab.id
 		)
+		if parent ~= decks then
+			assert(not uniqueChild(decks, slab.id), "Remove duplicate loose slab " .. slab.id)
+			for _, other in tiers do
+				assert(
+					other == parent or not uniqueChild(other, slab.id),
+					"Duplicate slab " .. slab.id
+				)
+			end
+		end
 	end
 	for _, name in ipairs({ "Railings", "HoverThrusters", "ArrivalFraming" }) do
 		requireGroup(root, name)
