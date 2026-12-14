@@ -1,9 +1,8 @@
 --!strict
 
-local Layout = require("../LobbyLayoutConfig")
+type Layout = typeof(require("@game/ReplicatedStorage/Shared/Modules/LobbyLayoutConfig"))
 
 local LobbyWorldSelection = {}
-LobbyWorldSelection.ROOT_NAME = "SkyCarrierLobby"
 
 local function uniqueChild(parent: Instance, name: string): Instance?
 	local match: Instance? = nil
@@ -39,26 +38,34 @@ end
 
 -- A name collision is never permission to generate. Only the exact instance created
 -- by this running service may be replaced, and only after checking for duplicates.
-function LobbyWorldSelection.findSaved(world: Instance, generated: Folder?): Instance?
-	local root = uniqueChild(world, LobbyWorldSelection.ROOT_NAME)
+function LobbyWorldSelection.findSaved(
+	world: Instance,
+	layout: Layout,
+	generated: Folder?
+): Instance?
+	local root = uniqueChild(world, layout.SERVER_FOLDER_NAME)
 	if root == nil or root == generated then
 		return nil
 	end
 	checkGroup(root)
 
 	local modules = requireGroup(root, "Modules")
-	for _, spec in ipairs(Layout.MODULES) do
+	for _, spec in ipairs(layout.MODULES) do
 		requireGroup(modules, spec.id)
 	end
+	local stairs = requireGroup(root, "Stairs")
+	for _, stair in ipairs(layout.STAIRS) do
+		requireGroup(stairs, stair.id)
+	end
 	local decks = requireGroup(root, "DeckTiers")
-	for _, slab in ipairs(Layout.DECK_SLABS) do
+	for _, slab in ipairs(layout.DECK_SLABS) do
 		local part = uniqueChild(decks, slab.id)
 		assert(
 			part and part:IsA("BasePart"),
 			"Restore deck slab " .. decks:GetFullName() .. "." .. slab.id
 		)
 	end
-	for _, name in ipairs({ "Stairs", "Railings", "HoverThrusters", "ArrivalFraming" }) do
+	for _, name in ipairs({ "Railings", "HoverThrusters", "ArrivalFraming" }) do
 		requireGroup(root, name)
 	end
 

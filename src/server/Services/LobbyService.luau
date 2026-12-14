@@ -14,8 +14,7 @@ local LobbyInteractionCatalog =
 	require("@game/ReplicatedStorage/Shared/Modules/LobbyInteractionCatalog")
 local LobbyLayoutConfig = require("@game/ReplicatedStorage/Shared/Modules/LobbyLayoutConfig")
 local LobbyWorldBuilder = require("@game/ReplicatedStorage/Shared/Modules/LobbyWorldBuilder")
-local LobbyWorldSelection =
-	require("@game/ReplicatedStorage/Shared/Modules/Lobby/LobbyWorldSelection")
+local LobbyWorldSelection = require("../LobbyWorldSelection")
 
 export type LaunchCallback = (player: Player, padId: string) -> ()
 
@@ -101,7 +100,7 @@ local function onPlayerAdded(player: Player): ()
 end
 
 local function buildWorld(): boolean
-	local saved = LobbyWorldSelection.findSaved(Workspace, generatedWorld)
+	local saved = LobbyWorldSelection.findSaved(Workspace, LobbyLayoutConfig, generatedWorld)
 	if generatedWorld ~= nil then
 		serviceTrove:Remove(generatedWorld)
 		generatedWorld = nil

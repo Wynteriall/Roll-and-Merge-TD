@@ -11,7 +11,6 @@ local LobbyNorthLaunch = require("./Lobby/LobbyNorthLaunch")
 local LobbySkyboxBuilder = require("./Lobby/LobbySkyboxBuilder")
 local LobbyTerracesAndPier = require("./Lobby/LobbyTerracesAndPier")
 local LobbyWestLoadout = require("./Lobby/LobbyWestLoadout")
-local LobbyWorldSelection = require("./Lobby/LobbyWorldSelection")
 
 export type CloudDrifter = LobbySkyboxBuilder.CloudDrifter
 export type ClientVisualsResult = LobbySkyboxBuilder.ClientVisualsResult
@@ -41,7 +40,7 @@ local MODULE_BUILDERS: { [string]: ModuleBuilderFn } = {
 
 local LobbyWorldBuilder = {}
 
-LobbyWorldBuilder.SERVER_FOLDER_NAME = LobbyWorldSelection.ROOT_NAME
+LobbyWorldBuilder.SERVER_FOLDER_NAME = LobbyLayoutConfig.SERVER_FOLDER_NAME
 LobbyWorldBuilder.CLIENT_FOLDER_NAME = CLIENT_FOLDER_NAME
 LobbyWorldBuilder.MODULES_FOLDER_NAME = MODULES_FOLDER_NAME
 
@@ -64,7 +63,7 @@ end
 -- Construct off-tree. LobbyService decides whether a generated world is needed.
 function LobbyWorldBuilder.buildServerWorld(): Folder
 	local root = Instance.new("Folder")
-	root.Name = LobbyWorldSelection.ROOT_NAME
+	root.Name = LobbyLayoutConfig.SERVER_FOLDER_NAME
 
 	LobbyCarrierShell.buildCarrierShell(root)
 

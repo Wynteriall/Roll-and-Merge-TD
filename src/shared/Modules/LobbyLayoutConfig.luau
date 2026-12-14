@@ -202,6 +202,8 @@ end
 
 local LobbyLayoutConfig = {}
 
+LobbyLayoutConfig.SERVER_FOLDER_NAME = "SkyCarrierLobby"
+
 LobbyLayoutConfig.FOOTPRINT = table.freeze({
 	width = 192,
 	depth = 184,

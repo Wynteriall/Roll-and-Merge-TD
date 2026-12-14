@@ -3,7 +3,7 @@
 local roblox = require("@lune/roblox")
 local frktest = require("../vendor/frktest/frktest")
 local Layout = require("../../src/shared/Modules/LobbyLayoutConfig")
-local LobbyWorldSelection = require("../../src/shared/Modules/Lobby/LobbyWorldSelection")
+local LobbyWorldSelection = require("../../src/server/LobbyWorldSelection")
 
 local test = frktest.test
 local check = frktest.assert.check
@@ -17,8 +17,12 @@ end
 
 local function savedHQ(world)
 	local root = child(world, "Folder", "SkyCarrierLobby")
-	for _, group in ipairs({ "Stairs", "Railings", "HoverThrusters", "ArrivalFraming" }) do
+	for _, group in ipairs({ "Railings", "HoverThrusters", "ArrivalFraming" }) do
 		child(child(root, "Folder", group), "Part", "Trim")
+	end
+	local stairs = child(root, "Folder", "Stairs")
+	for _, stair in ipairs(Layout.STAIRS) do
+		child(child(stairs, "Folder", stair.id), "Part", "Step_01")
 	end
 	local decks = child(root, "Folder", "DeckTiers")
 	for _, slab in ipairs(Layout.DECK_SLABS) do
@@ -38,83 +42,91 @@ test.suite("Sky-Carrier world selection", function()
 		function()
 			local world = roblox.Instance.new("Folder")
 			local owned = savedHQ(world)
-			check.equal(LobbyWorldSelection.findSaved(world, owned), nil)
+			check.equal(LobbyWorldSelection.findSaved(world, Layout, owned), nil)
 			local saved = owned:Clone()
 			saved.Parent = world
-			local ok = pcall(LobbyWorldSelection.findSaved, world, owned)
+			local ok = pcall(LobbyWorldSelection.findSaved, world, Layout, owned)
 			check.is_false(ok)
 			check.equal(#world:GetChildren(), 2)
 			owned.Parent = nil
-			check.equal(LobbyWorldSelection.findSaved(world, owned), saved)
+			check.equal(LobbyWorldSelection.findSaved(world, Layout, owned), saved)
 		end
 	)
 
 	local function expectRejection(world, message)
-		local ok, problem = pcall(LobbyWorldSelection.findSaved, world)
+		local ok, problem = pcall(LobbyWorldSelection.findSaved, world, Layout)
 		check.is_false(ok)
 		check.is_true(string.find(tostring(problem), message, 1, true) ~= nil, tostring(problem))
 	end
 
-	test.case("borrows the same marked HQ on repeated starts", function()
+	test.case("selects the same marked HQ repeatedly", function()
 		local world = roblox.Instance.new("Folder")
 		local saved = savedHQ(world)
 		local marker = saved.Modules.units.Marker
-		check.equal(LobbyWorldSelection.findSaved(world), saved)
-		check.equal(LobbyWorldSelection.findSaved(world), saved)
+		check.equal(LobbyWorldSelection.findSaved(world, Layout), saved)
+		check.equal(LobbyWorldSelection.findSaved(world, Layout), saved)
 		check.equal(saved.Modules.units.Marker, marker)
 		check.equal(#world:GetChildren(), 1)
+	end)
+
+	test.case("identifies a missing staircase when other routes remain", function()
+		local world = roblox.Instance.new("Folder")
+		local root = savedHQ(world)
+		root.Stairs.GrandCentralStairs:Destroy()
+		expectRejection(world, "GrandCentralStairs")
+		check.equal(root.Stairs.BreachPierSouthStairs.Parent, root.Stairs)
 	end)
 
 	test.case("identifies missing or ambiguous HQ content and leaves the rest intact", function()
 		for _, defect in ipairs({
 			{
-				"Modules",
-				function(root)
+				expectedMessage = "Modules",
+				mutate = function(root)
 					root.Modules:Destroy()
 				end,
 			},
 			{
-				"units",
-				function(root)
+				expectedMessage = "units",
+				mutate = function(root)
 					root.Modules.units:Destroy()
 				end,
 			},
 			{
-				"units",
-				function(root)
+				expectedMessage = "units",
+				mutate = function(root)
 					child(root.Modules, "Folder", "units")
 				end,
 			},
 			{
-				"shop",
-				function(root)
+				expectedMessage = "shop",
+				mutate = function(root)
 					root.Modules.shop.Marker:Destroy()
 				end,
 			},
 			{
-				"CoreMainDeck",
-				function(root)
+				expectedMessage = "CoreMainDeck",
+				mutate = function(root)
 					root.DeckTiers.CoreMainDeck:Destroy()
 				end,
 			},
 			{
-				"HQSpawnLocation",
-				function(root)
+				expectedMessage = "HQSpawnLocation",
+				mutate = function(root)
 					root.ArrivalFraming.HQSpawnLocation.Enabled = false
 				end,
 			},
 			{
-				"HQSpawnLocation",
-				function(root)
+				expectedMessage = "HQSpawnLocation",
+				mutate = function(root)
 					child(root, "SpawnLocation", "HQSpawnLocation")
 				end,
 			},
 		}) do
 			local world = roblox.Instance.new("Folder")
 			local root = savedHQ(world)
-			defect[2](root)
+			defect.mutate(root)
 			local count = #root:GetDescendants()
-			expectRejection(world, defect[1])
+			expectRejection(world, defect.expectedMessage)
 			check.equal(#root:GetDescendants(), count)
 			check.equal(root.Parent, world)
 		end
@@ -140,7 +152,7 @@ test.suite("Sky-Carrier world selection", function()
 		local world = roblox.Instance.new("Folder")
 		child(world, "Part", "Baseplate")
 		child(world, "SpawnLocation", "SpawnLocation")
-		check.equal(LobbyWorldSelection.findSaved(world), nil)
+		check.equal(LobbyWorldSelection.findSaved(world, Layout), nil)
 		check.equal(#world:GetChildren(), 2)
 	end)
 end)
