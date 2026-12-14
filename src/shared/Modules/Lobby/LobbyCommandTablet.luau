@@ -12,7 +12,7 @@ local LobbyCommandTablet = {}
 function LobbyCommandTablet.buildHqSpawn(mod: ModuleSpec, parent: Folder): ()
 	local baseCf = LobbyBuildKit.getModuleCFrame(mod)
 	local accentColor = LobbyBuildKit.hexColor3(mod.accentHex)
-	local midColor = LobbyBuildKit.hexColor3(LobbyLayoutConfig.PALETTE.hq.deckMid)
+	local midColor = LobbyBuildKit.hexColor3(LobbyLayoutConfig.FLOOR.tread)
 	local trimColor = LobbyBuildKit.hexColor3(LobbyLayoutConfig.PALETTE.hq.hullTrim)
 
 	-- Low flush arrival pad keeping South Arrival Photo Deck open and uncluttered
@@ -22,7 +22,7 @@ function LobbyCommandTablet.buildHqSpawn(mod: ModuleSpec, parent: Folder): ()
 		Vector3.new(mod.size.x, padH, mod.size.z),
 		baseCf * CFrame.new(0, padH * 0.5, 0),
 		midColor,
-		Enum.Material.SmoothPlastic,
+		Enum.Material.Concrete,
 		true,
 		parent
 	)

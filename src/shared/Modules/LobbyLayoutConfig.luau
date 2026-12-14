@@ -263,22 +263,32 @@ LobbyLayoutConfig.LIGHTING = table.freeze({
 	bloomThreshold = 1.1,
 }) :: LightingSpec
 
--- Symmetrical 3-Tier Sky-Carrier deck slabs (top surfaces at Y=0, +4, +8; thickness 4)
+-- Warm grey under the cool twilight fill. Keep the lighter alloy palette for station hardware.
+local floor = table.freeze({
+	field = "#B3B2AF",
+	landing = "#BDBBB5",
+	perimeter = "#ABA9A6",
+	tread = "#A3A3A1",
+	scuff = "#423F3D",
+})
+LobbyLayoutConfig.FLOOR = floor
+
+-- Abut same-height slabs edge to edge so their concrete and wear masks never overlap.
 local deckSlabs: { DeckSlabSpec } = {
 	-- Tier 1 (Y = 0)
-	makeDeckSlab("CoreMainDeck", "base", v3(0, -2, 1), v3(188, 4, 90), "#CBD5E1"),
-	makeDeckSlab("NorthLaunchApron", "base", v3(0, -2, -64), v3(124, 4, 40), "#CBD5E1"),
-	makeDeckSlab("NorthProwCap", "base", v3(0, -2, -88), v3(28, 4, 8), "#94A3B8"),
-	makeDeckSlab("NwSunsetPier", "base", v3(-72, -2, -48), v3(48, 4, 36), "#CBD5E1"),
-	makeDeckSlab("NePvpPier", "base", v3(72, -2, -48), v3(48, 4, 36), "#CBD5E1"),
-	makeDeckSlab("SwClanTerrace", "base", v3(-64, -2, 62), v3(60, 4, 44), "#CBD5E1"),
-	makeDeckSlab("SeBattlepassTerrace", "base", v3(64, -2, 62), v3(60, 4, 44), "#CBD5E1"),
-	-- Tier 2 (Y = +4)
-	makeDeckSlab("CenterCommandDais", "mid", v3(0, 2, 4), v3(62, 4, 50), "#CBD5E1"),
-	makeDeckSlab("SouthArrivalPromenade", "mid", v3(0, 2, 35.5), v3(28, 4, 13), "#94A3B8"),
-	makeDeckSlab("NorthBreachPier", "mid", v3(0, 2, -71), v3(42, 4, 34), "#CBD5E1"),
+	makeDeckSlab("CoreMainDeck", "base", v3(0, -2, 8), v3(188, 4, 76), floor.field),
+	makeDeckSlab("NorthLaunchApron", "base", v3(0, -2, -57), v3(124, 4, 54), floor.field),
+	makeDeckSlab("NorthProwCap", "base", v3(0, -2, -88), v3(28, 4, 8), floor.perimeter),
+	makeDeckSlab("NwSunsetPier", "base", v3(-79, -2, -48), v3(34, 4, 36), floor.perimeter),
+	makeDeckSlab("NePvpPier", "base", v3(79, -2, -48), v3(34, 4, 36), floor.perimeter),
+	makeDeckSlab("SwClanTerrace", "base", v3(-66, -2, 65), v3(56, 4, 38), floor.perimeter),
+	makeDeckSlab("SeBattlepassTerrace", "base", v3(66, -2, 65), v3(56, 4, 38), floor.perimeter),
+	-- Tier 2 (Y = +4). One solid landing from the dais to the stern, beneath both stair flanks.
+	makeDeckSlab("CenterCommandDais", "mid", v3(0, 2, 4), v3(62, 4, 50), floor.landing),
+	makeDeckSlab("SouthArrivalPromenade", "mid", v3(0, 2, 60.5), v3(76, 4, 63), floor.landing),
+	makeDeckSlab("NorthBreachPier", "mid", v3(0, 2, -71), v3(42, 4, 34), floor.landing),
 	-- Tier 3 (Y = +8)
-	makeDeckSlab("SouthArrivalDeck", "top", v3(0, 6, 73), v3(76, 4, 38), "#CBD5E1"),
+	makeDeckSlab("SouthArrivalDeck", "top", v3(0, 6, 73), v3(76, 4, 38), floor.field),
 }
 LobbyLayoutConfig.DECK_SLABS = table.freeze(deckSlabs)
 

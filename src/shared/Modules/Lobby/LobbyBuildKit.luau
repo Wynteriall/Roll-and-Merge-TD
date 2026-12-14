@@ -1,6 +1,6 @@
 --!strict
 -- Ticket 03: Reusable production-standard blocky Luau construction & 3D signage kit.
--- Enforces SmoothPlastic + selective Neon, zero CSG UnionOperations, zero dynamic lights,
+-- Uses Concrete floors, SmoothPlastic hardware + selective Neon, zero CSG UnionOperations, zero dynamic lights,
 -- strict WorldAuditCore decor hygiene (CastShadow/CanQuery/CanTouch=false when non-collidable),
 -- and bounded SurfaceGui displays (MaxDistance <= 60, PixelsPerStud <= 30).
 

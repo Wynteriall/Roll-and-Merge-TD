@@ -5,9 +5,23 @@
 ## Vision & Art Direction (Locked)
 
 - **Setting:** An **open-sky Floating Sky-Carrier Platform** hovering **above a layered blocky cloud sea** under an **orange-to-dark twilight sky**—low **Sunset Sun** glowing on the NW cloud horizon, **Bright Moon** perched high in the dark NE upper sky, and the **Thanos-style (*Sanctuary II* silhouette) alien Mothership** looming directly north overhead with glowing window banks and underside breach core.
-- **Art Tone:** Lightweight, high-contrast blocky Roblox (`SmoothPlastic` + selective `Neon` trims, aligned with [World, Tone & Factions](../units-and-meta/world-and-factions.md)). Zero heavy PBR bloat, zero CSG `UnionOperations`, zero dynamic point-light spam.
+- **Art Tone:** Lightweight, high-contrast blocky Roblox (`Concrete` walking surfaces, `SmoothPlastic` hardware and selective `Neon` trims, aligned with [World, Tone & Factions](../units-and-meta/world-and-factions.md)). Zero heavy PBR bloat, zero CSG `UnionOperations`, zero dynamic point-light spam.
 - **Hybrid 3D + Mobile GUI HUD:** Every hub function exists as an unmistakable **3D station** (distinct silhouette prop + bounded overhead 3D sign) AND pairs with a compact mobile-first **Vide GUI HUD** shortcut bar so phone players can tap straight into menus or walk/warp onto launch pads.
 - **Code-Driven Reference Architecture:** All coordinates, deck tiers, colors, and lighting presets live in a single pure-Luau config (`LobbyLayoutConfig.luau`) so layout, scale, and visuals stay 100% AI-modifiable and unit-testable, with clean slots for production module models.
+
+---
+
+## Lobby floor study and handoff (2026-12-14)
+
+**Art target.** The carrier sees heavy daily foot traffic. Use fine concrete grain across the deck, broad variations in grey and slightly darker patches where players step off stairs. Keep the cyan route readable. Avoid obvious repeating stains, deep cracks, rubble or raised bumps that catch the avatar.
+
+**Current pass.** [LobbyLayoutConfig.FLOOR](../../../src/shared/Modules/LobbyLayoutConfig.luau) keeps the walkable palette separate from the alloy hardware. Main slabs use `#B3B2AF`, raised landings `#BDBBB5`, outer terraces and piers `#ABA9A6`, stair treads and the arrival pad `#A3A3A1`. These greys lean slightly warm to balance the blue twilight fill. Leave the lighting and station colors intact when tuning the floor.
+
+[LobbyCarrierShell](../../../src/shared/Modules/Lobby/LobbyCarrierShell.luau) uses native Roblox `Concrete` with a top-face texture on each slab. The low-opacity `smoke_main.dds` mask provides broad mottling at 23 by 17 studs. Seven static, non-colliding decals on invisible supports add darker wear at stair exits. The three widest flights have stronger wear. The effect needs no uploaded maps or runtime updates. Adjust `addDeckWear` and `addLandingWear` first if the marks look too regular or dark.
+
+**Geometry.** The mid-tier `SouthArrivalPromenade` is one solid 76-stud-wide slab at Y=4, covering X=-38 to +38 and Z=29 to 92. It meets the command dais, continues beneath the central stairs (Z=42 to 54) and supports the full arrival deck. Keep both flanks walkable. The base terraces meet its sides at X=-38 and X=+38. [Layout tests](../../../tests/unit/lobby_layout.spec.luau) guard the joins and same-tier slab overlap.
+
+**Next session.** Review this pass in Studio before modeling the arrival pylons. Start at HQ spawn, walk down the cyan line, then turn back from the command dais. Walk both sides of the grand stairs and check for visible sky, flicker or snagging. Compare graphics quality 1 to 3 and high from avatar height. Look for visible grain without a grid of dark patches. Capture a reverse view and a close-up for the next material decision.
 
 ---
 
@@ -16,8 +30,8 @@
 The **Human Coalition Sky-Carrier HQ** and **Alien Mothership** use true **180° complementary accents** plus **Light vs. Dark value contrast**, while each playable/meta station uses a **distinct accent color** for instant mobile wayfinding:
 
 - **HQ Sky-Carrier (Light Tactical Alloy + Cyan):**
-  - Deck Base: `#CBD5E1` (Light Slate Alloy — catches warm sunset bounce & cool moon fill)
-  - Deck Mid / Stairs: `#94A3B8`
+  - Station Alloy Base: `#CBD5E1` (Light Slate Alloy — catches warm sunset bounce & cool moon fill)
+  - Station Alloy Mid / Rail Cables: `#94A3B8`
   - Deck Trim / Hull Underside: `#3B485E`
   - Primary HQ Accent: `#06B6D4` (Tactical Cyan — railings, sightline runway, stairs trim)
   - Supporting HQ Glow: `#38BDF8` (Hover-thruster rings & arrival pads)

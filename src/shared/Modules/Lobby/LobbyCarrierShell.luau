@@ -74,7 +74,7 @@ local function buildStaircase(stair: StairSpec, parent: Folder): ()
 	local stepRise = totalRise / stair.steps
 	local stepDepth = stair.run / stair.steps
 
-	local midColor = LobbyBuildKit.hexColor3(LobbyLayoutConfig.PALETTE.hq.deckMid)
+	local treadColor = LobbyBuildKit.hexColor3(LobbyLayoutConfig.FLOOR.tread)
 	local trimColor = LobbyBuildKit.hexColor3(LobbyLayoutConfig.PALETTE.hq.hullTrim)
 	local accentColor = LobbyBuildKit.hexColor3(LobbyLayoutConfig.PALETTE.hq.primaryAccent)
 	local dirVec = LobbyBuildKit.toVector3(stair.dir)
@@ -99,8 +99,8 @@ local function buildStaircase(stair: StairSpec, parent: Folder): ()
 			string.format("Step_%02d", i),
 			size,
 			CFrame.new(stepCenter),
-			midColor,
-			Enum.Material.SmoothPlastic,
+			treadColor,
+			Enum.Material.Concrete,
 			true,
 			stairFolder
 		)
@@ -349,6 +349,51 @@ local function buildHoverThruster(thruster: ThrusterSpec, parent: Folder): ()
 	)
 end
 
+-- A static, soft-edged mask bundled with Roblox. Concrete supplies the fine grain.
+local WEAR_MASK = "rbxasset://textures/particles/smoke_main.dds"
+
+local function addDeckWear(deck: Part): ()
+	local mottling = Instance.new("Texture")
+	mottling.Name = "ConcreteMottling"
+	mottling.Face = Enum.NormalId.Top
+	mottling.Texture = WEAR_MASK
+	mottling.Color3 = LobbyBuildKit.hexColor3(LobbyLayoutConfig.FLOOR.scuff)
+	mottling.Transparency = 0.68
+	mottling.StudsPerTileU = 23
+	mottling.StudsPerTileV = 17
+	mottling.Parent = deck
+end
+
+-- Soft contact wear at the foot of each flight. Keep the mask above the floor and below the cyan route.
+local function addLandingWear(parent: Folder): ()
+	local tint = LobbyBuildKit.hexColor3(LobbyLayoutConfig.FLOOR.scuff)
+	for _, stair in ipairs(LobbyLayoutConfig.STAIRS) do
+		local down = LobbyBuildKit.toVector3(stair.dir)
+		local foot = LobbyBuildKit.toVector3(stair.pos) + down * (stair.run * 0.5)
+		local y = LobbyLayoutConfig.TIERS[stair.toTier]
+		local origin = Vector3.new(foot.X, y + 0.01, foot.Z)
+		local cf = CFrame.lookAt(origin, origin + down)
+		local wide = stair.width >= 20
+		local mark = LobbyBuildKit.makePart(
+			stair.id .. "_LandingWear",
+			Vector3.new(if wide then 16 else 8, 0.05, 10),
+			cf * CFrame.new(0, -0.025, -5),
+			tint,
+			Enum.Material.SmoothPlastic,
+			false,
+			parent,
+			1
+		)
+		local wear = Instance.new("Decal")
+		wear.Name = "TrafficWear"
+		wear.Face = Enum.NormalId.Top
+		wear.Texture = WEAR_MASK
+		wear.Color3 = tint
+		wear.Transparency = if wide then 0.38 else 0.55
+		wear.Parent = mark
+	end
+end
+
 function LobbyCarrierShell.buildCarrierShell(root: Folder): ()
 	local deckFolder = Instance.new("Folder")
 	deckFolder.Name = "DeckTiers"
@@ -360,15 +405,17 @@ function LobbyCarrierShell.buildCarrierShell(root: Folder): ()
 
 	-- 1. All 11 symmetrical deck slabs + multi-stepped sloped armored hull undersides
 	for _, slab in ipairs(LobbyLayoutConfig.DECK_SLABS) do
-		LobbyBuildKit.makePart(
+		local deck = LobbyBuildKit.makePart(
 			slab.id,
 			LobbyBuildKit.toVector3(slab.size),
 			CFrame.new(LobbyBuildKit.toVector3(slab.pos)),
 			LobbyBuildKit.hexColor3(slab.colorHex),
-			Enum.Material.SmoothPlastic,
+			Enum.Material.Concrete,
 			true,
 			deckFolder
 		)
+
+		addDeckWear(deck)
 
 		-- Upper armored hull fascia band
 		LobbyBuildKit.makePart(
@@ -382,7 +429,7 @@ function LobbyCarrierShell.buildCarrierShell(root: Folder): ()
 		)
 
 		-- Tapered deeper armored keel plate on Tier 1 outer slabs for dreadnought-carrier depth
-		if slab.tier == "base" and slab.size.x >= 40 then
+		if slab.tier == "base" and slab.size.x >= 34 then
 			LobbyBuildKit.makePart(
 				slab.id .. "_HullKeel",
 				Vector3.new(slab.size.x - 10, 3.2, slab.size.z - 10),
@@ -448,6 +495,7 @@ function LobbyCarrierShell.buildCarrierShell(root: Folder): ()
 	for _, stair in ipairs(LobbyLayoutConfig.STAIRS) do
 		buildStaircase(stair, stairsFolder)
 	end
+	addLandingWear(deckFolder)
 
 	-- 3. Glass/cable perimeter safety railings
 	local railingsFolder = Instance.new("Folder")

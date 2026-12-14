@@ -41,6 +41,7 @@
 - **5. 3D Lobby & Social / Live-Ops** (`P2–P4`)
   `Design: Partial · Code: Built (HQ) · Assets: Placeholder`
   Sky-Carrier HQ 3D deck, skybox, station interactions, mobile shortcut bar, and solo Lobby ↔ Match launch loop (`LobbyWorldBuilder`, `LobbyService`, `SessionService`) are **Built**; QoL Benefits / Permanent Gem Pass / Tactical Sandbox AFK Patrol are **Locked** (uncoded); Clans and Weekly Events remain Draft.
+  - **Lobby art (2026-12-14)** [Worn concrete floor study and handoff](./design/lobby-and-liveops/lobby-and-spectating.md#lobby-floor-study-and-handoff-2026-12-14) implemented. The arrival landing now fills both sides of the grand stairs. Next, review the finish and walk both flanks in Studio at low and high graphics settings before starting the arrival pylons.
 
 - **6. Out-of-Match Meta & Economy** (`P3`)
   `Design: Partial · Code: None · Assets: None`

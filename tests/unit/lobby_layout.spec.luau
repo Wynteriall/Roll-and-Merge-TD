@@ -102,6 +102,49 @@ test.suite("LobbyLayoutConfig", function()
 		check.is_true(LobbyLayoutConfig.LIGHTING.atmosphereDensity <= 0.24)
 	end)
 
+	test.case("arrival landing fills both stair flanks from dais to photo deck", function()
+		local slabs: { [string]: LobbyLayoutConfig.DeckSlabSpec } = {}
+		for _, slab in ipairs(LobbyLayoutConfig.DECK_SLABS) do
+			slabs[slab.id] = slab
+		end
+		local dais = slabs.CenterCommandDais
+		local landing = slabs.SouthArrivalPromenade
+		local arrival = slabs.SouthArrivalDeck
+		check.equal(landing.pos.x, arrival.pos.x)
+		check.equal(landing.size.x, arrival.size.x)
+		check.equal(landing.pos.z - landing.size.z / 2, dais.pos.z + dais.size.z / 2)
+		check.equal(landing.pos.z + landing.size.z / 2, arrival.pos.z + arrival.size.z / 2)
+		check.equal(landing.pos.y + landing.size.y / 2, LobbyLayoutConfig.TIERS.mid)
+		check.equal(landing.pos.y + landing.size.y / 2, arrival.pos.y - arrival.size.y / 2)
+		for _, terrace in ipairs({ slabs.SwClanTerrace, slabs.SeBattlepassTerrace }) do
+			check.equal(
+				math.abs(terrace.pos.x - landing.pos.x),
+				(terrace.size.x + landing.size.x) / 2
+			)
+			check.equal(
+				terrace.pos.z - terrace.size.z / 2,
+				slabs.CoreMainDeck.pos.z + slabs.CoreMainDeck.size.z / 2
+			)
+		end
+	end)
+
+	test.case("concrete slabs have no overlapping top faces on the same tier", function()
+		for i, slab in ipairs(LobbyLayoutConfig.DECK_SLABS) do
+			for j = 1, i - 1 do
+				local other = LobbyLayoutConfig.DECK_SLABS[j]
+				if slab.tier == other.tier then
+					local dx = math.abs(slab.pos.x - other.pos.x)
+					local dz = math.abs(slab.pos.z - other.pos.z)
+					check.is_true(
+						dx >= (slab.size.x + other.size.x) / 2
+							or dz >= (slab.size.z + other.size.z) / 2,
+						slab.id .. " overlaps " .. other.id
+					)
+				end
+			end
+		end
+	end)
+
 	test.case("enforces mirror symmetry across X = 0 and exact 192x184 deck footprint", function()
 		local minX = math.huge
 		local maxX = -math.huge
