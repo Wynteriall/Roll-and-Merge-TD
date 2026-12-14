@@ -16,13 +16,13 @@
 
 Open `.tools/HQ02-Editable.rbxl` in Studio. The saved ship is `Workspace.SkyCarrierLobby`. Select a station under `Modules` in Explorer or select an individual bay inside it. Each station pivots at its deck footprint. Each bay pivots on its trigger and carries its rings, cores and other feedback. Move `Modules.hq_spawn` for the arrival pad and spawn together. The pylons stay in `ArrivalFraming`. Ticket 03 covers runtime spawn relocation.
 
-The [reviewed model](../../../assets/exports/SkyCarrierLobby.rbxm) is the portable handoff at `3764f1e`. It contains one script-free Model. Insert it once into an empty Workspace in a fresh Rojo build of that revision to use the saved edit. Leave the generated client sky separate. Ticket 04 covers build integration. The default projects still generate HQ when absent.
+The [reviewed model](../../../assets/exports/SkyCarrierLobby.rbxm) is the portable handoff at `cc45033`. It contains one script-free Model. Insert it once into an empty Workspace in a fresh Rojo build of that revision to use the saved edit. Leave the generated client sky separate. Ticket 04 covers build integration. The default projects still generate HQ when absent.
 
 The pre-conversion Rojo place is `.tools/backups/HQ02-before-dd00ba5.rbxl`. Its SHA-256 is `B2DA0FAE871E6D3E6853F8928E2F43AC2D9667F25C5CFA2B8DB3CD6A786610CC`. The matching revision is `dd00ba5e0de5942e0dab403bbb20c1c54d1834f3` in the verified local bundle `.tools/backups/lobby-05-dd00ba5.bundle`. Studio opened the backup in Edit mode with only Camera and Terrain in Workspace. Closing without saving preserved its hash. To recover, open a new copy of the backup with the matching checkout and keep live sync disconnected. Both place files and the bundle are local. The Sky05 file retained its hash and the cloud game was untouched.
 
 ## Repeat the conversion
 
-1. With packages installed at `3764f1e` or a compatible later revision, build an isolated local place. Use fresh paths for every run. Keep any designer place and its matching revision separately.
+1. With packages installed at `cc45033` or a compatible later revision, build an isolated local place. Use fresh paths for every run. Keep any designer place and its matching revision separately.
 
    ```powershell
    $pilot = '.tools/HQ-fresh.rbxl'
@@ -57,4 +57,5 @@ The extra 35 containers are three deck models, a hull, 20 rail sections, four th
 - Running the converter again refused the existing root. The amber cap, one root, one enabled HQ spawn and all 1,082 parts were present on reopen, on both server and client during each Play, and after each Stop.
 - Walked the central arrival stairs on both sides at X = ±9, both terrace stairs out and back at Z = 78, and the north dais and pier stairs. The avatar reached the breach ring on both visits without jumping or teleporting along the routes. The first visit showed the ready highlight and launch banner. The second Play spawned at (0, 11.69, 76).
 - Reopening the exported model with Lune showed all 15 station pivots and seven tagged trigger primary parts. Both explicit world audits passed. Lune warned about an unknown Terrain.VoxelGridAssetContentMap property in the place. Terrain is outside the ship export.
+- Review at `cc45033` added a unique, populated hull requirement for grouped decks and took the bay identities from the interaction catalog. A detached Studio rehearsal produced the same counts. The saved pilot reopened with the updated selector and retained the amber edit through another Play/Stop cycle. The new export matched the original byte for byte.
 - The existing seven world selection cases, all 11 Windows verification checks and the stripped release build passed. The release build checks stripping only at this stage.

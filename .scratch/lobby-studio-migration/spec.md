@@ -1,6 +1,6 @@
 # Sky-Carrier HQ migration to Studio
 
-**Plan approved 2026-12-14. Implementation has not started.** A designer should be able to open HQ in Edit mode, move a station as one unit, save, reopen and press Play. The player should see the same station and interact with it at its new position. A teammate should be able to reproduce that result from Git without access to the designer's open place.
+**Plan approved 2026-12-14.** See [migration progress](../../docs/PROGRESS.md) for the current handoff. A designer should be able to open HQ in Edit mode, move a station as one unit, save, reopen and press Play. The player should see the same station and interact with it at its new position. A teammate should be able to reproduce that result from Git without access to the designer's open place.
 
 ## Ticket map
 
