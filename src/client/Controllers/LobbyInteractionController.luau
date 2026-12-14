@@ -1,7 +1,5 @@
 --!strict
--- Client-side Sky-Carrier Lobby interaction controller:
--- discovers walk-on launch pads and walk-up ProximityPrompts via CollectionService,
--- drives visual ready feedback, exposes stub matchmaking/station callbacks, and owns a Charm atom.
+-- Bind only the interaction references published for the validated HQ.
 
 local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
@@ -23,11 +21,6 @@ export type LaunchPadEventKind = "enter" | "leave" | "launch"
 export type LaunchPadCallback = (padId: string, event: LaunchPadEventKind) -> ()
 export type StationCallback = (stationId: string, actionLabel: string?) -> ()
 
-type PadVisualEntry = {
-	part: BasePart,
-	baseColor: Color3,
-}
-
 local PAD_POLL_INTERVAL_SEC = 0.1
 local READY_HIGHLIGHT_COLOR = LobbyBuildKit.hexColor3(LobbyInteractionCatalog.READY_HIGHLIGHT_HEX)
 
@@ -40,9 +33,10 @@ local controllerTrove = Trove.new()
 local initialized = false
 local started = false
 
-local padParts: { BasePart } = {}
-local padVisualsById: { [string]: { PadVisualEntry } } = {}
-local promptTroves: { [ProximityPrompt]: any } = {}
+local padParts: { [string]: BasePart } = {}
+local padVisualsById: { [string]: { [BasePart]: Color3 } } = {}
+local prompts: { [string]: ProximityPrompt } = {}
+local bindings: { [ObjectValue]: any } = {}
 local launchPadSignal: LemonSignal.Signal<string, LaunchPadEventKind> = LemonSignal.new() :: any
 local stationSignal: LemonSignal.Signal<string, string?> = LemonSignal.new() :: any
 local activePadIdCached: string? = nil
@@ -61,122 +55,82 @@ local function setPadVisualReady(padId: string, isReady: boolean): ()
 	if entries == nil then
 		return
 	end
-	for _, entry in ipairs(entries) do
-		if entry.part.Parent ~= nil then
-			entry.part.Color = if isReady then READY_HIGHLIGHT_COLOR else entry.baseColor
+	for part, baseColor in entries do
+		if part.Parent ~= nil then
+			part.Color = if isReady then READY_HIGHLIGHT_COLOR else baseColor
 		end
 	end
 end
 
-local function trackLaunchPad(inst: Instance): ()
-	if not inst:IsA("BasePart") then
+local function trackBinding(inst: Instance): ()
+	if not inst:IsA("ObjectValue") or bindings[inst] then
 		return
 	end
-	if table.find(padParts, inst) == nil then
-		table.insert(padParts, inst)
-	end
-end
+	local id = inst.Name
+	local trove = controllerTrove:Extend()
+	bindings[inst] = trove
+	local target = trove:Extend()
 
-local function untrackLaunchPad(inst: Instance): ()
-	if not inst:IsA("BasePart") then
-		return
-	end
-	local idx = table.find(padParts, inst)
-	if idx ~= nil then
-		table.remove(padParts, idx)
-	end
-end
-
-local function trackLaunchPadVisual(inst: Instance): ()
-	if not inst:IsA("BasePart") then
-		return
-	end
-	local padId = inst:GetAttribute("LaunchPadId")
-	if type(padId) ~= "string" or padId == "" then
-		return
-	end
-	local list = padVisualsById[padId]
-	if list == nil then
-		list = {}
-		padVisualsById[padId] = list
-	end
-	for _, existing in ipairs(list) do
-		if existing.part == inst then
+	-- ObjectValue.Value can arrive later and change as the target streams in or out.
+	local function refresh()
+		target:Clean()
+		local item = inst.Value
+		if not item then
 			return
 		end
-	end
-	local baseHex = inst:GetAttribute("BaseColorHex")
-	local baseColor = if type(baseHex) == "string" and #baseHex > 0
-		then LobbyBuildKit.hexColor3(baseHex)
-		else inst.Color
-	table.insert(list, {
-		part = inst,
-		baseColor = baseColor,
-	})
-	if activePadIdCached == padId then
-		inst.Color = READY_HIGHLIGHT_COLOR
-	end
-end
-
-local function untrackLaunchPadVisual(inst: Instance): ()
-	if not inst:IsA("BasePart") then
-		return
-	end
-	for _, list in pairs(padVisualsById) do
-		for idx = #list, 1, -1 do
-			if list[idx].part == inst then
-				table.remove(list, idx)
+		if item:IsA("ProximityPrompt") then
+			prompts[id] = item
+			target:Connect(item.Triggered, function()
+				if prompts[id] == item and not SessionController.isMatchMode() then
+					LobbyInteractionController.openStation(id)
+				end
+			end)
+			target:Add(function()
+				if prompts[id] == item then
+					prompts[id] = nil
+				end
+			end)
+		elseif item:IsA("BasePart") and item:HasTag(LobbyInteractionCatalog.TAG_LAUNCH_PAD) then
+			padParts[id] = item
+			target:Add(function()
+				if padParts[id] == item then
+					padParts[id] = nil
+				end
+			end)
+		elseif
+			item:IsA("BasePart") and item:HasTag(LobbyInteractionCatalog.TAG_LAUNCH_PAD_VISUAL)
+		then
+			local pieces = padVisualsById[id] or {}
+			padVisualsById[id] = pieces
+			local hex = item:GetAttribute("BaseColorHex")
+			local base = if type(hex) == "string" then LobbyBuildKit.hexColor3(hex) else item.Color
+			pieces[item] = base
+			if activePadIdCached == id then
+				item.Color = READY_HIGHLIGHT_COLOR
 			end
+			target:Add(function()
+				pieces[item] = nil
+				if item.Parent then
+					item.Color = base
+				end
+			end)
 		end
 	end
+	trove:Connect(inst.Changed, refresh)
+	refresh()
 end
 
-local function trackStationPrompt(inst: Instance): ()
-	if not inst:IsA("ProximityPrompt") then
-		return
-	end
-	if promptTroves[inst] ~= nil then
-		return
-	end
-	local stationIdAttr = inst:GetAttribute("StationId")
-	if type(stationIdAttr) ~= "string" or stationIdAttr == "" then
-		return
-	end
-	local stationId = stationIdAttr
-	local subTrove = controllerTrove:Extend()
-	promptTroves[inst] = subTrove
-	subTrove:Connect(inst.Triggered, function()
-		LobbyInteractionController.openStation(stationId)
-	end)
-end
-
-local function untrackStationPrompt(inst: Instance): ()
-	if not inst:IsA("ProximityPrompt") then
-		return
-	end
-	local subTrove = promptTroves[inst]
-	if subTrove ~= nil then
-		promptTroves[inst] = nil
-		subTrove:Destroy()
+local function untrackBinding(inst: Instance): ()
+	if inst:IsA("ObjectValue") and bindings[inst] then
+		controllerTrove:Remove(bindings[inst])
+		bindings[inst] = nil
 	end
 end
 
 local function findOccupiedPadId(worldPos: Vector3): string?
-	for i = 1, #padParts do
-		local pad = padParts[i]
-		if pad.Parent ~= nil then
-			local rel = pad.CFrame:PointToObjectSpace(worldPos)
-			local half = pad.Size * 0.5
-			if
-				math.abs(rel.X) <= half.X
-				and math.abs(rel.Y) <= half.Y
-				and math.abs(rel.Z) <= half.Z
-			then
-				local padId = pad:GetAttribute("LaunchPadId")
-				if type(padId) == "string" and padId ~= "" then
-					return padId
-				end
-			end
+	for id, pad in padParts do
+		if pad.Parent and LobbyInteractionCatalog.containsPoint(pad.CFrame, pad.Size, worldPos) then
+			return id
 		end
 	end
 	return nil
@@ -249,20 +203,18 @@ function LobbyInteractionController.triggerStationAction(stationId: string, acti
 end
 
 function LobbyInteractionController.triggerLaunchStub(padIdOverride: string?): ()
-	local current = stateAtom()
-	local targetPadId = padIdOverride or current.activePadId
-	if targetPadId == nil then
+	if SessionController.isMatchMode() then
 		return
 	end
-	if padIdOverride ~= nil and activePadIdCached ~= targetPadId then
-		if activePadIdCached ~= nil then
-			setPadVisualReady(activePadIdCached, false)
-		end
-		activePadIdCached = targetPadId
-		setPadVisualReady(targetPadId, true)
-	end
-	if current.activePadId ~= targetPadId then
-		current = LobbyInteractionCatalog.enterLaunchPad(current, targetPadId)
+	updatePadOccupancy()
+	local current = stateAtom()
+	local targetPadId = current.activePadId
+	if
+		not targetPadId
+		or (padIdOverride and padIdOverride ~= targetPadId)
+		or current.padStatus ~= "Ready"
+	then
+		return
 	end
 	local nextView = LobbyInteractionCatalog.triggerLaunchStub(current)
 	stateAtom(nextView)
@@ -294,7 +246,11 @@ function LobbyInteractionController.getSummary(): {
 	cachedPromptCount: number,
 }
 	local promptCount = 0
-	for _ in pairs(promptTroves) do
+	local padCount = 0
+	for _ in padParts do
+		padCount += 1
+	end
+	for _ in prompts do
 		promptCount += 1
 	end
 	local view = stateAtom()
@@ -304,7 +260,7 @@ function LobbyInteractionController.getSummary(): {
 		activePadId = view.activePadId,
 		padStatus = view.padStatus,
 		lastStubMessage = view.lastStubMessage,
-		cachedPadCount = #padParts,
+		cachedPadCount = padCount,
 		cachedPromptCount = promptCount,
 	}
 end
@@ -326,8 +282,10 @@ function LobbyInteractionController.Init(_registry: { [string]: any }): ()
 			triggerLaunchStub = LobbyInteractionController.triggerLaunchStub,
 			getVisualRingColor = function(padId: string): Color3?
 				local entries = padVisualsById[padId]
-				if entries ~= nil and #entries > 0 then
-					return entries[1].part.Color
+				if entries then
+					for part in entries do
+						return part.Color
+					end
 				end
 				return nil
 			end,
@@ -341,35 +299,12 @@ function LobbyInteractionController.Start(): ()
 	end
 	started = true
 
-	local padTag = LobbyInteractionCatalog.TAG_LAUNCH_PAD
-	for _, inst in ipairs(CollectionService:GetTagged(padTag)) do
-		trackLaunchPad(inst)
+	local tag = LobbyInteractionCatalog.TAG_BINDING
+	controllerTrove:Connect(CollectionService:GetInstanceAddedSignal(tag), trackBinding)
+	controllerTrove:Connect(CollectionService:GetInstanceRemovedSignal(tag), untrackBinding)
+	for _, inst in CollectionService:GetTagged(tag) do
+		trackBinding(inst)
 	end
-	controllerTrove:Connect(CollectionService:GetInstanceAddedSignal(padTag), trackLaunchPad)
-	controllerTrove:Connect(CollectionService:GetInstanceRemovedSignal(padTag), untrackLaunchPad)
-
-	local visualTag = LobbyInteractionCatalog.TAG_LAUNCH_PAD_VISUAL
-	for _, inst in ipairs(CollectionService:GetTagged(visualTag)) do
-		trackLaunchPadVisual(inst)
-	end
-	controllerTrove:Connect(
-		CollectionService:GetInstanceAddedSignal(visualTag),
-		trackLaunchPadVisual
-	)
-	controllerTrove:Connect(
-		CollectionService:GetInstanceRemovedSignal(visualTag),
-		untrackLaunchPadVisual
-	)
-
-	local promptTag = LobbyInteractionCatalog.TAG_STATION_PROMPT
-	for _, inst in ipairs(CollectionService:GetTagged(promptTag)) do
-		trackStationPrompt(inst)
-	end
-	controllerTrove:Connect(CollectionService:GetInstanceAddedSignal(promptTag), trackStationPrompt)
-	controllerTrove:Connect(
-		CollectionService:GetInstanceRemovedSignal(promptTag),
-		untrackStationPrompt
-	)
 
 	controllerTrove:Add(
 		Charm.subscribe(
@@ -382,6 +317,7 @@ function LobbyInteractionController.Start(): ()
 						activePadIdCached = nil
 						setPadVisualReady(prevPad, false)
 						stateAtom(LobbyInteractionCatalog.leaveLaunchPad(stateAtom(), prevPad))
+						fireLaunchCallbacks(prevPad, "leave")
 					end
 					return
 				end
@@ -426,7 +362,8 @@ function LobbyInteractionController.Destroy(): ()
 	controllerTrove:Clean()
 	table.clear(padParts)
 	table.clear(padVisualsById)
-	table.clear(promptTroves)
+	table.clear(prompts)
+	table.clear(bindings)
 	launchPadSignal:DisconnectAll()
 	stationSignal:DisconnectAll()
 	activePadIdCached = nil

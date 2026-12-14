@@ -133,6 +133,7 @@ for _, pad in catalog.LAUNCH_PADS do
 end
 
 selection.findSaved(staging, layout)
+selection.resolveInteractions(ship, layout, catalog)
 requireEmptyWorld()
 ship.Parent = workspace
 staging:Destroy()

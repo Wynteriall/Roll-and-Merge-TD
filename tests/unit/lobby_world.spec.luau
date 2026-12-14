@@ -1,12 +1,135 @@
 --!strict
 
 local roblox = require("@lune/roblox")
+local fs = require("@lune/fs")
 local frktest = require("../vendor/frktest/frktest")
 local Layout = require("../../src/shared/Modules/LobbyLayoutConfig")
+local Catalog = require("../../src/shared/Modules/LobbyInteractionCatalog")
 local LobbyWorldSelection = require("../../src/server/LobbyWorldSelection")
 
 local test = frktest.test
 local check = frktest.assert.check
+
+local function exportedHQ()
+	return roblox.deserializeModel(fs.readFile("assets/exports/SkyCarrierLobby.rbxm"))[1]
+end
+
+test.suite("Saved HQ interactions", function()
+	test.case("only occupies the rotated bay at its new local bounds", function()
+		local pad = exportedHQ().Modules.coop_2p.coop_2p_pod_1.LaunchTrigger_coop_2p_pod_1
+		local old = pad.CFrame.Position
+		pad.CFrame = roblox.CFrame.new(10, 3, 20) * roblox.CFrame.Angles(0, math.pi / 2, 0)
+		pad.Size = roblox.Vector3.new(4, 6, 10)
+		check.is_false(Catalog.containsPoint(pad.CFrame, pad.Size, old))
+		check.is_true(Catalog.containsPoint(pad.CFrame, pad.Size, roblox.Vector3.new(14, 3, 20)))
+		check.is_false(Catalog.containsPoint(pad.CFrame, pad.Size, roblox.Vector3.new(10, 3, 24)))
+		check.is_false(Catalog.containsPoint(pad.CFrame, pad.Size, roblox.Vector3.new(10, 7, 20)))
+	end)
+
+	test.case("uses the moved and rotated arrival anchor, including its top surface", function()
+		local ship = exportedHQ()
+		local spawn = ship.Modules.hq_spawn.HQSpawnLocation
+		spawn.CFrame = roblox.CFrame.new(15, 20, -30) * roblox.CFrame.Angles(0, math.pi / 2, 0)
+		spawn.Size = roblox.Vector3.new(10, 2, 10)
+		local anchors = LobbyWorldSelection.resolveInteractions(ship, Layout, Catalog)
+		local frame = LobbyWorldSelection.arrivalFrame(anchors.spawn, 3)
+		check.equal(frame.Position, roblox.Vector3.new(15, 24, -30))
+		check.is_true(frame.LookVector.X < -0.99)
+	end)
+
+	test.case(
+		"resolves the reviewed ship and every shortcut with multiple pieces per bay",
+		function()
+			local world = roblox.Instance.new("Folder")
+			local ship = exportedHQ()
+			ship.Parent = world
+			local unrelated = ship.Modules.units:Clone()
+			unrelated.Parent = world
+			check.equal(LobbyWorldSelection.findSaved(world, Layout), ship)
+			local anchors = LobbyWorldSelection.resolveInteractions(ship, Layout, Catalog)
+			check.equal(#ship.Modules:GetChildren(), 15)
+			check.equal(#Catalog.LAUNCH_PADS, 7)
+			for _, pad in Catalog.LAUNCH_PADS do
+				check.equal(anchors.pads[pad.padId].Parent.Name, pad.padId)
+				check.is_true(#anchors.visuals[pad.padId] >= 1)
+			end
+			check.equal(#anchors.visuals.coop_4p_squad_a, 4)
+			local count = 0
+			for id, prompt in anchors.prompts do
+				check.equal(prompt.Parent.Parent, ship.Modules[id])
+				count += 1
+			end
+			check.equal(count, 10)
+			for _, shortcut in Catalog.HUD_SHORTCUTS do
+				check.not_nil(anchors.prompts[shortcut.stationId])
+			end
+		end
+	)
+
+	local function reject(label, expected, mutate)
+		test.case("identifies " .. label .. " without substituting another object", function()
+			local ship = exportedHQ()
+			local modules = ship.Modules
+			local bay = modules.mothership_breach.mothership_breach_main
+			mutate(
+				modules,
+				bay,
+				bay.LaunchTrigger_mothership_breach_main,
+				modules.units.StationInteract_units.StationPrompt
+			)
+			local ok, message =
+				pcall(LobbyWorldSelection.resolveInteractions, ship, Layout, Catalog)
+			check.is_false(ok)
+			check.is_true(tostring(message):find(expected, 1, true) ~= nil, tostring(message))
+		end)
+	end
+
+	reject("a missing spawn", "HQSpawnLocation", function(modules)
+		modules.hq_spawn.HQSpawnLocation:Destroy()
+	end)
+	reject("a duplicate spawn", "HQSpawnLocation", function(modules)
+		modules.hq_spawn.HQSpawnLocation:Clone().Parent = modules.hq_spawn
+	end)
+	reject("an extra module", "unknown_module", function(modules)
+		local extra = modules.shop:Clone()
+		extra.Name = "unknown_module"
+		extra.Parent = modules
+	end)
+	reject(
+		"a missing trigger with orphaned rings",
+		"mothership_breach_main",
+		function(_, _, trigger)
+			trigger:RemoveTag("LobbyLaunchPad")
+		end
+	)
+	reject("a duplicate trigger", "mothership_breach_main", function(_, bay, trigger)
+		trigger:Clone().Parent = bay
+	end)
+	reject("an unknown trigger", "lost_pad", function(_, _, trigger)
+		trigger:SetAttribute("LaunchPadId", "lost_pad")
+	end)
+	reject("a missing prompt", "units", function(_, _, _, prompt)
+		prompt:Destroy()
+	end)
+	reject("a duplicate prompt", "units", function(_, _, _, prompt)
+		prompt:Clone().Parent = prompt.Parent
+	end)
+	reject("an unknown station", "lost_station", function(_, _, _, prompt)
+		prompt:SetAttribute("StationId", "lost_station")
+	end)
+	reject("a prompt in the wrong module", "units", function(modules, _, _, prompt)
+		prompt.Parent.Parent = modules.shop
+	end)
+	reject("an orphaned visual", "lost_ring", function(_, bay)
+		bay.LaunchCoreRing:SetAttribute("LaunchPadId", "lost_ring")
+	end)
+	reject("a visual assigned to another valid bay", "LaunchCoreRing", function(_, bay)
+		bay.LaunchCoreRing:SetAttribute("LaunchPadId", "pvp_duel_1")
+	end)
+	reject("a damaged visual color", "LaunchCoreRing", function(_, bay)
+		bay.LaunchCoreRing:SetAttribute("BaseColorHex", "broken")
+	end)
+end)
 
 local function child(parent, className, name)
 	local instance = roblox.Instance.new(className)

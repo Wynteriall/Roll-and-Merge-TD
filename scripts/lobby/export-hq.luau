@@ -5,6 +5,7 @@ local args = require("@lune/process").args
 local roblox = require("@lune/roblox")
 local selection = require("../../src/server/LobbyWorldSelection")
 local layout = require("../../src/shared/Modules/LobbyLayoutConfig")
+local catalog = require("../../src/shared/Modules/LobbyInteractionCatalog")
 
 local output = args[2]
 assert(args[1] and output and output:match("%.rbxm$"), "Usage: export-hq saved.rbxl new.rbxm")
@@ -12,6 +13,7 @@ assert(not fs.isFile(output), "Choose a new export path. Keep the reviewed model
 local place = roblox.deserializePlace(fs.readFile(args[1]))
 local world = place:GetService("Workspace")
 local ship = assert(selection.findSaved(world, layout), "No saved HQ")
+selection.resolveInteractions(ship, layout, catalog)
 assert(ship:IsA("Model") and ship:FindFirstChild("Hull"), "Expected the converted ship")
 assert(not world:FindFirstChild("SkyCarrierClientVisuals"), "Export from Edit mode")
 

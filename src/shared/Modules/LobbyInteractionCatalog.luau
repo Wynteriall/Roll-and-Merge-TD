@@ -100,6 +100,7 @@ local LobbyInteractionCatalog = {}
 LobbyInteractionCatalog.TAG_LAUNCH_PAD = "LobbyLaunchPad"
 LobbyInteractionCatalog.TAG_LAUNCH_PAD_VISUAL = "LobbyLaunchPadVisual"
 LobbyInteractionCatalog.TAG_STATION_PROMPT = "LobbyStationPrompt"
+LobbyInteractionCatalog.TAG_BINDING = "LobbyInteractionBinding"
 LobbyInteractionCatalog.READY_HIGHLIGHT_HEX = "#F0FDFA"
 
 local launchPadsList: { LaunchPadSpec } = {
@@ -285,6 +286,16 @@ LobbyInteractionCatalog.HUD_SHORTCUTS = table.freeze(shortcutsList)
 local shortcutByStationId: { [string]: HudShortcutSpec } = {}
 for _, shortcut in ipairs(shortcutsList) do
 	shortcutByStationId[shortcut.stationId] = shortcut
+end
+
+function LobbyInteractionCatalog.containsPoint(
+	frame: CFrame,
+	size: Vector3,
+	position: Vector3
+): boolean
+	local rel = frame:PointToObjectSpace(position)
+	local half = size * 0.5
+	return math.abs(rel.X) <= half.X and math.abs(rel.Y) <= half.Y and math.abs(rel.Z) <= half.Z
 end
 
 function LobbyInteractionCatalog.getLaunchPad(padId: string): LaunchPadSpec?

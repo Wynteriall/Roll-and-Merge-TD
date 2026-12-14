@@ -46,7 +46,7 @@ local function registerBenchmarkStations(): ()
 	end
 end
 
-local function alignEntryCameraNorth(character: Model): ()
+local function alignEntryCamera(character: Model): ()
 	local rootPart = character:WaitForChild("HumanoidRootPart", 5)
 	if rootPart == nil or not rootPart:IsA("BasePart") then
 		return
@@ -62,10 +62,12 @@ local function alignEntryCameraNorth(character: Model): ()
 				return
 			end
 			camera.CameraType = Enum.CameraType.Custom
-			local pos = rootPart.Position
+			local spawn = Players.LocalPlayer.RespawnLocation
+			local frame = if spawn then spawn.CFrame else rootPart.CFrame
+			local pos = if spawn then frame.Position + Vector3.yAxis * 3 else rootPart.Position
 			camera.CFrame = CFrame.lookAt(
-				Vector3.new(pos.X, pos.Y + 4, pos.Z + 12),
-				Vector3.new(pos.X, pos.Y + 3, pos.Z - 120)
+				pos - frame.LookVector * 12 + Vector3.yAxis * 4,
+				pos + frame.LookVector * 120 + Vector3.yAxis * 3
 			)
 		end))
 	)
@@ -191,7 +193,7 @@ local function mountBackdrop(): ()
 		if prevSession ~= nil and prevSession.mode == "Match" then
 			local player = Players.LocalPlayer
 			if player ~= nil and player.Character ~= nil then
-				alignEntryCameraNorth(player.Character)
+				alignEntryCamera(player.Character)
 			end
 		end
 	end
@@ -203,11 +205,11 @@ local function mountBackdrop(): ()
 	if localPlayer ~= nil then
 		controllerTrove:Connect(localPlayer.CharacterAdded, function(character: Model)
 			if SessionController.sessionAtom().mode == "Lobby" then
-				alignEntryCameraNorth(character)
+				alignEntryCamera(character)
 			end
 		end)
 		if localPlayer.Character ~= nil and SessionController.sessionAtom().mode == "Lobby" then
-			alignEntryCameraNorth(localPlayer.Character)
+			alignEntryCamera(localPlayer.Character)
 		end
 	end
 end

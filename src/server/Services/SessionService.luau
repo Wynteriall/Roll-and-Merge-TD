@@ -56,12 +56,11 @@ function SessionService.isPlayerInLobby(player: Player): boolean
 end
 
 local function handleLaunchRequest(player: Player, padId: string): boolean
+	if not SessionService.isPlayerInLobby(player) then
+		return false
+	end
 	local res = SessionLogic.resolveLaunchPad(padId)
 	if res.allowed then
-		if SessionService.getPlayerMode(player) ~= "Lobby" then
-			return false
-		end
-
 		local slotIndex = SessionLogic.allocateSlot(slotAllocator, getPlayerSlotKey(player))
 		local origin = SessionLogic.getOriginForSlot(slotIndex)
 		playerModes[player] = "Match"
@@ -166,6 +165,22 @@ function SessionService.Start(): ()
 
 	serviceTrove:Add(
 		NetServer.LaunchFromPad.On(function(player: Player, payload: NetTypes.LaunchPadPayload)
+			if
+				SessionService.isPlayerInLobby(player)
+				and payload.PadId == SessionLogic.SOLO_LAUNCH_PAD_ID
+				and not lobbyService.isPlayerOnPad(player, payload.PadId)
+			then
+				fireSessionChanged(
+					player,
+					"Lobby",
+					payload.PadId,
+					0,
+					0,
+					0,
+					"Step onto the launch pad."
+				)
+				return
+			end
 			handleLaunchRequest(player, payload.PadId)
 		end)
 	)
