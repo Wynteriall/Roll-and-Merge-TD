@@ -60,15 +60,20 @@ function LobbyWorldSelection.findSaved(
 	-- Legacy HQs have loose slabs. The Edit-mode ship groups them by elevation.
 	local decks = requireGroup(root, "DeckTiers")
 	local tiers: { [string]: Instance } = {}
-	for _, slab in layout.DECK_SLABS do
-		local group = uniqueChild(decks, slab.tier)
-		if group then
+	for _, group in decks:GetChildren() do
+		local tier = group.Name
+		if layout.TIERS[tier] ~= nil then
+			assert(not tiers[tier], "Duplicate deck tier " .. tier)
 			checkGroup(group)
-			tiers[slab.tier] = group
+			tiers[tier] = group
 		end
 	end
+	local grouped = next(tiers) ~= nil
+	if grouped then
+		requireGroup(root, "Hull")
+	end
 	for _, slab in ipairs(layout.DECK_SLABS) do
-		local parent = if next(tiers) then tiers[slab.tier] else decks
+		local parent = if grouped then tiers[slab.tier] else decks
 		assert(parent, "Restore deck tier " .. slab.tier)
 		local part = uniqueChild(parent, slab.id)
 		assert(

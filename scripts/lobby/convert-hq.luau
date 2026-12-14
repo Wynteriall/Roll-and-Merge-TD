@@ -17,6 +17,7 @@ local modules = game:GetService("ReplicatedStorage").Shared.Modules
 local layout = require(modules.LobbyLayoutConfig)
 local builder = require(modules.LobbyWorldBuilder)
 local kit = require(modules.Lobby.LobbyBuildKit)
+local catalog = require(modules.LobbyInteractionCatalog)
 local selection = require(game:GetService("ServerScriptService").Server.LobbyWorldSelection)
 
 local function model(parent: Instance, name: string): Model
@@ -49,6 +50,14 @@ local function part(parent: Instance, name: string): BasePart
 	return item
 end
 
+local function moveParts(parent: Instance, destination: Model, prefix: string)
+	for _, item in parent:GetChildren() do
+		if item:IsA("BasePart") and item.Name:sub(1, #prefix) == prefix then
+			item.Parent = destination
+		end
+	end
+end
+
 local decks = child(ship, "DeckTiers")
 local stairs = child(ship, "Stairs")
 local hull = model(ship, "Hull")
@@ -60,11 +69,7 @@ local levels = {
 local runways = { levels.base, levels.mid, levels.top }
 for _, slab in layout.DECK_SLABS do
 	part(decks, slab.id).Parent = levels[slab.tier]
-	for _, item in decks:GetChildren() do
-		if item.Name:match("^" .. slab.id .. "_Wear_") then
-			item.Parent = levels[slab.tier]
-		end
-	end
+	moveParts(decks, levels[slab.tier], slab.id .. "_Wear_")
 end
 for _, stair in layout.STAIRS do
 	groupContents(child(stairs, stair.id), stairs)
@@ -82,23 +87,16 @@ for _, item in decks:GetChildren() do
 	end
 end
 
-local function groupByPrefix(parent: Instance, name: string, prefix: string): Model
-	local group = model(parent, name)
-	for _, item in parent:GetChildren() do
-		if item:IsA("BasePart") and item.Name:sub(1, #prefix) == prefix then
-			item.Parent = group
-		end
-	end
-	assert(#group:GetChildren() > 0, "Missing pieces for " .. name)
-	return group
-end
-
+local railings = child(ship, "Railings")
 for _, rail in layout.RAILINGS do
-	local group = groupByPrefix(child(ship, "Railings"), rail.id, rail.id .. "_")
+	local group = model(railings, rail.id)
+	moveParts(railings, group, rail.id .. "_")
 	group.PrimaryPart = part(group, rail.id .. "_Collider")
 end
+local thrusters = child(ship, "HoverThrusters")
 for _, pod in layout.HOVER_THRUSTERS do
-	local group = groupByPrefix(child(ship, "HoverThrusters"), pod.id, pod.id .. "_")
+	local group = model(thrusters, pod.id)
+	moveParts(thrusters, group, pod.id .. "_")
 	group.PrimaryPart = part(group, pod.id .. "_Pod")
 end
 local stations = child(ship, "Modules")
@@ -112,25 +110,26 @@ local arrival = groupContents(child(ship, "ArrivalFraming"), ship)
 part(arrival, "HQSpawnLocation").Parent = byId.hq_spawn
 
 -- A bay can move independently of its station. Include the solid deck, sign and trim.
-local function pad(station: Instance, id: string, prefix: string): Model
-	local trigger = part(station, "LaunchTrigger_" .. id)
-	local group = groupByPrefix(station, id, prefix)
+local bayPieces: { [string]: { string } } = {
+	coop_2p_pod_1 = { "POD1_" },
+	coop_2p_pod_2 = { "POD2_" },
+	coop_4p_squad_a = { "SQUADA_" },
+	coop_4p_squad_b = { "SQUADB_" },
+	pvp_duel_1 = { "QueuePad_1_" },
+	pvp_duel_2 = { "QueuePad_2_" },
+	mothership_breach_main = { "Launch", "CautionChevron_" },
+}
+for _, pad in catalog.LAUNCH_PADS do
+	local station = byId[pad.moduleId]
+	local trigger = part(station, "LaunchTrigger_" .. pad.padId)
+	local group = model(station, pad.padId)
 	trigger.Parent = group
 	group.PrimaryPart = trigger
-	return group
-end
-
-pad(byId.coop_2p, "coop_2p_pod_1", "POD1_")
-pad(byId.coop_2p, "coop_2p_pod_2", "POD2_")
-pad(byId.coop_4p, "coop_4p_squad_a", "SQUADA_")
-pad(byId.coop_4p, "coop_4p_squad_b", "SQUADB_")
-pad(byId.pvp_arena, "pvp_duel_1", "QueuePad_1_")
-pad(byId.pvp_arena, "pvp_duel_2", "QueuePad_2_")
-local breach = pad(byId.mothership_breach, "mothership_breach_main", "Launch")
-for _, item in byId.mothership_breach:GetChildren() do
-	if item.Name:match("^CautionChevron_") then
-		item.Parent = breach
+	local prefixes = assert(bayPieces[pad.padId], "Missing grouping rule for " .. pad.padId)
+	for _, prefix in prefixes do
+		moveParts(station, group, prefix)
 	end
+	assert(#group:GetChildren() > 1, "Missing pieces for " .. pad.padId)
 end
 
 selection.findSaved(staging, layout)
