@@ -3,7 +3,7 @@
 > **Role:** Single top-level dashboard for **what we have**, **what we lack**, and **what to design or build next**.
 > **Anti-Drift Rule:** Keep per-unit/enemy/boss grids in [Roster Coverage](./design/content/roster-coverage.md) and deep unresolved debates in [Open Decisions](./design/open-decisions.md). This page tracks roll-up status, missing pillars, code-vs-design drift, and raw ideas.
 > **Core Game Rule (Locked):** **Zero Guesswork & Try-Everything Accessibility** — every term, debuff, enemy/boss mechanic, and formula must be clearly explained in-game (**Field Manual** + tap-to-explain keywords), every unit (owned or locked) must support **Quick Skill Preview** + unrestricted **Testing Sandbox** access, and live/post-match **Combat Telemetry** (`Battle Stats` / `Match Report`) must show multi-role impact ([Codex, Sandbox & Telemetry](./design/core/codex-sandbox-and-telemetry.md)).
-> **Active Ticket Tracks:** [Core Vertical Slice (`06`–`10`)](../.scratch/core-vertical-slice/README.md) · [Content & Modes (`01`–`07`)](../.scratch/content-and-modes/README.md) · [Sky-Carrier HQ Lobby (`01`–`09`)](../.scratch/lobby-sky-carrier/spec.md) · [Architecture Deepening (`04`–`06`)](../.scratch/architecture-deepening/README.md) · [Arena Art & Layouts (`01`–`05`)](../.scratch/arena-art-and-layouts/README.md)
+> **Active Ticket Tracks:** [Core Vertical Slice (`06`–`10`)](../.scratch/core-vertical-slice/README.md) · [Content & Modes (`01`–`07`)](../.scratch/content-and-modes/README.md) · [Studio lobby migration (`01`–`06`)](../.scratch/lobby-studio-migration/spec.md) · [Architecture Deepening (`04`–`06`)](../.scratch/architecture-deepening/README.md) · [Arena Art & Layouts (`01`–`05`)](../.scratch/arena-art-and-layouts/README.md)
 > **Last Audited:** `2026-12-13`
 
 ## Legend
@@ -41,7 +41,8 @@
 - **5. 3D Lobby & Social / Live-Ops** (`P2–P4`)
   `Design: Partial · Code: Built (HQ) · Assets: Placeholder`
   Sky-Carrier HQ 3D deck, skybox, station interactions, mobile shortcut bar, and solo Lobby ↔ Match launch loop (`LobbyWorldBuilder`, `LobbyService`, `SessionService`) are **Built**; QoL Benefits / Permanent Gem Pass / Tactical Sandbox AFK Patrol are **Locked** (uncoded); Clans and Weekly Events remain Draft.
-  - **Lobby art (2026-12-14)** The [floor study](./design/lobby-and-liveops/lobby-and-spectating.md#lobby-floor-study-and-handoff-2026-12-14) and first twilight pass are built. The [larger carrier and environmental lighting](./design/lobby-and-liveops/lobby-and-spectating.md#carrier-redesign) are planned. Next, compare a longer, deeper hull against the current ship in Studio and check the existing walking routes at avatar height.
+  - **Studio migration (2026-12-14)** [Six tickets approved](../.scratch/lobby-studio-migration/spec.md#ticket-map), implementation pending. Start [01 · Protect saved lobbies](../.scratch/lobby-studio-migration/issues/01-protect-saved-lobbies.md) and [05 · Make the sky editable](../.scratch/lobby-studio-migration/issues/05-make-the-sky-editable.md) independently.
+  - **Lobby art** Preserve the [floor study](./design/lobby-and-liveops/lobby-and-spectating.md#lobby-floor-study-and-handoff-2026-12-14) and first twilight pass during conversion. Begin the [larger carrier and new twilight artwork](./design/lobby-and-liveops/lobby-and-spectating.md#carrier-redesign) after the saved lobby passes the release and recovery checks.
 
 - **6. Out-of-Match Meta & Economy** (`P3`)
   `Design: Partial · Code: None · Assets: None`
@@ -191,7 +192,8 @@
   `Design: Locked · Code: Built · Assets: Placeholder`
   Have: Full locked 3-tier layout (`192×184`), Palette A, 15 color-coded modules, procedural 3D carrier and [permanent starry twilight lobby](./design/lobby-and-liveops/lobby-and-spectating.md) with a cratered moon, layered clouds, floating islands and distant fleets (`LobbyLayoutConfig.luau`, `LobbyWorldBuilder.luau`, `Lobby/*`), station interactions (`LobbyService.luau`, `LobbyInteractionController.luau`), hybrid mobile HUD/shortcut/station/launch UI (`LobbyHud.luau` + stories), and 3 lobby unit test suites.
   Lack: Continuous hull with a distinct bow and stern, warm and cool light on opposing sides, a cloud sea with no visible sun and a larger softly glowing moon. Live Meta/Shop/AFK station wiring and the final Studio `WorldAuditCore` review also remain open.
-  Ref: [Lobby & Spectating](./design/lobby-and-liveops/lobby-and-spectating.md) · [Lobby Build Spec](../.scratch/lobby-sky-carrier/spec.md)
+  Next: [Migrate HQ to Studio](../.scratch/lobby-studio-migration/spec.md). Preserve the layout and interaction IDs while making the ship and backdrop editable before Play. Verify that a clean build reproduces the saved changes.
+  Ref: [Lobby & Spectating](./design/lobby-and-liveops/lobby-and-spectating.md) · [Original Lobby Build Spec](../.scratch/lobby-sky-carrier/spec.md)
 
 - **QoL Benefits (2x Speed/Rewards), Tactical AFK Patrol & Quests** · `P3 · Soft Launch`
   `Design: Locked · Code: None · Assets: None`

@@ -1,13 +1,25 @@
 # 3D Lobby — Floating Sky-Carrier HQ & Live Spectating
 
-> The three playable tiers, 15 stations, Palette A and performance budgets are **locked**. The [larger carrier and twilight lighting](#carrier-redesign) are the **next art pass**. Live spectating remains a draft.
+> The three playable tiers, 15 modules, Palette A and performance budgets are **locked**. The [Studio migration](#studio-migration) comes before the [larger carrier and new twilight artwork](#carrier-redesign). Live spectating remains a draft.
 
 ## Vision & Art Direction
 
 - **Setting.** Players arrive on the open flight deck of a Coalition command ship above a sea of clouds. The bow points north toward the alien Mothership. Its red breach beam connects the two ships and draws the eye from the Command Tablet to the launch pier.
 - **Art Tone:** Lightweight, high-contrast blocky Roblox (`Concrete` walking surfaces, `SmoothPlastic` hardware and selective `Neon` trims, aligned with [World, Tone & Factions](../units-and-meta/world-and-factions.md)). Zero heavy PBR bloat, zero CSG `UnionOperations`, zero dynamic point-light spam.
 - **Hybrid 3D + Mobile GUI HUD:** Every hub function exists as an unmistakable **3D station** (distinct silhouette prop + bounded overhead 3D sign) AND pairs with a compact mobile-first **Vide GUI HUD** shortcut bar so phone players can tap straight into menus or walk/warp onto launch pads.
-- **Code-Driven Reference Architecture:** All coordinates, deck tiers, colors, and lighting presets live in a single pure-Luau config (`LobbyLayoutConfig.luau`) so layout, scale, and visuals stay 100% AI-modifiable and unit-testable, with clean slots for production module models.
+
+## Studio migration
+
+**Approved plan, 2026-12-14.** [Six implementation tickets](../../../.scratch/lobby-studio-migration/spec.md#ticket-map) move HQ from runtime generation to a saved, editable environment. Today, Play constructs the ship and client backdrop. The existing builder replaces any root named `SkyCarrierLobby`. Complete the preservation work in ticket 01 before converting the ship in a local copy.
+
+| After migration | Owner | What a designer can change |
+| --- | --- | --- |
+| Shared ship | Studio Edit mode | Hull, deck, stairs, rails, engines, signs, spawn and station groups. Move the prompt or trigger with the group. |
+| Environment | Studio assets and lighting preset | Mothership, fleet, outposts, cloud placement and twilight colors. Preview the saved arrangement before Play. |
+| Player behavior | Luau services and controllers | The server interprets spawn and launch IDs. Clients manage camera, HUD, feedback, cloud movement and the transition between HQ and the arena. |
+| Reproducible builds | Reviewed exports in Git | Save and export intentional edits. Live Rojo sync updates scripts and packages. Clean place builds include the exported ship and environment. |
+
+**Acceptance example.** Rotate the Mothership Breach pad, move a station and recolor a rail in an isolated copy. Reopen the place and verify all three changes. Launch from the rotated pad, return to HQ and use the station at its new location. Repeat in a clean build. Leave the larger hull, new moon and cloud art for the next pass so any differences during conversion are easy to diagnose.
 
 ---
 
