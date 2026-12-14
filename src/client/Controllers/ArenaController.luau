@@ -14,7 +14,6 @@ local PerfMonitor = require("@game/ReplicatedStorage/Shared/Devkit/PerfMonitor")
 local PerfUtil = require("@game/ReplicatedStorage/Shared/Devkit/PerfUtil")
 local StudioBridge = require("@game/ReplicatedStorage/Shared/Devkit/StudioBridge")
 local GameConfig = require("@game/ReplicatedStorage/Shared/Modules/GameConfig")
-local Twilight = require("../Twilight")
 local TrackGeometry = require("@game/ReplicatedStorage/Shared/Modules/TrackGeometry")
 
 local SessionController = require("./SessionController")
@@ -804,7 +803,6 @@ local function enterMatch(arenaOrigin: Vector3): ()
 	isMatchActive = true
 	currentArenaOrigin = arenaOrigin
 
-	matchTrove:Add(Twilight.applyMatch())
 	buildArenaGeometry(arenaOrigin)
 	disableDefaultPlayerControls(arenaOrigin)
 	updateTacticalCamera(0)
@@ -846,6 +844,12 @@ function ArenaController.Start(): ()
 
 	applySession(SessionController.sessionAtom())
 	controllerTrove:Add(Charm.subscribe(SessionController.sessionAtom, applySession))
+end
+
+function ArenaController.Destroy(): ()
+	controllerTrove:Clean()
+	exitMatch()
+	started = false
 end
 
 if __STUDIO_DEV__ ~= false and RunService:IsStudio() then

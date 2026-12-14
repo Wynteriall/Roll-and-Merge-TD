@@ -6,6 +6,27 @@ local backdrop = require("../../scripts/lobby/Backdrop")
 local check = frktest.assert.check
 
 frktest.test.suite("Lobby backdrop export", function()
+	frktest.test.case("refuses an empty celestial canvas or missing cirrus layer", function()
+		local place = roblox.Instance.new("DataModel")
+		backdrop.install(place, fs.readFile("assets/exports/SkyCarrierBackdrop.rbxm"))
+		local root = place.Workspace.SkyCarrierBackdrop
+		for _, disc in { root.BrightMoon, root.SunsetSun } do
+			local canvas = disc.BillboardGui
+			local empty = roblox.Instance.new("BillboardGui")
+			canvas.Parent = nil
+			empty.Parent = disc
+			check.is_false(pcall(backdrop.export, place))
+			empty:Destroy()
+			canvas.Parent = disc
+		end
+		for _, item in root.CloudSea:GetChildren() do
+			if item.Name == "Cirrus" then
+				item:Destroy()
+			end
+		end
+		check.is_false(pcall(backdrop.export, place))
+	end)
+
 	frktest.test.case(
 		"rejects mixed runtime and Edit roots instead of exporting a partial sky",
 		function()

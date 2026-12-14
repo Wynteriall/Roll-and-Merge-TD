@@ -56,7 +56,8 @@ function LobbyBackdrop.check(root: Instance, lighting: Instance)
 	end
 	required(required(root, "Mothership", "Model"), "CentralKeel", "BasePart")
 	for _, name in { "SunsetSun", "BrightMoon" } do
-		required(required(root, name, "BasePart"), "BillboardGui", "BillboardGui")
+		local canvas = required(required(root, name, "BasePart"), "BillboardGui", "BillboardGui")
+		assert(canvas:FindFirstChildOfClass("Frame"), "Restore artwork in " .. name)
 	end
 	local horizon = required(root, "Horizon", "Folder")
 	local groups: { [string]: number } = { Outpost = 4, Carrier = 2, Scout = 5 }
@@ -70,8 +71,13 @@ function LobbyBackdrop.check(root: Instance, lighting: Instance)
 	for i = 1, 18 do
 		required(clouds, string.format("Cloud_%02d", i), "Model")
 	end
+	local cirrus = 0
 	for _, bank in clouds:GetChildren() do
-		if bank:IsA("Model") then
+		if bank.Name == "Cirrus" then
+			local canvas = required(bank, "BillboardGui", "BillboardGui")
+			assert(canvas:FindFirstChildOfClass("ImageLabel"), "Missing cirrus artwork")
+			cirrus += 1
+		elseif bank:IsA("Model") then
 			assert(
 				bank.PrimaryPart
 					and type(bank:GetAttribute("DriftPhase")) == "number"
@@ -80,6 +86,7 @@ function LobbyBackdrop.check(root: Instance, lighting: Instance)
 			)
 		end
 	end
+	assert(cirrus > 0, "Restore the cirrus layer")
 end
 
 -- The client root exists only during Play. Never treat it as a source.

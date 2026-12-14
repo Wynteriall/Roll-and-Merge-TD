@@ -98,12 +98,7 @@ function LobbyVisualController.Init(_registry: { [string]: any }): ()
 	end
 end
 
-function LobbyVisualController.Start(): ()
-	if started then
-		return
-	end
-	started = true
-
+local function mountBackdrop(): ()
 	if ReplicatedStorage:GetAttribute("BackdropSource") == nil then
 		ReplicatedStorage:GetAttributeChangedSignal("BackdropSource"):Wait()
 	end
@@ -127,7 +122,6 @@ function LobbyVisualController.Start(): ()
 			end
 		end
 	elseif source == "Generated" then
-		controllerTrove:Add(Twilight.applyGeneratedLobby())
 		local built = LobbyWorldBuilder.buildClientVisuals(Workspace, controllerTrove)
 		visualsFolder = built.root
 		cloudDrifters = built.cloudDrifters
@@ -169,17 +163,27 @@ function LobbyVisualController.Start(): ()
 		end)
 	)
 
+	-- Own both presets here so they can never borrow one another's effects.
+	local lightingTrove = controllerTrove:Extend()
 	local function applySessionMode(
 		session: SessionController.ClientSessionView,
 		prevSession: SessionController.ClientSessionView?
 	): ()
+		if prevSession and prevSession.mode == session.mode then
+			return
+		end
+		lightingTrove:Clean()
 		if session.mode == "Match" then
+			lightingTrove:Add(Twilight.applyMatch())
 			if visualsFolder ~= nil then
 				visualsFolder.Parent = nil
 			end
 			return
 		end
 
+		if source == "Generated" then
+			lightingTrove:Add(Twilight.applyGeneratedLobby())
+		end
 		if visualsFolder ~= nil and visualsFolder.Parent ~= Workspace then
 			visualsFolder.Parent = Workspace
 		end
@@ -206,6 +210,15 @@ function LobbyVisualController.Start(): ()
 			alignEntryCameraNorth(localPlayer.Character)
 		end
 	end
+end
+
+function LobbyVisualController.Start(): ()
+	if started then
+		return
+	end
+	started = true
+	-- Template replication must not stall other controllers. Clean cancels pending waits.
+	controllerTrove:Add(task.defer(mountBackdrop))
 end
 
 function LobbyVisualController.Destroy(): ()

@@ -36,16 +36,16 @@ local function apply(lobby: boolean): () -> ()
 	local atmosphere = Instance.new("Atmosphere")
 	atmosphere.Density = cfg.atmosphereDensity
 	atmosphere.Offset = cfg.atmosphereOffset
-	atmosphere.Color = if lobby then Color3.fromRGB(255, 181, 157) else Color3.fromRGB(249, 150, 96)
-	atmosphere.Decay = if lobby then Color3.fromRGB(100, 76, 159) else Color3.fromRGB(28, 30, 62)
+	atmosphere.Color = Color3.fromHex(cfg.atmosphereColorHex)
+	atmosphere.Decay = Color3.fromHex(cfg.atmosphereDecayHex)
 	atmosphere.Glare = cfg.atmosphereGlare
 	atmosphere.Haze = cfg.atmosphereHaze
 	atmosphere.Parent = Lighting
 
 	local bloom = Instance.new("BloomEffect")
-	bloom.Intensity = if lobby then cfg.bloomIntensity else 0.52
-	bloom.Size = if lobby then cfg.bloomSize else 22
-	bloom.Threshold = if lobby then cfg.bloomThreshold else 1.12
+	bloom.Intensity = cfg.bloomIntensity
+	bloom.Size = cfg.bloomSize
+	bloom.Threshold = cfg.bloomThreshold
 	bloom.Parent = Lighting
 
 	local effect: Instance
