@@ -41,7 +41,7 @@
 - **5. 3D Lobby & Social / Live-Ops** (`P2–P4`)
   `Design: Partial · Code: Built (HQ) · Assets: Placeholder`
   Sky-Carrier HQ 3D deck, skybox, station interactions, mobile shortcut bar, and solo Lobby ↔ Match launch loop (`LobbyWorldBuilder`, `LobbyService`, `SessionService`) are **Built**; QoL Benefits / Permanent Gem Pass / Tactical Sandbox AFK Patrol are **Locked** (uncoded); Clans and Weekly Events remain Draft.
-  - **Lobby art (2026-12-14)** [Worn concrete floor study and handoff](./design/lobby-and-liveops/lobby-and-spectating.md#lobby-floor-study-and-handoff-2026-12-14) implemented. The full-width arrival landing now has a second art pass with scattered wear, distinct concrete tones per tier, cyan chevrons and amber stair lights. Next, compare overhead and avatar views in Studio at low and high quality before starting the arrival pylons.
+  - **Lobby art (2026-12-14)** The [floor study](./design/lobby-and-liveops/lobby-and-spectating.md#lobby-floor-study-and-handoff-2026-12-14) and first twilight pass are built. The [larger carrier and environmental lighting](./design/lobby-and-liveops/lobby-and-spectating.md#carrier-redesign) are planned. Next, compare a longer, deeper hull against the current ship in Studio and check the existing walking routes at avatar height.
 
 - **6. Out-of-Match Meta & Economy** (`P3`)
   `Design: Partial · Code: None · Assets: None`
@@ -190,7 +190,7 @@
 - **3D Sky-Carrier HQ & Mothership Skybox** · `P2 · Vertical Slice`
   `Design: Locked · Code: Built · Assets: Placeholder`
   Have: Full locked 3-tier layout (`192×184`), Palette A, 15 color-coded modules, procedural 3D carrier and [permanent starry twilight lobby](./design/lobby-and-liveops/lobby-and-spectating.md) with a cratered moon, layered clouds, floating islands and distant fleets (`LobbyLayoutConfig.luau`, `LobbyWorldBuilder.luau`, `Lobby/*`), station interactions (`LobbyService.luau`, `LobbyInteractionController.luau`), hybrid mobile HUD/shortcut/station/launch UI (`LobbyHud.luau` + stories), and 3 lobby unit test suites.
-  Lack: Production 3D art/material polish, live Meta/Shop/AFK station feature wiring, and final Studio `WorldAuditCore` QA pass.
+  Lack: Continuous hull with a distinct bow and stern, warm and cool light on opposing sides, a cloud sea with no visible sun and a larger softly glowing moon. Live Meta/Shop/AFK station wiring and the final Studio `WorldAuditCore` review also remain open.
   Ref: [Lobby & Spectating](./design/lobby-and-liveops/lobby-and-spectating.md) · [Lobby Build Spec](../.scratch/lobby-sky-carrier/spec.md)
 
 - **QoL Benefits (2x Speed/Rewards), Tactical AFK Patrol & Quests** · `P3 · Soft Launch`
