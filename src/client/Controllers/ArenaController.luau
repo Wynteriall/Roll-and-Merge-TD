@@ -848,7 +848,6 @@ local function exitMatch(): ()
 	end
 	isMatchActive = false
 	matchTrove:Clean()
-	LobbyWorldBuilder.applyTwilightLighting(Lighting)
 	restoreLobbyCharacterAndCamera()
 end
 

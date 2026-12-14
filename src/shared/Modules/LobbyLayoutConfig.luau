@@ -87,7 +87,7 @@ export type SkyboxSpec = {
 	mothership: MothershipSpec,
 	sunsetSun: CelestialSpec,
 	brightMoon: CelestialSpec,
-	cloudBaseY: number,
+	starCount: number,
 	cloudMinY: number,
 	cloudMaxY: number,
 }
@@ -235,16 +235,31 @@ LobbyLayoutConfig.PALETTE = table.freeze({
 		secondaryVent = "#FF8A3D",
 	}),
 	sky = table.freeze({
-		zenith = "#070B19",
-		midUpper = "#1B1E3D",
-		midLower = "#7C2D49",
-		horizon = "#F97316",
-		sunsetSun = "#FFE08A",
-		brightMoon = "#E8F4FF",
-		cloudTop = "#FDBA74",
-		cloudUnderside = "#3B3154",
+		sunsetSun = "#FFF4BE",
+		brightMoon = "#DAF6FF",
+		cloudTop = "#E8C4DD",
+		cloudUnderside = "#786798",
 	}),
 })
+
+-- The arena keeps the original server preset. Only the lobby client uses dusk.
+LobbyLayoutConfig.DUSK = table.freeze({
+	prioritizeLightingQuality = true,
+	clockTime = 18.45,
+	geographicLatitude = 18,
+	brightness = 2.2,
+	exposureCompensation = 0.08,
+	atmosphereDensity = 0.21,
+	atmosphereOffset = 0.12,
+	atmosphereHaze = 1.65,
+	atmosphereGlare = 0,
+	outdoorAmbientHex = "#7883B1",
+	ambientHex = "#625579",
+	colorShiftTopHex = "#FFC695",
+	bloomIntensity = 0.13,
+	bloomSize = 20,
+	bloomThreshold = 1.45,
+}) :: LightingSpec
 
 LobbyLayoutConfig.LIGHTING = table.freeze({
 	prioritizeLightingQuality = true,
@@ -528,16 +543,16 @@ LobbyLayoutConfig.SKYBOX = table.freeze({
 		pitchDeg = 12,
 	}),
 	sunsetSun = table.freeze({
-		pos = v3(-175, 24, -275),
-		radius = 42,
-		colorHex = "#FFE08A",
+		pos = v3(-195, 56, -305),
+		radius = 27,
+		colorHex = LobbyLayoutConfig.PALETTE.sky.sunsetSun,
 	}),
 	brightMoon = table.freeze({
-		pos = v3(165, 195, -265),
-		radius = 24,
-		colorHex = "#E8F4FF",
+		pos = v3(211, 190, -302),
+		radius = 21,
+		colorHex = LobbyLayoutConfig.PALETTE.sky.brightMoon,
 	}),
-	cloudBaseY = -44,
+	starCount = 5000,
 	cloudMinY = -64,
 	cloudMaxY = -40,
 }) :: SkyboxSpec

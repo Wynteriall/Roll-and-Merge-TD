@@ -4,7 +4,7 @@
 
 ## Vision & Art Direction (Locked)
 
-- **Setting:** An **open-sky Floating Sky-Carrier Platform** hovering **above a layered blocky cloud sea** under an **orange-to-dark twilight sky**—low **Sunset Sun** glowing on the NW cloud horizon, **Bright Moon** perched high in the dark NE upper sky, and the **Thanos-style (*Sanctuary II* silhouette) alien Mothership** looming directly north overhead with glowing window banks and underside breach core.
+- **Setting:** An **open-sky Floating Sky-Carrier Platform** hovering **above a layered drifting cloud sea** under an **permanent starry twilight sky**—low **Sunset Sun** glowing on the NW cloud horizon, **Bright Moon** perched high in the dark NE upper sky, and the **Thanos-style (*Sanctuary II* silhouette) alien Mothership** looming directly north overhead with glowing window banks and underside breach core.
 - **Art Tone:** Lightweight, high-contrast blocky Roblox (`Concrete` walking surfaces, `SmoothPlastic` hardware and selective `Neon` trims, aligned with [World, Tone & Factions](../units-and-meta/world-and-factions.md)). Zero heavy PBR bloat, zero CSG `UnionOperations`, zero dynamic point-light spam.
 - **Hybrid 3D + Mobile GUI HUD:** Every hub function exists as an unmistakable **3D station** (distinct silhouette prop + bounded overhead 3D sign) AND pairs with a compact mobile-first **Vide GUI HUD** shortcut bar so phone players can tap straight into menus or walk/warp onto launch pads.
 - **Code-Driven Reference Architecture:** All coordinates, deck tiers, colors, and lighting presets live in a single pure-Luau config (`LobbyLayoutConfig.luau`) so layout, scale, and visuals stay 100% AI-modifiable and unit-testable, with clean slots for production module models.
@@ -42,16 +42,15 @@ The **Human Coalition Sky-Carrier HQ** and **Alien Mothership** use true **180°
   - Supporting Armor Ribs: `#242838` (Gunmetal)
   - Primary Light Accent: `#FF453A` (Molten Crimson-Ember window banks, core ring & breach beam)
   - Supporting Vent Glow: `#FF8A3D` (Warm secondary vents)
-- **Twilight Sky & Lighting Strategy:**
-  - Sky Gradient: `#070B19` (Zenith) → `#1B1E3D` → `#7C2D49` → `#F97316` (Cloud Horizon)
-  - Low Sunset Sun (`#FFE08A` key warmth on sunlit faces & `#FDBA74` cloud tops) vs. High Bright Moon (`#E8F4FF` cool slate-blue `OutdoorAmbient` shadow fill `#1C2648` & `#3B3154` cloud undersides)
-  - `Lighting.PrioritizeLightingQuality = true`; low `Atmosphere.Density` (~`0.18`) so horizon haze never washes out the Mothership on low-end devices.
+- **Permanent cinematic twilight** is locked for HQ. A peach horizon fades into violet and indigo above the deck. The native starfield stays visible over the mothership. There is no day/night cycle.
+  - The client applies `LobbyLayoutConfig.DUSK` at 18.45 game hours with cool outdoor fill (`#7883B1`), warm highlights and restrained bloom. Keep avatar faces, stairs and route arrows legible.
+  - The lobby zeroes native sun and moon sizes while keeping stars enabled. Match entry restores the original Sky and the arena uses the existing `LIGHTING` preset. Returning to HQ reapplies dusk.
 
 ---
 
 ## Locked Symmetrical 3-Tier Deck Architecture (Roblox Studs)
 
-Coordinate convention: `+X` = East, `+Y` = Up, `-Z` = North (toward the **Mothership**), `+Z` = South (Arrival Photo Deck). Overall deck footprint: **`192 × 184` studs** with 4 symmetrical corner underside hover-thrusters (`Y = -9` to `-18`), perimeter glass/cable safety rails, and blocky cloud shelves below (`Y = -44` to `-64`).
+Coordinate convention: `+X` = East, `+Y` = Up, `-Z` = North (toward the **Mothership**), `+Z` = South (Arrival Photo Deck). Overall deck footprint: **`192 × 184` studs** with 4 symmetrical corner underside hover-thrusters (`Y = -9` to `-18`), perimeter glass/cable safety rails, and drifting cloud banks centered below (`Y = -44` to `-64`).
 
 - **Tier 3 (`Y = +8`) — South Arrival & Photo Deck (`X: -38..+38, Z: +54..+92`):**
   - Generous, uncluttered elevated arrival balcony holding **HQ Spawn** (`[0, 8, 76]`) with twin wide side framing pylons and clear sightlines so entry screenshots/thumbnails frame the entire terraced HQ, **Command Tablet**, **North Launch Apron**, **Mothership**, **Sunset Sun**, and **Bright Moon**.
@@ -89,8 +88,10 @@ Every station combines a **signature 3D silhouette prop** with a **color-coded o
 ### Skybox Anchors (Forced-Perspective · Low-End Render Safe)
 
 - **Mothership:** Center `(0, 112, -182)`, Wingspan `260` studs, Pitch `12°` nose-down toward HQ (~`264` studs from Spawn so Roblox Quality 1–3 never clips or fades it out). Built as a **client-local visual Model** (~30 anchored `SmoothPlastic` + `Neon` parts, `CastShadow/CanCollide/CanQuery/CanTouch = false`) so `StreamingEnabled` never drops it.
-- **Sunset Sun:** `(-175, 24, -275)`, glowing low on the NW cloud horizon.
-- **Bright Moon:** `(165, 195, -265)`, crisp cool anchor in the dark NE upper sky.
+- The golden sun at `(-195, 56, -305)` and cratered blue moon at `(211, 190, -302)` use world-sized billboards with soft halos. Both sit behind the deck and foreground silhouettes.
+- Four floating outposts, two flight carriers and five scout ships frame the north approach. Keep the central beam clear. These silhouettes are decorative and have no collision or interaction.
+- Eighteen banks of overlapping rounded forms drift below HQ at a 20 Hz update cap. A ring of softer, tinted clouds sits behind the skyline. The client detaches the entire backdrop and pauses drift during matches.
+- In Studio Play, face north from spawn and check the sun above the leaderboard pier, the moon above the scouts, and clear space around the command tower. Orbit to the east rail to inspect the cloud layers. Repeat after a match and check low graphics for lost silhouettes or doubled discs.
 
 ---
 

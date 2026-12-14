@@ -189,7 +189,7 @@
 
 - **3D Sky-Carrier HQ & Mothership Skybox** · `P2 · Vertical Slice`
   `Design: Locked · Code: Built · Assets: Placeholder`
-  Have: Full locked 3-tier layout (`192×184`), Palette A, 15 color-coded modules, procedural 3D carrier & Mothership skybox (`LobbyLayoutConfig.luau`, `LobbyWorldBuilder.luau`, `Lobby/*`), station interactions (`LobbyService.luau`, `LobbyInteractionController.luau`), hybrid mobile HUD/shortcut/station/launch UI (`LobbyHud.luau` + stories), and 3 lobby unit test suites.
+  Have: Full locked 3-tier layout (`192×184`), Palette A, 15 color-coded modules, procedural 3D carrier and [permanent starry twilight lobby](./design/lobby-and-liveops/lobby-and-spectating.md) with a cratered moon, layered clouds, floating islands and distant fleets (`LobbyLayoutConfig.luau`, `LobbyWorldBuilder.luau`, `Lobby/*`), station interactions (`LobbyService.luau`, `LobbyInteractionController.luau`), hybrid mobile HUD/shortcut/station/launch UI (`LobbyHud.luau` + stories), and 3 lobby unit test suites.
   Lack: Production 3D art/material polish, live Meta/Shop/AFK station feature wiring, and final Studio `WorldAuditCore` QA pass.
   Ref: [Lobby & Spectating](./design/lobby-and-liveops/lobby-and-spectating.md) · [Lobby Build Spec](../.scratch/lobby-sky-carrier/spec.md)
 

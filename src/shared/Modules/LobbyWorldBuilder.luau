@@ -45,8 +45,8 @@ LobbyWorldBuilder.SERVER_FOLDER_NAME = SERVER_FOLDER_NAME
 LobbyWorldBuilder.CLIENT_FOLDER_NAME = CLIENT_FOLDER_NAME
 LobbyWorldBuilder.MODULES_FOLDER_NAME = MODULES_FOLDER_NAME
 
-function LobbyWorldBuilder.applyTwilightLighting(lighting: Lighting): ()
-	LobbyCarrierShell.applyTwilightLighting(lighting)
+function LobbyWorldBuilder.applyTwilightLighting(lighting: Lighting, lobby: boolean?): ()
+	LobbyCarrierShell.applyTwilightLighting(lighting, lobby)
 end
 
 function LobbyWorldBuilder.buildModuleById(mod: ModuleSpec, parent: Folder): Folder

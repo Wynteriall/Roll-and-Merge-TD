@@ -50,18 +50,24 @@ local function alignEntryCameraNorth(character: Model): ()
 	if rootPart == nil or not rootPart:IsA("BasePart") then
 		return
 	end
-	task.defer(function()
-		local camera = Workspace.CurrentCamera
-		if camera == nil then
-			return
-		end
-		camera.CameraType = Enum.CameraType.Custom
-		local pos = rootPart.Position
-		camera.CFrame = CFrame.lookAt(
-			Vector3.new(pos.X, pos.Y + 4, pos.Z + 12),
-			Vector3.new(pos.X, pos.Y + 6, pos.Z - 120)
-		)
-	end)
+	-- Let Roblox initialize its follow camera before setting the opening angle once.
+	controllerTrove:Add(
+		RunService.PreRender:Once(PerfMonitor.wrapNoArg("LobbyEntryCamera", function()
+			if character.Parent == nil or SessionController.sessionAtom().mode ~= "Lobby" then
+				return
+			end
+			local camera = Workspace.CurrentCamera
+			if camera == nil then
+				return
+			end
+			camera.CameraType = Enum.CameraType.Custom
+			local pos = rootPart.Position
+			camera.CFrame = CFrame.lookAt(
+				Vector3.new(pos.X, pos.Y + 4, pos.Z + 12),
+				Vector3.new(pos.X, pos.Y + 3, pos.Z - 120)
+			)
+		end))
+	)
 end
 
 function LobbyVisualController.Init(_registry: { [string]: any }): ()
@@ -97,7 +103,25 @@ function LobbyVisualController.Start(): ()
 	end
 	started = true
 
-	LobbyWorldBuilder.applyTwilightLighting(Lighting)
+	local original = Lighting:FindFirstChildOfClass("Sky")
+	local sky = original or Instance.new("Sky")
+	local sunSize, moonSize, stars = sky.SunAngularSize, sky.MoonAngularSize, sky.StarCount
+	local shown = sky.CelestialBodiesShown
+	local function restoreSky()
+		if original == nil then
+			sky.Parent = nil
+		end
+		sky.SunAngularSize = sunSize
+		sky.MoonAngularSize = moonSize
+		sky.StarCount = stars
+		sky.CelestialBodiesShown = shown
+	end
+	controllerTrove:Add(function()
+		restoreSky()
+		if original == nil then
+			sky:Destroy()
+		end
+	end)
 	local built = LobbyWorldBuilder.buildClientVisuals(Workspace, controllerTrove)
 	visualsFolder = built.root
 	cloudDrifters = built.cloudDrifters
@@ -106,6 +130,7 @@ function LobbyVisualController.Start(): ()
 
 	local driftCfg = LobbyStationCatalog.CLOUD_DRIFT
 	local wrapSpan = driftCfg.wrapHalfSpan * 2
+	local nextDrift = 0
 	controllerTrove:Connect(
 		RunService.Heartbeat,
 		PerfMonitor.wrapDt("LobbyCloudDrift", function(dt: number)
@@ -113,6 +138,10 @@ function LobbyVisualController.Start(): ()
 				return
 			end
 			driftElapsed += dt
+			if driftElapsed < nextDrift then
+				return
+			end
+			nextDrift = driftElapsed + 1 / 20
 			for i = 1, #cloudDrifters do
 				local d = cloudDrifters[i]
 				local offsetX = (driftElapsed * driftCfg.speedX * d.speedMul) % wrapSpan
@@ -133,18 +162,25 @@ function LobbyVisualController.Start(): ()
 		prevSession: SessionController.ClientSessionView?
 	): ()
 		if session.mode == "Match" then
+			restoreSky()
 			if visualsFolder ~= nil then
 				visualsFolder.Parent = nil
 			end
 			return
 		end
 
+		-- Keep native stars while the art-directed discs replace both engine lights.
+		LobbyWorldBuilder.applyTwilightLighting(Lighting, true)
+		sky.SunAngularSize = 0
+		sky.MoonAngularSize = 0
+		sky.CelestialBodiesShown = true
+		sky.StarCount = LobbyLayoutConfig.SKYBOX.starCount
+		sky.Parent = Lighting
 		if visualsFolder ~= nil and visualsFolder.Parent ~= Workspace then
 			visualsFolder.Parent = Workspace
 		end
 
 		if prevSession ~= nil and prevSession.mode == "Match" then
-			LobbyWorldBuilder.applyTwilightLighting(Lighting)
 			local player = Players.LocalPlayer
 			if player ~= nil and player.Character ~= nil then
 				alignEntryCameraNorth(player.Character)

@@ -102,6 +102,23 @@ test.suite("LobbyLayoutConfig", function()
 		check.is_true(LobbyLayoutConfig.LIGHTING.atmosphereDensity <= 0.24)
 	end)
 
+	test.case("permanent lobby dusk frames the starfield and both discs from arrival", function()
+		local sky = LobbyLayoutConfig.SKYBOX
+		check.is_true(
+			LobbyLayoutConfig.DUSK.clockTime > 18 and LobbyLayoutConfig.DUSK.clockTime < 19
+		)
+		check.is_true(LobbyLayoutConfig.LIGHTING.clockTime < 18)
+		check.is_true(sky.starCount > 0 and sky.starCount <= 5000)
+		check.is_true(sky.sunsetSun.pos.x < 0 and sky.brightMoon.pos.x > 0)
+		for _, body in ipairs({ sky.sunsetSun, sky.brightMoon }) do
+			local depth = 88 - body.pos.z
+			local height = body.pos.y - 15
+			check.is_true(height > body.radius)
+			check.is_true(height + body.radius < depth * math.tan(math.rad(32)))
+			check.is_true(math.abs(body.pos.x) + body.radius < depth * math.tan(math.rad(35)))
+		end
+	end)
+
 	test.case("higher decks have visibly lighter concrete even without color cues", function()
 		local function brightness(slab: LobbyLayoutConfig.DeckSlabSpec): number
 			local rgb = LobbyLayoutConfig.hexToRgb(slab.colorHex)

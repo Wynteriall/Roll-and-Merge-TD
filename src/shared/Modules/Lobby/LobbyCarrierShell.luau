@@ -13,8 +13,8 @@ type ThrusterSpec = LobbyLayoutConfig.ThrusterSpec
 
 local LobbyCarrierShell = {}
 
-function LobbyCarrierShell.applyTwilightLighting(lighting: Lighting): ()
-	local cfg = LobbyLayoutConfig.LIGHTING
+function LobbyCarrierShell.applyTwilightLighting(lighting: Lighting, lobby: boolean?): ()
+	local cfg = if lobby then LobbyLayoutConfig.DUSK else LobbyLayoutConfig.LIGHTING
 	pcall(function()
 		lighting.PrioritizeLightingQuality = cfg.prioritizeLightingQuality
 	end)
@@ -36,8 +36,12 @@ function LobbyCarrierShell.applyTwilightLighting(lighting: Lighting): ()
 	if atmosphere ~= nil then
 		atmosphere.Density = cfg.atmosphereDensity
 		atmosphere.Offset = cfg.atmosphereOffset
-		atmosphere.Color = Color3.fromRGB(249, 150, 96)
-		atmosphere.Decay = Color3.fromRGB(28, 30, 62)
+		atmosphere.Color = if lobby
+			then Color3.fromRGB(255, 181, 157)
+			else Color3.fromRGB(249, 150, 96)
+		atmosphere.Decay = if lobby
+			then Color3.fromRGB(100, 76, 159)
+			else Color3.fromRGB(28, 30, 62)
 		atmosphere.Glare = cfg.atmosphereGlare
 		atmosphere.Haze = cfg.atmosphereHaze
 	end
