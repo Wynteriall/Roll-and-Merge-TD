@@ -1,6 +1,6 @@
 --!strict
 -- Ticket 08 (Server): Production Sky-Carrier exterior hull polish:
--- Twilight Lighting preset, sloped armored undersides, 4 corner hover-thruster pods,
+-- Sloped armored undersides, 4 corner hover-thruster pods,
 -- illuminated Tier 1/2/3 staircases, glass/cable safety railings, twin Arrival Photo Deck pylons,
 -- and HQSpawnLocation facing North (-Z).
 
@@ -12,60 +12,6 @@ type RailingSpec = LobbyLayoutConfig.RailingSpec
 type ThrusterSpec = LobbyLayoutConfig.ThrusterSpec
 
 local LobbyCarrierShell = {}
-
-function LobbyCarrierShell.applyTwilightLighting(lighting: Lighting, lobby: boolean?): ()
-	local cfg = if lobby then LobbyLayoutConfig.DUSK else LobbyLayoutConfig.LIGHTING
-	pcall(function()
-		lighting.PrioritizeLightingQuality = cfg.prioritizeLightingQuality
-	end)
-	lighting.ClockTime = cfg.clockTime
-	lighting.GeographicLatitude = cfg.geographicLatitude
-	lighting.Brightness = cfg.brightness
-	lighting.ExposureCompensation = cfg.exposureCompensation
-	lighting.OutdoorAmbient = LobbyBuildKit.hexColor3(cfg.outdoorAmbientHex)
-	lighting.Ambient = LobbyBuildKit.hexColor3(cfg.ambientHex)
-	lighting.ColorShift_Top = LobbyBuildKit.hexColor3(cfg.colorShiftTopHex)
-	lighting.GlobalShadows = true
-
-	local atmosphere = lighting:FindFirstChildOfClass("Atmosphere")
-	if atmosphere == nil then
-		local created = Instance.new("Atmosphere")
-		created.Parent = lighting
-		atmosphere = created
-	end
-	if atmosphere ~= nil then
-		atmosphere.Density = cfg.atmosphereDensity
-		atmosphere.Offset = cfg.atmosphereOffset
-		atmosphere.Color = if lobby
-			then Color3.fromRGB(255, 181, 157)
-			else Color3.fromRGB(249, 150, 96)
-		atmosphere.Decay = if lobby
-			then Color3.fromRGB(100, 76, 159)
-			else Color3.fromRGB(28, 30, 62)
-		atmosphere.Glare = cfg.atmosphereGlare
-		atmosphere.Haze = cfg.atmosphereHaze
-	end
-
-	local bloom = lighting:FindFirstChildOfClass("BloomEffect")
-	if bloom == nil then
-		local created = Instance.new("BloomEffect")
-		created.Parent = lighting
-		bloom = created
-	end
-	if bloom ~= nil then
-		bloom.Enabled = true
-		bloom.Intensity = cfg.bloomIntensity
-		bloom.Size = cfg.bloomSize
-		bloom.Threshold = cfg.bloomThreshold
-	end
-
-	-- Disable DepthOfField so the forced-perspective Mothership stays razor-sharp
-	for _, child in ipairs(lighting:GetChildren()) do
-		if child:IsA("DepthOfFieldEffect") then
-			child.Enabled = false
-		end
-	end
-end
 
 local function buildStaircase(stair: StairSpec, parent: Folder): ()
 	local stairFolder = Instance.new("Folder")

@@ -7,10 +7,8 @@ local LobbyLayoutConfig = require("../LobbyLayoutConfig")
 local LobbyBuildKit = require("./LobbyBuildKit")
 
 export type CloudDrifter = {
-	part: Part,
-	baseX: number,
-	baseY: number,
-	baseZ: number,
+	target: PVInstance,
+	origin: CFrame,
 	phase: number,
 	speedMul: number,
 }
@@ -580,10 +578,8 @@ local function buildCloudSea(root: Folder): { CloudDrifter }
 			mesh.Offset = offset
 			mesh.Parent = part
 			table.insert(drifters, {
-				part = part,
-				baseX = shelf.x,
-				baseY = shelf.y,
-				baseZ = shelf.z,
+				target = part :: PVInstance,
+				origin = part.CFrame,
 				phase = phase,
 				speedMul = shelf.speed,
 			})
@@ -603,11 +599,7 @@ function LobbySkyboxBuilder.buildClientVisuals(
 	folderName: string,
 	trove: any?
 ): ClientVisualsResult
-	local existing = workspaceRef:FindFirstChild(folderName)
-	if existing ~= nil then
-		existing:Destroy()
-	end
-
+	assert(not workspaceRef:FindFirstChild(folderName), "Existing client visuals in Workspace")
 	local root = Instance.new("Folder")
 	root.Name = folderName
 	root.Parent = workspaceRef

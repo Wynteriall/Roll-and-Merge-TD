@@ -2,7 +2,7 @@
 -- Client-local Sky-Carrier visuals (Mothership, Sunset Sun, Bright Moon, Cloud Sea),
 -- Twilight Lighting, entry Spawn Photo framing, and PerfBudget benchmark station registration.
 
-local Lighting = game:GetService("Lighting")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 local Workspace = game:GetService("Workspace")
@@ -16,6 +16,7 @@ local LobbyLayoutConfig = require("@game/ReplicatedStorage/Shared/Modules/LobbyL
 local LobbyStationCatalog = require("@game/ReplicatedStorage/Shared/Modules/LobbyStationCatalog")
 local LobbyWorldBuilder = require("@game/ReplicatedStorage/Shared/Modules/LobbyWorldBuilder")
 
+local Twilight = require("../Twilight")
 local SessionController = require("./SessionController")
 
 type CloudDrifter = LobbyWorldBuilder.CloudDrifter
@@ -103,28 +104,37 @@ function LobbyVisualController.Start(): ()
 	end
 	started = true
 
-	local original = Lighting:FindFirstChildOfClass("Sky")
-	local sky = original or Instance.new("Sky")
-	local sunSize, moonSize, stars = sky.SunAngularSize, sky.MoonAngularSize, sky.StarCount
-	local shown = sky.CelestialBodiesShown
-	local function restoreSky()
-		if original == nil then
-			sky.Parent = nil
-		end
-		sky.SunAngularSize = sunSize
-		sky.MoonAngularSize = moonSize
-		sky.StarCount = stars
-		sky.CelestialBodiesShown = shown
+	if ReplicatedStorage:GetAttribute("BackdropSource") == nil then
+		ReplicatedStorage:GetAttributeChangedSignal("BackdropSource"):Wait()
 	end
-	controllerTrove:Add(function()
-		restoreSky()
-		if original == nil then
-			sky:Destroy()
+	local source = ReplicatedStorage:GetAttribute("BackdropSource")
+	if source == "Authored" then
+		local template = ReplicatedStorage:WaitForChild("SkyCarrierBackdrop")
+		assert(template:IsA("Folder"), "Missing backdrop folder")
+		local root = template:Clone()
+		controllerTrove:Add(root)
+		root.Name = LobbyWorldBuilder.CLIENT_FOLDER_NAME
+		visualsFolder = root
+		local clouds = assert(root:FindFirstChild("CloudSea"), "Incomplete sky template")
+		for _, bank in clouds:GetChildren() do
+			if bank:IsA("Model") then
+				table.insert(cloudDrifters, {
+					target = bank,
+					origin = bank:GetPivot(),
+					phase = bank:GetAttribute("DriftPhase"),
+					speedMul = bank:GetAttribute("DriftSpeed"),
+				})
+			end
 		end
-	end)
-	local built = LobbyWorldBuilder.buildClientVisuals(Workspace, controllerTrove)
-	visualsFolder = built.root
-	cloudDrifters = built.cloudDrifters
+	elseif source == "Generated" then
+		controllerTrove:Add(Twilight.applyGeneratedLobby())
+		local built = LobbyWorldBuilder.buildClientVisuals(Workspace, controllerTrove)
+		visualsFolder = built.root
+		cloudDrifters = built.cloudDrifters
+	else
+		warn("Lobby sky unavailable. Check the server backdrop validation.")
+		return
+	end
 	driftElapsed = 0
 	registerBenchmarkStations()
 
@@ -145,14 +155,16 @@ function LobbyVisualController.Start(): ()
 			for i = 1, #cloudDrifters do
 				local d = cloudDrifters[i]
 				local offsetX = (driftElapsed * driftCfg.speedX * d.speedMul) % wrapSpan
-				local x = d.baseX + offsetX
-				if x > driftCfg.wrapHalfSpan then
-					x -= wrapSpan
+				local limit = if math.abs(d.origin.X) < driftCfg.wrapHalfSpan
+					then driftCfg.wrapHalfSpan
+					else d.origin.X + driftCfg.wrapHalfSpan
+				if d.origin.X + offsetX > limit then
+					offsetX -= wrapSpan
 				end
-				local y = d.baseY
-					+ math.sin(driftElapsed * driftCfg.bobSpeed + d.phase)
-						* driftCfg.bobAmplitude
-				d.part.CFrame = CFrame.new(x, y, d.baseZ)
+				local bob = (
+					math.sin(driftElapsed * driftCfg.bobSpeed + d.phase) - math.sin(d.phase)
+				) * driftCfg.bobAmplitude
+				d.target:PivotTo(d.origin + Vector3.new(offsetX, bob, 0))
 			end
 		end)
 	)
@@ -162,20 +174,12 @@ function LobbyVisualController.Start(): ()
 		prevSession: SessionController.ClientSessionView?
 	): ()
 		if session.mode == "Match" then
-			restoreSky()
 			if visualsFolder ~= nil then
 				visualsFolder.Parent = nil
 			end
 			return
 		end
 
-		-- Keep native stars while the art-directed discs replace both engine lights.
-		LobbyWorldBuilder.applyTwilightLighting(Lighting, true)
-		sky.SunAngularSize = 0
-		sky.MoonAngularSize = 0
-		sky.CelestialBodiesShown = true
-		sky.StarCount = LobbyLayoutConfig.SKYBOX.starCount
-		sky.Parent = Lighting
 		if visualsFolder ~= nil and visualsFolder.Parent ~= Workspace then
 			visualsFolder.Parent = Workspace
 		end

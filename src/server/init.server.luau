@@ -1,6 +1,14 @@
 --!strict
 
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
+local LobbyBackdrop = require("@self/LobbyBackdrop")
+
+local ok, source = pcall(LobbyBackdrop.stage, game)
+if not ok then
+	warn("Invalid lobby sky. Restore the paired export: " .. tostring(source))
+end
+ReplicatedStorage:SetAttribute("BackdropSource", if ok then source else "Invalid")
 
 local StudioBridge = require("@game/ReplicatedStorage/Shared/Devkit/StudioBridge")
 if __STUDIO_DEV__ ~= false and RunService:IsStudio() then

@@ -2,7 +2,6 @@
 -- Server-authoritative Sky-Carrier Lobby world lifecycle & spawn orientation service.
 
 local CollectionService = game:GetService("CollectionService")
-local Lighting = game:GetService("Lighting")
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 local Workspace = game:GetService("Workspace")
@@ -115,7 +114,6 @@ local function buildWorld(): boolean
 		worldRoot = generated
 		generated.Parent = Workspace
 	end
-	LobbyWorldBuilder.applyTwilightLighting(Lighting)
 	return true
 end
 

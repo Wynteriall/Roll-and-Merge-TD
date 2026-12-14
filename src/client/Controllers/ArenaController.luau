@@ -3,7 +3,6 @@
 -- active/dormant 6x3 tactical grids, corner energy pylons, and fixed tactical camera.
 
 local CollectionService = game:GetService("CollectionService")
-local Lighting = game:GetService("Lighting")
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 local StarterGui = game:GetService("StarterGui")
@@ -15,7 +14,7 @@ local PerfMonitor = require("@game/ReplicatedStorage/Shared/Devkit/PerfMonitor")
 local PerfUtil = require("@game/ReplicatedStorage/Shared/Devkit/PerfUtil")
 local StudioBridge = require("@game/ReplicatedStorage/Shared/Devkit/StudioBridge")
 local GameConfig = require("@game/ReplicatedStorage/Shared/Modules/GameConfig")
-local LobbyWorldBuilder = require("@game/ReplicatedStorage/Shared/Modules/LobbyWorldBuilder")
+local Twilight = require("../Twilight")
 local TrackGeometry = require("@game/ReplicatedStorage/Shared/Modules/TrackGeometry")
 
 local SessionController = require("./SessionController")
@@ -23,7 +22,6 @@ local SessionController = require("./SessionController")
 local ARENA_FOLDER_NAME = "RollAndMergeArena"
 local ACTIVE_TILE_TAG = "ActiveGridTile"
 local TRACK_SEGMENT_SAMPLES = 72
-local MATCH_CC_NAME = "MatchArenaColorCorrection"
 
 -- Stylized Sky-Carrier Twilight Palette (aligned with docs/design/visuals/art-direction.md)
 local PALETTE = table.freeze({
@@ -104,31 +102,6 @@ local function makeWedge(
 	wedge.CFrame = cframe
 	wedge.Color = color
 	return wedge
-end
-
-local function applyMatchLighting(): ()
-	LobbyWorldBuilder.applyTwilightLighting(Lighting)
-
-	local bloom = Lighting:FindFirstChildOfClass("BloomEffect")
-	if bloom ~= nil then
-		bloom.Enabled = true
-		bloom.Intensity = 0.52
-		bloom.Size = 22
-		bloom.Threshold = 1.12
-	end
-
-	local existingCc = Lighting:FindFirstChild(MATCH_CC_NAME)
-	if existingCc ~= nil then
-		existingCc:Destroy()
-	end
-	local cc = Instance.new("ColorCorrectionEffect")
-	cc.Name = MATCH_CC_NAME
-	cc.Brightness = 0.02
-	cc.Contrast = 0.08
-	cc.Saturation = 0.1
-	cc.TintColor = Color3.fromRGB(244, 248, 255)
-	cc.Parent = Lighting
-	matchTrove:Add(cc)
 end
 
 local function buildCarrierDeckShell(arenaOrigin: Vector3, parent: Folder): ()
@@ -831,7 +804,7 @@ local function enterMatch(arenaOrigin: Vector3): ()
 	isMatchActive = true
 	currentArenaOrigin = arenaOrigin
 
-	applyMatchLighting()
+	matchTrove:Add(Twilight.applyMatch())
 	buildArenaGeometry(arenaOrigin)
 	disableDefaultPlayerControls(arenaOrigin)
 	updateTacticalCamera(0)
