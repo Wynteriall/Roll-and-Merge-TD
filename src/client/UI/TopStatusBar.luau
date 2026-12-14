@@ -17,6 +17,7 @@ export type TopStatusBarProps = {
 	settings: () -> PlayerSettingsData,
 	fpsPingText: () -> string,
 	onToggleSettings: () -> (),
+	onOpenManual: (() -> ())?,
 	onReturnToLobby: (() -> ())?,
 }
 
@@ -149,7 +150,7 @@ local function TopStatusBar(props: TopStatusBarProps): Frame
 		BackgroundTransparency = 1,
 
 		create("UISizeConstraint")({
-			MaxSize = Vector2.new(860, 148),
+			MaxSize = Vector2.new(940, 148),
 		}),
 
 		create("UIListLayout")({
@@ -248,9 +249,39 @@ local function TopStatusBar(props: TopStatusBarProps): Frame
 				return matchState().diceGeneratorProgress
 			end),
 
+			if props.onOpenManual ~= nil
+				then create("TextButton")({
+					Name = "GuideButton",
+					LayoutOrder = 6,
+					Size = UDim2.fromOffset(58, 58),
+					BackgroundColor3 = Theme.Colors.Surface,
+					BorderSizePixel = 0,
+					Active = true,
+					Font = Theme.Typography.HeadingFont,
+					TextSize = Theme.Typography.CaptionSize,
+					TextColor3 = Theme.Colors.Accent,
+					TextWrapped = true,
+					Text = "GUIDE\n[?]",
+					Activated = function()
+						if props.onOpenManual ~= nil then
+							props.onOpenManual()
+						end
+					end,
+
+					create("UICorner")({
+						CornerRadius = Theme.Radii.Medium,
+					}),
+
+					create("UIStroke")({
+						Color = Theme.Colors.Accent,
+						Thickness = 1,
+					}),
+				})
+				else nil,
+
 			create("TextButton")({
 				Name = "SettingsButton",
-				LayoutOrder = 6,
+				LayoutOrder = 7,
 				Size = UDim2.fromOffset(60, 58),
 				BackgroundColor3 = Theme.Colors.Surface,
 				BorderSizePixel = 0,
@@ -283,7 +314,7 @@ local function TopStatusBar(props: TopStatusBarProps): Frame
 			if props.onReturnToLobby ~= nil
 				then create("TextButton")({
 					Name = "ReturnHqButton",
-					LayoutOrder = 7,
+					LayoutOrder = 8,
 					Size = UDim2.fromOffset(52, 58),
 					BackgroundColor3 = Theme.Colors.SurfaceHover,
 					BorderSizePixel = 0,

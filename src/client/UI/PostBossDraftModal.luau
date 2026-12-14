@@ -8,13 +8,19 @@ local ChapterLogic = require("@game/ReplicatedStorage/Shared/Modules/ChapterLogi
 local GameConfig = require("@game/ReplicatedStorage/Shared/Modules/GameConfig")
 local MatchTypes = require("@game/ReplicatedStorage/Shared/Modules/MatchTypes")
 local MatchViewCodec = require("@game/ReplicatedStorage/Shared/Modules/MatchViewCodec")
+local PlayerSettings = require("@game/ReplicatedStorage/Shared/Modules/PlayerSettings")
+local HudHelpers = require("./HudHelpers")
+local KeywordChip = require("./KeywordChip")
 
 type MatchView = MatchViewCodec.MatchView
+type PlayerSettingsData = PlayerSettings.PlayerSettingsData
 type UnitId = MatchTypes.UnitId
 
 export type PostBossDraftModalProps = {
 	matchState: () -> MatchView,
+	settings: (() -> PlayerSettingsData)?,
 	onSelectDraftPick: (number) -> (),
+	onInspectKeyword: ((string) -> ())?,
 }
 
 local create = Vide.create
@@ -72,7 +78,8 @@ local function PostBossDraftModal(props: PostBossDraftModalProps): Frame
 		Name = "PostBossDraftModal",
 		AnchorPoint = Vector2.new(0.5, 0),
 		Position = UDim2.new(0.5, 0, 0, 184),
-		Size = UDim2.new(0.92, 0, 0, 152),
+		Size = UDim2.fromScale(0.92, 0),
+		AutomaticSize = Enum.AutomaticSize.Y,
 		BackgroundColor3 = Theme.Colors.Surface,
 		BorderSizePixel = 0,
 		Active = true,
@@ -83,7 +90,8 @@ local function PostBossDraftModal(props: PostBossDraftModalProps): Frame
 		end,
 
 		create("UISizeConstraint")({
-			MaxSize = Vector2.new(600, 168),
+			MinSize = Vector2.new(0, 152),
+			MaxSize = Vector2.new(640, 240),
 		}),
 
 		create("UICorner")({
@@ -126,22 +134,57 @@ local function PostBossDraftModal(props: PostBossDraftModalProps): Frame
 			end,
 		}),
 
-		create("TextLabel")({
-			Name = "NextBossTeaser",
+		create("Frame")({
+			Name = "NextBossRow",
 			LayoutOrder = 2,
-			Size = UDim2.new(1, 0, 0, 16),
+			Size = UDim2.new(1, 0, 0, Theme.Touch.MinTargetPx),
 			BackgroundTransparency = 1,
-			Font = Theme.Typography.BodyFont,
-			TextSize = Theme.Typography.CaptionSize,
-			TextColor3 = Theme.Colors.TextSecondary,
-			Text = function()
-				local s = matchState()
-				return string.format(
-					"Next Boss: %s — %s",
-					ChapterLogic.getBossTitle(s.upcomingBossArchetype),
-					ChapterLogic.getCounterHint(s.upcomingBossArchetype)
-				)
-			end,
+
+			create("UIListLayout")({
+				FillDirection = Enum.FillDirection.Horizontal,
+				VerticalAlignment = Enum.VerticalAlignment.Center,
+				Padding = UDim.new(0, Theme.Spacing.Sm),
+				SortOrder = Enum.SortOrder.LayoutOrder,
+			}),
+
+			create("TextLabel")({
+				Name = "NextBossTeaser",
+				LayoutOrder = 1,
+				Size = UDim2.fromOffset(0, Theme.Touch.MinTargetPx),
+				BackgroundTransparency = 1,
+				Font = Theme.Typography.BodyFont,
+				TextSize = Theme.Typography.CaptionSize,
+				TextColor3 = Theme.Colors.TextSecondary,
+				TextWrapped = true,
+				TextXAlignment = Enum.TextXAlignment.Left,
+				Text = function()
+					local s = matchState()
+					return string.format(
+						"Next Boss: %s — %s",
+						ChapterLogic.getBossTitle(s.upcomingBossArchetype),
+						ChapterLogic.getCounterHint(s.upcomingBossArchetype)
+					)
+				end,
+
+				create("UIFlexItem")({
+					FlexMode = Enum.UIFlexMode.Fill,
+				}),
+			}),
+
+			if props.onInspectKeyword ~= nil
+				then KeywordChip({
+					keywordId = function()
+						return HudHelpers.getBossKeywordId(matchState().upcomingBossArchetype)
+					end,
+					settings = function()
+						return HudHelpers.resolveSettings(props.settings)
+					end,
+					onInspectKeyword = props.onInspectKeyword,
+					layoutOrder = 2,
+					useShortLabel = false,
+					minWidth = 84,
+				})
+				else nil,
 		}),
 
 		create("Frame")({

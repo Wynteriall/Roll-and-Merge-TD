@@ -12,7 +12,9 @@ local BattleStatsDrawer = require("./BattleStatsDrawer")
 local BossWarningBanner = require("./BossWarningBanner")
 local BottomControlsBar = require("./BottomControlsBar")
 local BountyMissionBar = require("./BountyMissionBar")
+local FieldManualModal = require("./FieldManualModal")
 local HudHelpers = require("./HudHelpers")
+local KeywordPopover = require("./KeywordPopover")
 local MatchEndOverlay = require("./MatchEndOverlay")
 local PostBossDraftModal = require("./PostBossDraftModal")
 local SelectedTileBar = require("./SelectedTileBar")
@@ -47,6 +49,8 @@ local create = Vide.create
 local function MatchHud(props: MatchHudProps): Frame
 	local upgradesOpen = Vide.source(false)
 	local telemetryOpen = Vide.source(false)
+	local manualOpen = Vide.source(false)
+	local inspectedKeywordId = Vide.source(nil :: string?)
 	local telemetryWindow = HudHelpers.createWindowSource("FullMatch")
 	local telemetryScope = HudHelpers.createScopeSource("Mine")
 	local matchActions = props.matchActions
@@ -54,6 +58,10 @@ local function MatchHud(props: MatchHudProps): Frame
 
 	local function readTelemetry(): TelemetrySnapshotView
 		return if props.telemetry ~= nil then props.telemetry() else EMPTY_TELEMETRY
+	end
+
+	local function inspectKeyword(keywordId: string): ()
+		inspectedKeywordId(keywordId)
 	end
 
 	return create("Frame")({
@@ -70,6 +78,9 @@ local function MatchHud(props: MatchHudProps): Frame
 			settings = props.settings,
 			fpsPingText = props.fpsPingText,
 			onToggleSettings = settingsActions.toggleOpen,
+			onOpenManual = function()
+				manualOpen(not manualOpen())
+			end,
 			onReturnToLobby = matchActions.returnToLobby,
 		}),
 
@@ -101,6 +112,8 @@ local function MatchHud(props: MatchHudProps): Frame
 
 		BossWarningBanner({
 			matchState = props.matchState,
+			settings = props.settings,
+			onInspectKeyword = inspectKeyword,
 		}),
 
 		BountyMissionBar({
@@ -110,7 +123,9 @@ local function MatchHud(props: MatchHudProps): Frame
 
 		PostBossDraftModal({
 			matchState = props.matchState,
+			settings = props.settings,
 			onSelectDraftPick = matchActions.selectDraftPick,
+			onInspectKeyword = inspectKeyword,
 		}),
 
 		create("Frame")({
@@ -137,6 +152,7 @@ local function MatchHud(props: MatchHudProps): Frame
 				matchState = props.matchState,
 				selectedTile = props.selectedTile,
 				settings = props.settings,
+				onInspectKeyword = inspectKeyword,
 				onMerge = matchActions.mergeTile,
 				onPeelReroll = matchActions.peelRerollTile,
 				onSell = matchActions.sellTileUnit,
@@ -183,6 +199,32 @@ local function MatchHud(props: MatchHudProps): Frame
 			onResetTab = settingsActions.resetTab,
 			onResetAll = settingsActions.resetAll,
 		}),
+
+		Vide.show(manualOpen, function()
+			return FieldManualModal({
+				isOpen = manualOpen,
+				settings = props.settings,
+				onClose = function()
+					manualOpen(false)
+				end,
+				onInspectKeyword = inspectKeyword,
+			})
+		end),
+
+		Vide.show(function()
+			return inspectedKeywordId() ~= nil
+		end, function()
+			return KeywordPopover({
+				keywordId = inspectedKeywordId,
+				settings = props.settings,
+				onClose = function()
+					inspectedKeywordId(nil)
+				end,
+				onOpenManual = function()
+					manualOpen(true)
+				end,
+			})
+		end),
 	})
 end
 

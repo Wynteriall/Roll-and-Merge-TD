@@ -6,10 +6,13 @@ local Vide = require("@game/ReplicatedStorage/Packages/Vide")
 local Theme = require("@game/ReplicatedStorage/Shared/Devkit/Theme")
 local CombatTelemetry = require("@game/ReplicatedStorage/Shared/Modules/CombatTelemetry")
 local GameConfig = require("@game/ReplicatedStorage/Shared/Modules/GameConfig")
+local KeywordRegistry = require("@game/ReplicatedStorage/Shared/Modules/KeywordRegistry")
 local MatchTypes = require("@game/ReplicatedStorage/Shared/Modules/MatchTypes")
 local MatchViewCodec = require("@game/ReplicatedStorage/Shared/Modules/MatchViewCodec")
 local PlayerSettings = require("@game/ReplicatedStorage/Shared/Modules/PlayerSettings")
 
+type KeywordAccentKey = KeywordRegistry.KeywordAccentKey
+type ManualSectionId = KeywordRegistry.ManualSectionId
 type MatchView = MatchViewCodec.MatchView
 type PlayerSettingsData = PlayerSettings.PlayerSettingsData
 type Rarity = MatchTypes.Rarity
@@ -218,6 +221,79 @@ function HudHelpers.readControl<T>(control: any, fallback: T): T
 		return control :: T
 	end
 	return fallback
+end
+
+local DEFAULT_SETTINGS: PlayerSettingsData = table.freeze(PlayerSettings.createDefault())
+
+function HudHelpers.resolveSettings(settings: (() -> PlayerSettingsData)?): PlayerSettingsData
+	return if settings ~= nil then settings() else DEFAULT_SETTINGS
+end
+
+function HudHelpers.getBossKeywordId(archetype: MatchTypes.BossArchetype): string
+	return if archetype == "None" then "BossChapters" else archetype
+end
+
+function HudHelpers.createManualSectionSource(
+	initial: ManualSectionId
+): (ManualSectionId?) -> ManualSectionId
+	return (Vide.source(initial) :: any) :: (ManualSectionId?) -> ManualSectionId
+end
+
+function HudHelpers.parseManualSection(raw: unknown, fallback: ManualSectionId): ManualSectionId
+	if raw == "HowToPlay" then
+		return "HowToPlay"
+	elseif raw == "Keywords" then
+		return "Keywords"
+	elseif raw == "Bestiary" then
+		return "Bestiary"
+	elseif raw == "RecipesOdds" then
+		return "RecipesOdds"
+	end
+	return fallback
+end
+
+function HudHelpers.getKeywordAccentColor(
+	accent: KeywordAccentKey,
+	settingsData: PlayerSettingsData
+): Color3
+	local palette = PlayerSettings.getCombatStatusColors(settingsData.colorblindMode)
+	if accent == "Physical" then
+		local c = palette.physical
+		return Color3.fromRGB(c.r, c.g, c.b)
+	elseif accent == "Emp" then
+		local c = palette.emp
+		return Color3.fromRGB(c.r, c.g, c.b)
+	elseif accent == "Elemental" then
+		local c = palette.elemental
+		return Color3.fromRGB(c.r, c.g, c.b)
+	elseif accent == "Shield" then
+		local c = palette.shield
+		return Color3.fromRGB(c.r, c.g, c.b)
+	elseif accent == "Boss" then
+		local c = palette.boss
+		return Color3.fromRGB(c.r, c.g, c.b)
+	elseif accent == "Debuff" then
+		local c = palette.debuffText
+		return Color3.fromRGB(c.r, c.g, c.b)
+	elseif settingsData.colorblindMode ~= "Off" then
+		if accent == "Gold" or accent == "Warning" then
+			local c = palette.shield
+			return Color3.fromRGB(c.r, c.g, c.b)
+		elseif accent == "Success" then
+			local c = palette.hp
+			return Color3.fromRGB(c.r, c.g, c.b)
+		elseif accent == "Danger" then
+			local c = palette.boss
+			return Color3.fromRGB(c.r, c.g, c.b)
+		end
+	elseif accent == "Gold" or accent == "Warning" then
+		return Theme.Colors.Warning
+	elseif accent == "Success" then
+		return Theme.Colors.Success
+	elseif accent == "Danger" then
+		return Theme.Colors.Danger
+	end
+	return Theme.Colors.Accent
 end
 
 function HudHelpers.createMockSettings(): PlayerSettingsData

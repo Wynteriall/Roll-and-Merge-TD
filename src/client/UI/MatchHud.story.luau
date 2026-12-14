@@ -13,10 +13,19 @@ return {
 		won = false,
 		lost = false,
 		settingsOpen = false,
+		tooltipMode = "Tap",
 		selectedTile = 1,
 	},
 	story = function(props: { controls: { [string]: any } })
 		local settingsSource = Vide.source(PlayerSettings.createDefault())
+		local derivedSettings = Vide.derive(function()
+			local current = PlayerSettings.clone(settingsSource())
+			local mode = HudHelpers.readControl(props.controls.tooltipMode, "Tap")
+			if mode == "Hold" or mode == "Off" or mode == "Tap" then
+				current.keywordTooltips = mode
+			end
+			return current
+		end)
 		local localOpen = Vide.source(false)
 		local telemetrySource = Vide.source(CombatTelemetry.createMockSnapshot("FullMatch", "Mine"))
 		local stateDerived = Vide.derive(function()
@@ -89,7 +98,7 @@ return {
 			telemetry = telemetrySource,
 			selectedTile = selectedDerived,
 			avatarMoveMode = avatarMoveModeSource,
-			settings = settingsSource,
+			settings = derivedSettings,
 			settingsOpen = settingsOpenDerived,
 			viewportScale = scaleSource,
 			fpsPingText = fpsSource,

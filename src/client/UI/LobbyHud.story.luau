@@ -30,6 +30,7 @@ return {
 		return LobbyHud({
 			interactionState = stateDerived,
 			viewportScale = scaleSource,
+			settings = Vide.source(HudHelpers.createMockSettings()),
 			onToggleStation = function() end,
 			onCloseStation = function() end,
 			onStationAction = function() end,

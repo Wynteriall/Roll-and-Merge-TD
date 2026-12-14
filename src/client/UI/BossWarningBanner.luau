@@ -6,11 +6,17 @@ local Vide = require("@game/ReplicatedStorage/Packages/Vide")
 local Theme = require("@game/ReplicatedStorage/Shared/Devkit/Theme")
 local ChapterLogic = require("@game/ReplicatedStorage/Shared/Modules/ChapterLogic")
 local MatchViewCodec = require("@game/ReplicatedStorage/Shared/Modules/MatchViewCodec")
+local PlayerSettings = require("@game/ReplicatedStorage/Shared/Modules/PlayerSettings")
+local HudHelpers = require("./HudHelpers")
+local KeywordChip = require("./KeywordChip")
 
 type MatchView = MatchViewCodec.MatchView
+type PlayerSettingsData = PlayerSettings.PlayerSettingsData
 
 export type BossWarningBannerProps = {
 	matchState: () -> MatchView,
+	settings: (() -> PlayerSettingsData)?,
+	onInspectKeyword: ((string) -> ())?,
 }
 
 local create = Vide.create
@@ -18,11 +24,17 @@ local create = Vide.create
 local function BossWarningBanner(props: BossWarningBannerProps): Frame
 	local matchState = props.matchState
 
+	local function getSettings(): PlayerSettingsData
+		return HudHelpers.resolveSettings(props.settings)
+	end
+
 	return create("Frame")({
 		Name = "BossWarningBanner",
 		AnchorPoint = Vector2.new(0.5, 0),
 		Position = UDim2.new(0.5, 0, 0, 72),
-		Size = UDim2.new(0.92, 0, 0, 44),
+		Size = UDim2.fromScale(0.92, 0),
+		AutomaticSize = Enum.AutomaticSize.Y,
+		Active = true,
 		BackgroundColor3 = function()
 			return if matchState().bossTimerRemaining > 0
 				then Theme.Colors.Danger
@@ -36,7 +48,8 @@ local function BossWarningBanner(props: BossWarningBannerProps): Frame
 		end,
 
 		create("UISizeConstraint")({
-			MaxSize = Vector2.new(640, 48),
+			MinSize = Vector2.new(0, 56),
+			MaxSize = Vector2.new(680, 84),
 		}),
 
 		create("UICorner")({
@@ -54,64 +67,99 @@ local function BossWarningBanner(props: BossWarningBannerProps): Frame
 
 		create("UIPadding")({
 			PaddingLeft = UDim.new(0, Theme.Spacing.Md),
-			PaddingRight = UDim.new(0, Theme.Spacing.Md),
+			PaddingRight = UDim.new(0, Theme.Spacing.Sm),
 			PaddingTop = UDim.new(0, Theme.Spacing.Xs),
 			PaddingBottom = UDim.new(0, Theme.Spacing.Xs),
 		}),
 
 		create("UIListLayout")({
-			FillDirection = Enum.FillDirection.Vertical,
+			FillDirection = Enum.FillDirection.Horizontal,
 			HorizontalAlignment = Enum.HorizontalAlignment.Left,
 			VerticalAlignment = Enum.VerticalAlignment.Center,
-			Padding = UDim.new(0, Theme.Spacing.Xs),
+			Padding = UDim.new(0, Theme.Spacing.Sm),
 			SortOrder = Enum.SortOrder.LayoutOrder,
 		}),
 
-		create("TextLabel")({
-			Name = "TitleLabel",
+		create("Frame")({
+			Name = "InfoStack",
 			LayoutOrder = 1,
-			Size = UDim2.new(1, 0, 0, 18),
+			Size = UDim2.fromScale(0, 0),
+			AutomaticSize = Enum.AutomaticSize.Y,
 			BackgroundTransparency = 1,
-			Font = Theme.Typography.HeadingFont,
-			TextSize = Theme.Typography.BodySize,
-			TextXAlignment = Enum.TextXAlignment.Left,
-			TextTruncate = Enum.TextTruncate.AtEnd,
-			TextColor3 = Theme.Colors.TextPrimary,
-			Text = function()
-				local s = matchState()
-				local title = ChapterLogic.getBossTitle(s.upcomingBossArchetype)
-				if s.bossTimerRemaining > 0 then
+
+			create("UIFlexItem")({
+				FlexMode = Enum.UIFlexMode.Fill,
+			}),
+
+			create("UIListLayout")({
+				FillDirection = Enum.FillDirection.Vertical,
+				HorizontalAlignment = Enum.HorizontalAlignment.Left,
+				VerticalAlignment = Enum.VerticalAlignment.Center,
+				Padding = UDim.new(0, Theme.Spacing.Xs),
+				SortOrder = Enum.SortOrder.LayoutOrder,
+			}),
+
+			create("TextLabel")({
+				Name = "TitleLabel",
+				LayoutOrder = 1,
+				Size = UDim2.fromScale(1, 0),
+				AutomaticSize = Enum.AutomaticSize.Y,
+				BackgroundTransparency = 1,
+				Font = Theme.Typography.HeadingFont,
+				TextSize = Theme.Typography.BodySize,
+				TextXAlignment = Enum.TextXAlignment.Left,
+				TextWrapped = true,
+				TextColor3 = Theme.Colors.TextPrimary,
+				Text = function()
+					local s = matchState()
+					local title = ChapterLogic.getBossTitle(s.upcomingBossArchetype)
+					if s.bossTimerRemaining > 0 then
+						return string.format(
+							"CHAPTER %d BOSS ACTIVE: %s — %.1fs LEFT",
+							s.chapter,
+							title,
+							s.bossTimerRemaining
+						)
+					end
 					return string.format(
-						"CHAPTER %d BOSS ACTIVE: %s — %.1fs LEFT",
+						"CH %d BOSS @ WAVE %d: %s (%s)",
 						s.chapter,
+						s.upcomingBossWave,
 						title,
-						s.bossTimerRemaining
+						s.upcomingBossArchetype
 					)
-				end
-				return string.format(
-					"CH %d BOSS @ WAVE %d: %s (%s)",
-					s.chapter,
-					s.upcomingBossWave,
-					title,
-					s.upcomingBossArchetype
-				)
-			end,
+				end,
+			}),
+
+			create("TextLabel")({
+				Name = "HintLabel",
+				LayoutOrder = 2,
+				Size = UDim2.fromScale(1, 0),
+				AutomaticSize = Enum.AutomaticSize.Y,
+				BackgroundTransparency = 1,
+				Font = Theme.Typography.BodyFont,
+				TextSize = Theme.Typography.CaptionSize,
+				TextXAlignment = Enum.TextXAlignment.Left,
+				TextWrapped = true,
+				TextColor3 = Theme.Colors.TextSecondary,
+				Text = function()
+					return ChapterLogic.getCounterHint(matchState().upcomingBossArchetype)
+				end,
+			}),
 		}),
 
-		create("TextLabel")({
-			Name = "HintLabel",
-			LayoutOrder = 2,
-			Size = UDim2.new(1, 0, 0, 16),
-			BackgroundTransparency = 1,
-			Font = Theme.Typography.BodyFont,
-			TextSize = Theme.Typography.CaptionSize,
-			TextXAlignment = Enum.TextXAlignment.Left,
-			TextTruncate = Enum.TextTruncate.AtEnd,
-			TextColor3 = Theme.Colors.TextSecondary,
-			Text = function()
-				return ChapterLogic.getCounterHint(matchState().upcomingBossArchetype)
-			end,
-		}),
+		if props.onInspectKeyword ~= nil
+			then KeywordChip({
+				keywordId = function()
+					return HudHelpers.getBossKeywordId(matchState().upcomingBossArchetype)
+				end,
+				settings = getSettings,
+				onInspectKeyword = props.onInspectKeyword,
+				layoutOrder = 2,
+				useShortLabel = true,
+				minWidth = 72,
+			})
+			else nil,
 	})
 end
 
