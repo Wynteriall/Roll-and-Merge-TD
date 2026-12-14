@@ -105,18 +105,18 @@ local function buildStaircase(stair: StairSpec, parent: Folder): ()
 			stairFolder
 		)
 
-		-- Illuminated landing nose accent strip on top & bottom steps
+		-- Paired amber end markers leave the middle of the tread clear.
 		if i == 1 or i == stair.steps then
-			local noseSize = if isZRun
-				then Vector3.new(stair.width - 0.8, 0.12, 0.28)
-				else Vector3.new(0.28, 0.12, stair.width - 0.8)
-			LobbyBuildKit.makeNeonStrip(
-				string.format("StepNoseGlow_%02d", i),
-				noseSize,
-				CFrame.new(stepCenter.X, topY + 0.06, stepCenter.Z),
-				accentColor,
-				stairFolder
-			)
+			local edge = CFrame.lookAt(stepCenter, stepCenter + dirVec)
+			for _, side in ipairs({ -1, 1 }) do
+				LobbyBuildKit.makeNeonStrip(
+					string.format("StepMarker_%02d_%d", i, side),
+					Vector3.new(1.8, 0.08, 0.32),
+					edge * CFrame.new(side * (stair.width * 0.5 - 1.5), stepHeight * 0.5 + 0.04, 0),
+					LobbyBuildKit.hexColor3(LobbyLayoutConfig.PALETTE.hq.stepMarker),
+					stairFolder
+				)
+			end
 		end
 	end
 
@@ -352,45 +352,122 @@ end
 -- A static, soft-edged mask bundled with Roblox. Concrete supplies the fine grain.
 local WEAR_MASK = "rbxasset://textures/particles/smoke_main.dds"
 
-local function addDeckWear(deck: Part): ()
-	local mottling = Instance.new("Texture")
-	mottling.Name = "ConcreteMottling"
-	mottling.Face = Enum.NormalId.Top
-	mottling.Texture = WEAR_MASK
-	mottling.Color3 = LobbyBuildKit.hexColor3(LobbyLayoutConfig.FLOOR.scuff)
-	mottling.Transparency = 0.68
-	mottling.StudsPerTileU = 23
-	mottling.StudsPerTileV = 17
-	mottling.Parent = deck
+-- Stretch each mask once. Tiling it across a slab produces visible rows at high camera angles.
+local function addWearMark(
+	parent: Folder,
+	name: string,
+	cf: CFrame,
+	width: number,
+	depth: number,
+	transparency: number
+): ()
+	local tint = LobbyBuildKit.hexColor3(LobbyLayoutConfig.FLOOR.scuff)
+	local mark = LobbyBuildKit.makePart(
+		name,
+		Vector3.new(width, 0.05, depth),
+		cf * CFrame.new(0, -0.005, 0),
+		tint,
+		Enum.Material.SmoothPlastic,
+		false,
+		parent,
+		1
+	)
+	local wear = Instance.new("Decal")
+	wear.Name = "TrafficWear"
+	wear.Face = Enum.NormalId.Top
+	wear.Texture = WEAR_MASK
+	wear.Color3 = tint
+	wear.Transparency = transparency
+	wear.Parent = mark
 end
 
--- Soft contact wear at the foot of each flight. Keep the mask above the floor and below the cyan route.
-local function addLandingWear(parent: Folder): ()
-	local tint = LobbyBuildKit.hexColor3(LobbyLayoutConfig.FLOOR.scuff)
+local function addDeckWear(parent: Folder): ()
+	local rng = Random.new(LobbyLayoutConfig.FLOOR.wearSeed)
+	for _, slab in ipairs(LobbyLayoutConfig.DECK_SLABS) do
+		local y = LobbyLayoutConfig.TIERS[slab.tier]
+		local count = math.floor(slab.size.x * slab.size.z / 720)
+		for i = 1, count do
+			-- A bounding circle keeps rotated marks inside the slab at every angle.
+			local radius =
+				math.min(rng:NextNumber(6, 13), math.min(slab.size.x, slab.size.z) * 0.45)
+			local halfX = slab.size.x * 0.5 - radius
+			local halfZ = slab.size.z * 0.5 - radius
+			local x = slab.pos.x + rng:NextNumber(-halfX, halfX)
+			local z = slab.pos.z + rng:NextNumber(-halfZ, halfZ)
+			local covered = false
+			for _, other in ipairs(LobbyLayoutConfig.DECK_SLABS) do
+				if
+					LobbyLayoutConfig.TIERS[other.tier] > y
+					and math.abs(x - other.pos.x) <= other.size.x * 0.5
+					and math.abs(z - other.pos.z) <= other.size.z * 0.5
+				then
+					covered = true
+					break
+				end
+			end
+			if not covered then
+				addWearMark(
+					parent,
+					slab.id .. "_Wear_" .. i,
+					CFrame.new(x, y, z) * CFrame.Angles(0, rng:NextNumber(0, math.pi), 0),
+					radius * 1.65,
+					radius * rng:NextNumber(0.45, 1.1),
+					rng:NextNumber(0.52, 0.8)
+				)
+			end
+		end
+	end
+
 	for _, stair in ipairs(LobbyLayoutConfig.STAIRS) do
 		local down = LobbyBuildKit.toVector3(stair.dir)
 		local foot = LobbyBuildKit.toVector3(stair.pos) + down * (stair.run * 0.5)
-		local y = LobbyLayoutConfig.TIERS[stair.toTier]
-		local origin = Vector3.new(foot.X, y + 0.01, foot.Z)
+		local origin = Vector3.new(foot.X, LobbyLayoutConfig.TIERS[stair.toTier], foot.Z)
 		local cf = CFrame.lookAt(origin, origin + down)
-		local wide = stair.width >= 20
-		local mark = LobbyBuildKit.makePart(
-			stair.id .. "_LandingWear",
-			Vector3.new(if wide then 16 else 8, 0.05, 10),
-			cf * CFrame.new(0, -0.025, -5),
-			tint,
-			Enum.Material.SmoothPlastic,
-			false,
+		addWearMark(
 			parent,
-			1
+			stair.id .. "_LandingWear",
+			cf * CFrame.new(rng:NextNumber(-1, 1), 0.01, -5),
+			stair.width * rng:NextNumber(0.55, 0.75),
+			rng:NextNumber(7, 10),
+			rng:NextNumber(0.36, 0.54)
 		)
-		local wear = Instance.new("Decal")
-		wear.Name = "TrafficWear"
-		wear.Face = Enum.NormalId.Top
-		wear.Texture = WEAR_MASK
-		wear.Color3 = tint
-		wear.Transparency = if wide then 0.38 else 0.55
-		wear.Parent = mark
+	end
+end
+
+-- The point of each chevron faces north (-Z), toward the command tablet and breach pier.
+local function buildRunway(
+	parent: Folder,
+	name: string,
+	tier: LobbyLayoutConfig.TierId,
+	z: number,
+	length: number
+): ()
+	local hq = LobbyLayoutConfig.PALETTE.hq
+	local center = CFrame.new(0, LobbyLayoutConfig.TIERS[tier] + 0.05, z)
+	LobbyBuildKit.makePart(
+		name,
+		Vector3.new(3.2, 0.08, length),
+		center,
+		LobbyBuildKit.hexColor3(hq.hullTrim),
+		Enum.Material.SmoothPlastic,
+		false,
+		parent
+	)
+	local count = math.floor(length / 4)
+	local accent = LobbyBuildKit.hexColor3(hq.primaryAccent)
+	for i = 1, count do
+		local offset = ((i - 0.5) / count - 0.5) * length
+		for _, side in ipairs({ -1, 1 }) do
+			LobbyBuildKit.makeNeonStrip(
+				string.format("%s_Guide_%d_%d", name, i, side),
+				Vector3.new(1.34, 0.06, 0.32),
+				center
+					* CFrame.new(side * 0.58, 0.07, offset)
+					* CFrame.Angles(0, -side * math.rad(30), 0),
+				accent,
+				parent
+			)
+		end
 	end
 end
 
@@ -405,7 +482,7 @@ function LobbyCarrierShell.buildCarrierShell(root: Folder): ()
 
 	-- 1. All 11 symmetrical deck slabs + multi-stepped sloped armored hull undersides
 	for _, slab in ipairs(LobbyLayoutConfig.DECK_SLABS) do
-		local deck = LobbyBuildKit.makePart(
+		LobbyBuildKit.makePart(
 			slab.id,
 			LobbyBuildKit.toVector3(slab.size),
 			CFrame.new(LobbyBuildKit.toVector3(slab.pos)),
@@ -414,8 +491,6 @@ function LobbyCarrierShell.buildCarrierShell(root: Folder): ()
 			true,
 			deckFolder
 		)
-
-		addDeckWear(deck)
 
 		-- Upper armored hull fascia band
 		LobbyBuildKit.makePart(
@@ -464,29 +539,10 @@ function LobbyCarrierShell.buildCarrierShell(root: Folder): ()
 		deckFolder
 	)
 
-	-- Central cyan sightline runway strips linking HQ Spawn -> Command Dais -> North Breach Pier
-	local runwaySegments = {
-		{ name = "Runway_T3", pos = Vector3.new(0, 8.05, 63), size = Vector3.new(3.2, 0.1, 16) },
-		{
-			name = "Runway_T2_South",
-			pos = Vector3.new(0, 4.05, 31),
-			size = Vector3.new(3.2, 0.1, 22),
-		},
-		{
-			name = "Runway_T1_North",
-			pos = Vector3.new(0, 0.05, -37.5),
-			size = Vector3.new(3.2, 0.1, 17),
-		},
-	}
-	for _, seg in ipairs(runwaySegments) do
-		LobbyBuildKit.makeNeonStrip(
-			seg.name,
-			seg.size,
-			CFrame.new(seg.pos),
-			accentColor,
-			deckFolder
-		)
-	end
+	addDeckWear(deckFolder)
+	buildRunway(deckFolder, "Runway_T3", "top", 62, 14)
+	buildRunway(deckFolder, "Runway_T2_South", "mid", 31, 22)
+	buildRunway(deckFolder, "Runway_T1_North", "base", -37.5, 17)
 
 	-- 2. Illuminated walkable staircases
 	local stairsFolder = Instance.new("Folder")
@@ -495,7 +551,6 @@ function LobbyCarrierShell.buildCarrierShell(root: Folder): ()
 	for _, stair in ipairs(LobbyLayoutConfig.STAIRS) do
 		buildStaircase(stair, stairsFolder)
 	end
-	addLandingWear(deckFolder)
 
 	-- 3. Glass/cable perimeter safety railings
 	local railingsFolder = Instance.new("Folder")

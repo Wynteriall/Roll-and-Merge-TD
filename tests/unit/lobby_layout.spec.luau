@@ -102,6 +102,24 @@ test.suite("LobbyLayoutConfig", function()
 		check.is_true(LobbyLayoutConfig.LIGHTING.atmosphereDensity <= 0.24)
 	end)
 
+	test.case("higher decks have visibly lighter concrete even without color cues", function()
+		local function brightness(slab: LobbyLayoutConfig.DeckSlabSpec): number
+			local rgb = LobbyLayoutConfig.hexToRgb(slab.colorHex)
+			return 0.299 * rgb.r + 0.587 * rgb.g + 0.114 * rgb.b
+		end
+
+		for _, lower in ipairs(LobbyLayoutConfig.DECK_SLABS) do
+			for _, upper in ipairs(LobbyLayoutConfig.DECK_SLABS) do
+				if LobbyLayoutConfig.TIERS[upper.tier] > LobbyLayoutConfig.TIERS[lower.tier] then
+					check.is_true(
+						brightness(upper) - brightness(lower) >= 24,
+						upper.id .. " blends with " .. lower.id
+					)
+				end
+			end
+		end
+	end)
+
 	test.case("arrival landing fills both stair flanks from dais to photo deck", function()
 		local slabs: { [string]: LobbyLayoutConfig.DeckSlabSpec } = {}
 		for _, slab in ipairs(LobbyLayoutConfig.DECK_SLABS) do
