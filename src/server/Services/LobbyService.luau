@@ -14,6 +14,8 @@ local LobbyInteractionCatalog =
 	require("@game/ReplicatedStorage/Shared/Modules/LobbyInteractionCatalog")
 local LobbyLayoutConfig = require("@game/ReplicatedStorage/Shared/Modules/LobbyLayoutConfig")
 local LobbyWorldBuilder = require("@game/ReplicatedStorage/Shared/Modules/LobbyWorldBuilder")
+local LobbyWorldSelection =
+	require("@game/ReplicatedStorage/Shared/Modules/Lobby/LobbyWorldSelection")
 
 export type LaunchCallback = (player: Player, padId: string) -> ()
 
@@ -23,7 +25,8 @@ local serviceTrove = Trove.new()
 local playerTroves: { [Player]: any } = {}
 local initialized = false
 local started = false
-local worldFolder: Folder? = nil
+local worldRoot: Instance? = nil
+local generatedWorld: Folder? = nil
 local sessionService: any = nil
 local launchSignal = LemonSignal.new()
 
@@ -97,9 +100,24 @@ local function onPlayerAdded(player: Player): ()
 	end
 end
 
-local function buildWorld(): Folder
-	worldFolder = LobbyWorldBuilder.buildServerWorld(Workspace, Lighting, serviceTrove)
-	return worldFolder :: Folder
+local function buildWorld(): boolean
+	local saved = LobbyWorldSelection.findSaved(Workspace, generatedWorld)
+	if generatedWorld ~= nil then
+		serviceTrove:Remove(generatedWorld)
+		generatedWorld = nil
+	end
+
+	if saved then
+		worldRoot = saved
+	else
+		local generated = LobbyWorldBuilder.buildServerWorld()
+		serviceTrove:Add(generated)
+		generatedWorld = generated
+		worldRoot = generated
+		generated.Parent = Workspace
+	end
+	LobbyWorldBuilder.applyTwilightLighting(Lighting)
+	return true
 end
 
 function LobbyService.registerLaunchCallback(callback: LaunchCallback): () -> ()
@@ -160,26 +178,20 @@ function LobbyService.Init(registry: { [string]: any }): ()
 	if __STUDIO_DEV__ ~= false and RunService:IsStudio() then
 		StudioBridge.expose("LobbyService", {
 			getSummary = function()
-				local modulesFolder = if worldFolder ~= nil
-					then worldFolder:FindFirstChild(LobbyWorldBuilder.MODULES_FOLDER_NAME)
+				local modulesFolder = if worldRoot ~= nil
+					then worldRoot:FindFirstChild(LobbyWorldBuilder.MODULES_FOLDER_NAME)
 					else nil
 				return {
 					started = started,
-					worldExists = worldFolder ~= nil and worldFolder.Parent ~= nil,
+					worldExists = worldRoot ~= nil and worldRoot.Parent ~= nil,
 					moduleCount = if modulesFolder ~= nil then #modulesFolder:GetChildren() else 0,
 				}
 			end,
 			getInteractableSummary = function()
 				return LobbyService.getInteractableSummary()
 			end,
-			rebuildWorld = function()
-				buildWorld()
-				return true
-			end,
-			rebuildGreybox = function()
-				buildWorld()
-				return true
-			end,
+			rebuildWorld = buildWorld,
+			rebuildGreybox = buildWorld,
 		})
 	end
 end
@@ -188,9 +200,8 @@ function LobbyService.Start(): ()
 	if started then
 		return
 	end
-	started = true
-
 	buildWorld()
+	started = true
 
 	serviceTrove:Connect(Players.PlayerAdded, onPlayerAdded)
 	serviceTrove:Connect(Players.PlayerRemoving, onPlayerRemoving)
@@ -203,7 +214,8 @@ function LobbyService.Destroy(): ()
 	serviceTrove:Clean()
 	table.clear(playerTroves)
 	launchSignal:DisconnectAll()
-	worldFolder = nil
+	worldRoot = nil
+	generatedWorld = nil
 	started = false
 end
 
