@@ -273,7 +273,15 @@ local function buildKeywords(): ({ KeywordEntry }, { [string]: KeywordEntry })
 				maxAsPct,
 				maxErPct
 			),
-			{ "C1_Trooper", "C5_Relay", "R3_Fixer", "E4_Orbital", "E5_Thermite", "L3_Cipher", "L6_Zero" },
+			{
+				"C1_Trooper",
+				"C5_Relay",
+				"R3_Fixer",
+				"E4_Orbital",
+				"E5_Thermite",
+				"L3_Cipher",
+				"L6_Zero",
+			},
 			{ "ultimate", "ability", "cast", "cooldown" }
 		),
 		makeKeyword(
@@ -319,7 +327,7 @@ local function buildKeywords(): ({ KeywordEntry }, { [string]: KeywordEntry })
 			"Accent",
 			"Focused beam or shot hitting one locked enemy for crisp single-target and Boss DPS.",
 			"Hits 1 target using unit Targeting Priority (First / BossPriority / Strongest).",
-			{ "C1_Trooper", "C2_Marksman", "E2_Deadeye", "L2_Barrage", "L3_Cipher" },
+			{ "C1_Trooper", "C2_Marksman", "E2_Deadeye", "L1_Goliath", "L3_Cipher" },
 			{ "shape", "focus", "boss" }
 		),
 		makeKeyword(
@@ -360,7 +368,7 @@ local function buildKeywords(): ({ KeywordEntry }, { [string]: KeywordEntry })
 				GameConfig.DEFAULT_CHAIN_RADIUS,
 				chainFalloffPct
 			),
-			{ "C5_Relay", "R6_Arc" },
+			{ "R6_Arc", "L4_Helios" },
 			{ "shape", "arc", "bounce", "lightning" }
 		),
 		makeKeyword(

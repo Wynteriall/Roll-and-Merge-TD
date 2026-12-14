@@ -13,12 +13,11 @@ return {
 		highContrast = false,
 	},
 	story = function(props: { controls: { [string]: any } })
-		local activeId = Vide.source("Wounded" :: string?)
-		local keywordDerived = Vide.derive(function(): string?
-			if props.controls.keywordId ~= nil then
-				return HudHelpers.readControl(props.controls.keywordId, "Wounded")
-			end
-			return activeId()
+		local activeId =
+			Vide.source(HudHelpers.readControl(props.controls.keywordId, "Wounded") :: string?)
+		Vide.effect(function()
+			local nextId = HudHelpers.readControl(props.controls.keywordId, "Wounded")
+			activeId(if type(nextId) == "string" and nextId ~= "" then nextId else nil)
 		end)
 		local settingsDerived = Vide.derive(function()
 			local base = PlayerSettings.createDefault()
@@ -32,7 +31,7 @@ return {
 			return base
 		end)
 		return KeywordPopover({
-			keywordId = keywordDerived,
+			keywordId = activeId,
 			settings = settingsDerived,
 			onClose = function()
 				activeId(nil)

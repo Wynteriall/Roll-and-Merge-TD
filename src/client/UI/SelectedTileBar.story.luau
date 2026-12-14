@@ -20,6 +20,7 @@ return {
 			matchState = view,
 			selectedTile = selected,
 			settings = settings,
+			onInspectKeyword = function(_kwId: string) end,
 			onMerge = function() end,
 			onPeelReroll = function() end,
 			onSell = function() end,

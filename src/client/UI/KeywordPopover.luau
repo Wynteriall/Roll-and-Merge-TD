@@ -15,7 +15,6 @@ export type KeywordPopoverProps = {
 	keywordId: () -> string?,
 	settings: () -> PlayerSettingsData,
 	onClose: () -> (),
-	onSelectKeyword: ((string) -> ())?,
 	onOpenManual: (() -> ())?,
 }
 
@@ -34,31 +33,45 @@ local function getRelatedUnitsSummary(entry: KeywordRegistry.KeywordEntry): stri
 end
 
 local function KeywordPopover(props: KeywordPopoverProps): Frame
-	local function getEntry(): KeywordRegistry.KeywordEntry?
+	local entryDerived = Vide.derive(function(): KeywordRegistry.KeywordEntry?
 		local id = props.keywordId()
 		if id == nil then
 			return nil
 		end
 		return KeywordRegistry.getKeyword(id)
-	end
+	end)
 
-	local function getAccentColor(): Color3
-		local entry = getEntry()
+	local accentColorDerived = Vide.derive(function(): Color3
+		local entry = entryDerived()
 		if entry == nil then
 			return Theme.Colors.Accent
 		end
 		return HudHelpers.getKeywordAccentColor(entry.accent, props.settings())
-	end
+	end)
+
+	local relatedSummaryDerived = Vide.derive(function(): string
+		local entry = entryDerived()
+		return if entry ~= nil then getRelatedUnitsSummary(entry) else ""
+	end)
+
+	local strokeThicknessDerived = Vide.derive(function(): number
+		return if props.settings().highContrastText then 2 else 1
+	end)
+
+	local cardStrokeThicknessDerived = Vide.derive(function(): number
+		return if props.settings().highContrastText then 3 else 2
+	end)
 
 	return create("Frame")({
 		Name = "KeywordPopoverBackdrop",
 		Size = UDim2.fromScale(1, 1),
 		ZIndex = 40,
 		Active = true,
-		BackgroundColor3 = Color3.fromRGB(0, 0, 0),
+		BackgroundColor3 = Theme.Colors.Background,
 		BackgroundTransparency = 0.45,
+		BorderSizePixel = 0,
 		Visible = function()
-			return getEntry() ~= nil
+			return entryDerived() ~= nil
 		end,
 
 		create("TextButton")({
@@ -91,8 +104,8 @@ local function KeywordPopover(props: KeywordPopoverProps): Frame
 			}),
 
 			create("UIStroke")({
-				Color = getAccentColor,
-				Thickness = 2,
+				Color = accentColorDerived,
+				Thickness = cardStrokeThicknessDerived,
 			}),
 
 			create("UIPadding")({
@@ -111,9 +124,14 @@ local function KeywordPopover(props: KeywordPopoverProps): Frame
 			create("Frame")({
 				Name = "HeaderRow",
 				LayoutOrder = 1,
-				Size = UDim2.new(1, 0, 0, Theme.Touch.MinTargetPx),
+				Size = UDim2.fromScale(1, 0),
+				AutomaticSize = Enum.AutomaticSize.Y,
 				BackgroundTransparency = 1,
 				ZIndex = 42,
+
+				create("UISizeConstraint")({
+					MinSize = Vector2.new(0, Theme.Touch.MinTargetPx),
+				}),
 
 				create("UIListLayout")({
 					FillDirection = Enum.FillDirection.Horizontal,
@@ -125,24 +143,27 @@ local function KeywordPopover(props: KeywordPopoverProps): Frame
 				create("TextLabel")({
 					Name = "CategoryBadge",
 					LayoutOrder = 1,
-					Size = UDim2.fromOffset(72, 28),
-					AutomaticSize = Enum.AutomaticSize.X,
+					Size = UDim2.fromOffset(0, 0),
+					AutomaticSize = Enum.AutomaticSize.XY,
 					BackgroundColor3 = Theme.Colors.Surface,
+					BorderSizePixel = 0,
 					ZIndex = 42,
 					Font = Theme.Typography.MonoFont,
 					TextSize = function()
 						return Theme.Typography.CaptionSize
 							+ PlayerSettings.getTextSizeDelta(props.settings())
 					end,
-					TextColor3 = getAccentColor,
+					TextColor3 = accentColorDerived,
 					Text = function()
-						local entry = getEntry()
+						local entry = entryDerived()
 						return if entry ~= nil then entry.category else ""
 					end,
 
 					create("UIPadding")({
-						PaddingLeft = UDim.new(0, Theme.Spacing.Xs),
-						PaddingRight = UDim.new(0, Theme.Spacing.Xs),
+						PaddingTop = UDim.new(0, Theme.Spacing.Xs),
+						PaddingBottom = UDim.new(0, Theme.Spacing.Xs),
+						PaddingLeft = UDim.new(0, Theme.Spacing.Sm),
+						PaddingRight = UDim.new(0, Theme.Spacing.Sm),
 					}),
 
 					create("UICorner")({
@@ -153,7 +174,8 @@ local function KeywordPopover(props: KeywordPopoverProps): Frame
 				create("TextLabel")({
 					Name = "KeywordTitle",
 					LayoutOrder = 2,
-					Size = UDim2.fromOffset(0, Theme.Touch.MinTargetPx),
+					Size = UDim2.fromScale(0, 0),
+					AutomaticSize = Enum.AutomaticSize.Y,
 					BackgroundTransparency = 1,
 					ZIndex = 42,
 					Font = Theme.Typography.HeadingFont,
@@ -163,9 +185,9 @@ local function KeywordPopover(props: KeywordPopoverProps): Frame
 					end,
 					TextColor3 = Theme.Colors.TextPrimary,
 					TextXAlignment = Enum.TextXAlignment.Left,
-					TextTruncate = Enum.TextTruncate.AtEnd,
+					TextWrapped = true,
 					Text = function()
-						local entry = getEntry()
+						local entry = entryDerived()
 						return if entry ~= nil then entry.title else ""
 					end,
 
@@ -211,7 +233,7 @@ local function KeywordPopover(props: KeywordPopoverProps): Frame
 				end,
 				TextColor3 = Theme.Colors.TextPrimary,
 				Text = function()
-					local entry = getEntry()
+					local entry = entryDerived()
 					return if entry ~= nil then entry.summary else ""
 				end,
 			}),
@@ -230,8 +252,8 @@ local function KeywordPopover(props: KeywordPopoverProps): Frame
 				}),
 
 				create("UIStroke")({
-					Color = getAccentColor,
-					Thickness = 1,
+					Color = accentColorDerived,
+					Thickness = strokeThicknessDerived,
 				}),
 
 				create("UIPadding")({
@@ -254,9 +276,9 @@ local function KeywordPopover(props: KeywordPopoverProps): Frame
 						return Theme.Typography.CaptionSize
 							+ PlayerSettings.getTextSizeDelta(props.settings())
 					end,
-					TextColor3 = getAccentColor,
+					TextColor3 = accentColorDerived,
 					Text = function()
-						local entry = getEntry()
+						local entry = entryDerived()
 						return if entry ~= nil then entry.formula else ""
 					end,
 				}),
@@ -279,10 +301,7 @@ local function KeywordPopover(props: KeywordPopoverProps): Frame
 				TextColor3 = function()
 					return HudHelpers.getMutedTextColor(props.settings())
 				end,
-				Text = function()
-					local entry = getEntry()
-					return if entry ~= nil then getRelatedUnitsSummary(entry) else ""
-				end,
+				Text = relatedSummaryDerived,
 			}),
 
 			if props.onOpenManual ~= nil
@@ -316,7 +335,7 @@ local function KeywordPopover(props: KeywordPopoverProps): Frame
 
 					create("UIStroke")({
 						Color = Theme.Colors.Accent,
-						Thickness = 1,
+						Thickness = strokeThicknessDerived,
 					}),
 				})
 				else nil,

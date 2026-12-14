@@ -12,6 +12,7 @@ return {
 		timerRemaining = 28.5,
 	},
 	story = function(props: { controls: { [string]: any } })
+		local settingsSource = Vide.source(HudHelpers.createMockSettings())
 		local stateDerived = Vide.derive(function()
 			local mock = MatchViewCodec.createMockView()
 			if HudHelpers.readControl(props.controls.bossActive, false) then
@@ -23,6 +24,8 @@ return {
 		end)
 		return BossWarningBanner({
 			matchState = stateDerived,
+			settings = settingsSource,
+			onInspectKeyword = function(_kwId: string) end,
 		})
 	end,
 }

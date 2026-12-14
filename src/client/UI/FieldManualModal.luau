@@ -34,14 +34,88 @@ local SECTION_TABS: { SectionTabSpec } = {
 	{ id = "RecipesOdds" :: ManualSectionId, label = "Recipes & Odds" },
 }
 
+local EMPTY_ENTRIES: { ManualEntry } = table.freeze({})
+
 local create = Vide.create
+
+local function trimWhitespace(value: string): string
+	local trimmed = string.gsub(value, "^%s*(.-)%s*$", "%1")
+	return trimmed
+end
+
+local function makeCardChip(
+	keywordIds: { string },
+	index: number,
+	props: FieldManualModalProps
+): TextButton?
+	local kwId = keywordIds[index]
+	if kwId == nil then
+		return nil
+	end
+	return KeywordChip({
+		keywordId = function()
+			return kwId
+		end,
+		settings = props.settings,
+		onInspectKeyword = props.onInspectKeyword,
+		layoutOrder = index,
+		useShortLabel = false,
+	})
+end
+
+local function makeSectionTab(
+	tab: SectionTabSpec,
+	layoutOrder: number,
+	props: FieldManualModalProps,
+	activeSection: (ManualSectionId?) -> ManualSectionId,
+	trimmedQuery: () -> string,
+	onSelectTab: (ManualSectionId) -> ()
+): TextButton
+	local tabId: ManualSectionId = tab.id
+	return create("TextButton")({
+		Name = "SectionTab_" .. tabId,
+		LayoutOrder = layoutOrder,
+		Size = UDim2.fromOffset(96, Theme.Touch.MinTargetPx),
+		BackgroundColor3 = function()
+			return if activeSection() == tabId and trimmedQuery() == ""
+				then Theme.Colors.Accent
+				else Theme.Colors.Surface
+		end,
+		BorderSizePixel = 0,
+		ZIndex = 27,
+		Active = true,
+		AutoButtonColor = true,
+		Font = Theme.Typography.HeadingFont,
+		TextSize = function()
+			return Theme.Typography.CaptionSize + PlayerSettings.getTextSizeDelta(props.settings())
+		end,
+		TextColor3 = function()
+			return if activeSection() == tabId and trimmedQuery() == ""
+				then Theme.Colors.Background
+				else Theme.Colors.TextPrimary
+		end,
+		Text = tab.label,
+		TextTruncate = Enum.TextTruncate.AtEnd,
+		Activated = function()
+			onSelectTab(tabId)
+		end,
+
+		create("UIFlexItem")({
+			FlexMode = Enum.UIFlexMode.Fill,
+		}),
+
+		create("UICorner")({
+			CornerRadius = Theme.Radii.Small,
+		}),
+	})
+end
 
 local function renderManualCard(
 	entry: ManualEntry,
 	order: () -> number,
 	props: FieldManualModalProps
 ): Frame
-	local children: { any } = {
+	return create("Frame")({
 		Name = "ManualEntry_" .. entry.id,
 		LayoutOrder = order,
 		Size = UDim2.fromScale(1, 0),
@@ -56,7 +130,9 @@ local function renderManualCard(
 
 		create("UIStroke")({
 			Color = Theme.Colors.Border,
-			Thickness = 1,
+			Thickness = function()
+				return if props.settings().highContrastText then 2 else 1
+			end,
 		}),
 
 		create("UIPadding")({
@@ -126,43 +202,32 @@ local function renderManualCard(
 			TextColor3 = Theme.Colors.Accent,
 			Text = entry.formula,
 		}),
-	}
 
-	if #entry.keywordIds > 0 then
-		local chipRowChildren: { any } = {
-			Name = "KeywordChipRow",
-			LayoutOrder = 4,
-			Size = UDim2.fromScale(1, 0),
-			AutomaticSize = Enum.AutomaticSize.Y,
-			BackgroundTransparency = 1,
-			ZIndex = 28,
+		if #entry.keywordIds > 0
+			then create("Frame")({
+				Name = "KeywordChipRow",
+				LayoutOrder = 4,
+				Size = UDim2.fromScale(1, 0),
+				AutomaticSize = Enum.AutomaticSize.Y,
+				BackgroundTransparency = 1,
+				ZIndex = 28,
 
-			create("UIListLayout")({
-				FillDirection = Enum.FillDirection.Horizontal,
-				Wraps = true,
-				Padding = UDim.new(0, Theme.Spacing.Xs),
-				SortOrder = Enum.SortOrder.LayoutOrder,
-			}),
-		}
-		for k = 1, math.min(4, #entry.keywordIds) do
-			local kwId = entry.keywordIds[k]
-			table.insert(
-				chipRowChildren,
-				KeywordChip({
-					keywordId = function()
-						return kwId
-					end,
-					settings = props.settings,
-					onInspectKeyword = props.onInspectKeyword,
-					layoutOrder = k,
-					useShortLabel = false,
-				})
-			)
-		end
-		table.insert(children, create("Frame")(chipRowChildren))
-	end
+				create("UIListLayout")({
+					FillDirection = Enum.FillDirection.Horizontal,
+					Wraps = true,
+					Padding = UDim.new(0, Theme.Spacing.Xs),
+					SortOrder = Enum.SortOrder.LayoutOrder,
+				}),
 
-	return create("Frame")(children)
+				makeCardChip(entry.keywordIds, 1, props),
+				makeCardChip(entry.keywordIds, 2, props),
+				makeCardChip(entry.keywordIds, 3, props),
+				makeCardChip(entry.keywordIds, 4, props),
+				makeCardChip(entry.keywordIds, 5, props),
+				makeCardChip(entry.keywordIds, 6, props),
+			})
+			else nil,
+	})
 end
 
 local function FieldManualModal(props: FieldManualModalProps): Frame
@@ -179,19 +244,35 @@ local function FieldManualModal(props: FieldManualModalProps): Frame
 		end
 	end)
 
+	local trimmedQuery = Vide.derive(function(): string
+		return trimWhitespace(searchQuery())
+	end)
+
 	local visibleEntries = Vide.derive(function(): { ManualEntry }
-		local q = searchQuery()
+		if not props.isOpen() then
+			return EMPTY_ENTRIES
+		end
+		local q = trimmedQuery()
 		local sec: ManualSectionId? = if q ~= "" then nil else activeSection()
 		return KeywordRegistry.searchManual(q, sec)
 	end)
+
+	local function selectTab(tabId: ManualSectionId): ()
+		if searchBoxRef ~= nil then
+			searchBoxRef.Text = ""
+		end
+		searchQuery("")
+		activeSection(tabId)
+	end
 
 	return create("Frame")({
 		Name = "FieldManualBackdrop",
 		Size = UDim2.fromScale(1, 1),
 		ZIndex = 25,
 		Active = true,
-		BackgroundColor3 = Color3.fromRGB(0, 0, 0),
+		BackgroundColor3 = Theme.Colors.Background,
 		BackgroundTransparency = 0.4,
+		BorderSizePixel = 0,
 		Visible = props.isOpen,
 
 		create("Frame")({
@@ -214,7 +295,9 @@ local function FieldManualModal(props: FieldManualModalProps): Frame
 
 			create("UIStroke")({
 				Color = Theme.Colors.Accent,
-				Thickness = 2,
+				Thickness = function()
+					return if props.settings().highContrastText then 3 else 2
+				end,
 			}),
 
 			create("UIPadding")({
@@ -299,7 +382,9 @@ local function FieldManualModal(props: FieldManualModalProps): Frame
 
 				create("UIStroke")({
 					Color = Theme.Colors.Border,
-					Thickness = 1,
+					Thickness = function()
+						return if props.settings().highContrastText then 2 else 1
+					end,
 				}),
 
 				create("UIPadding")({
@@ -351,52 +436,10 @@ local function FieldManualModal(props: FieldManualModalProps): Frame
 					SortOrder = Enum.SortOrder.LayoutOrder,
 				}),
 
-				Vide.values(function()
-					return SECTION_TABS
-				end, function(tab: SectionTabSpec, index: () -> number)
-					local tabId: ManualSectionId = tab.id
-					return create("TextButton")({
-						Name = "SectionTab_" .. tabId,
-						LayoutOrder = index,
-						Size = UDim2.fromOffset(96, Theme.Touch.MinTargetPx),
-						BackgroundColor3 = function()
-							return if activeSection() == tabId and searchQuery() == ""
-								then Theme.Colors.Accent
-								else Theme.Colors.Surface
-						end,
-						BorderSizePixel = 0,
-						ZIndex = 27,
-						Active = true,
-						AutoButtonColor = true,
-						Font = Theme.Typography.HeadingFont,
-						TextSize = function()
-							return Theme.Typography.CaptionSize
-								+ PlayerSettings.getTextSizeDelta(props.settings())
-						end,
-						TextColor3 = function()
-							return if activeSection() == tabId and searchQuery() == ""
-								then Theme.Colors.Background
-								else Theme.Colors.TextPrimary
-						end,
-						Text = tab.label,
-						TextTruncate = Enum.TextTruncate.AtEnd,
-						Activated = function()
-							if searchBoxRef ~= nil then
-								searchBoxRef.Text = ""
-							end
-							searchQuery("")
-							activeSection(tabId)
-						end,
-
-						create("UIFlexItem")({
-							FlexMode = Enum.UIFlexMode.Fill,
-						}),
-
-						create("UICorner")({
-							CornerRadius = Theme.Radii.Small,
-						}),
-					})
-				end),
+				makeSectionTab(SECTION_TABS[1], 1, props, activeSection, trimmedQuery, selectTab),
+				makeSectionTab(SECTION_TABS[2], 2, props, activeSection, trimmedQuery, selectTab),
+				makeSectionTab(SECTION_TABS[3], 3, props, activeSection, trimmedQuery, selectTab),
+				makeSectionTab(SECTION_TABS[4], 4, props, activeSection, trimmedQuery, selectTab),
 			}),
 
 			create("ScrollingFrame")({

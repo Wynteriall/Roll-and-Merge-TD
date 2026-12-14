@@ -39,6 +39,7 @@ return {
 			settings = settingsDerived,
 			fpsPingText = fpsText,
 			onToggleSettings = function() end,
+			onOpenManual = function() end,
 		})
 	end,
 }

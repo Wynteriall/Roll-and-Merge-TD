@@ -11,6 +11,7 @@ return {
 		remainingSeconds = 12,
 	},
 	story = function(props: { controls: { [string]: any } })
+		local settingsSource = Vide.source(HudHelpers.createMockSettings())
 		local stateDerived = Vide.derive(function()
 			local mock = MatchViewCodec.createMockView()
 			mock.draftActive = true
@@ -20,7 +21,9 @@ return {
 		end)
 		return PostBossDraftModal({
 			matchState = stateDerived,
+			settings = settingsSource,
 			onSelectDraftPick = function(_idx: number) end,
+			onInspectKeyword = function(_kwId: string) end,
 		})
 	end,
 }
