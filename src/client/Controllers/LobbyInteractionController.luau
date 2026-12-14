@@ -2,6 +2,7 @@
 -- Bind only the interaction references published for the validated HQ.
 
 local CollectionService = game:GetService("CollectionService")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 
@@ -63,7 +64,14 @@ local function setPadVisualReady(padId: string, isReady: boolean): ()
 end
 
 local function trackBinding(inst: Instance): ()
-	if not inst:IsA("ObjectValue") or bindings[inst] then
+	local folder = inst.Parent
+	if
+		not inst:IsA("ObjectValue")
+		or bindings[inst]
+		or not folder
+		or folder.Parent ~= ReplicatedStorage
+		or folder.Name ~= LobbyInteractionCatalog.BINDINGS_FOLDER_NAME
+	then
 		return
 	end
 	local id = inst.Name
@@ -79,6 +87,14 @@ local function trackBinding(inst: Instance): ()
 			return
 		end
 		if item:IsA("ProximityPrompt") then
+			if
+				prompts[id]
+				or item:GetAttribute("StationId") ~= id
+				or not item:HasTag(LobbyInteractionCatalog.TAG_STATION_PROMPT)
+			then
+				warn("Invalid or duplicate lobby prompt binding for " .. id)
+				return
+			end
 			prompts[id] = item
 			target:Connect(item.Triggered, function()
 				if prompts[id] == item and not SessionController.isMatchMode() then
@@ -90,16 +106,20 @@ local function trackBinding(inst: Instance): ()
 					prompts[id] = nil
 				end
 			end)
-		elseif item:IsA("BasePart") and item:HasTag(LobbyInteractionCatalog.TAG_LAUNCH_PAD) then
+		elseif not item:IsA("BasePart") or item:GetAttribute("LaunchPadId") ~= id then
+			warn("Invalid lobby pad binding for " .. id)
+		elseif item:HasTag(LobbyInteractionCatalog.TAG_LAUNCH_PAD) then
+			if padParts[id] then
+				warn("Duplicate lobby pad binding for " .. id)
+				return
+			end
 			padParts[id] = item
 			target:Add(function()
 				if padParts[id] == item then
 					padParts[id] = nil
 				end
 			end)
-		elseif
-			item:IsA("BasePart") and item:HasTag(LobbyInteractionCatalog.TAG_LAUNCH_PAD_VISUAL)
-		then
+		elseif item:HasTag(LobbyInteractionCatalog.TAG_LAUNCH_PAD_VISUAL) then
 			local pieces = padVisualsById[id] or {}
 			padVisualsById[id] = pieces
 			local hex = item:GetAttribute("BaseColorHex")
@@ -110,7 +130,11 @@ local function trackBinding(inst: Instance): ()
 			end
 			target:Add(function()
 				pieces[item] = nil
-				if item.Parent then
+				if
+					item.Parent
+					and activePadIdCached == id
+					and item.Color == READY_HIGHLIGHT_COLOR
+				then
 					item.Color = base
 				end
 			end)
@@ -136,15 +160,7 @@ local function findOccupiedPadId(worldPos: Vector3): string?
 	return nil
 end
 
-local function updatePadOccupancy(): ()
-	local localPlayer = Players.LocalPlayer
-	local character = if localPlayer ~= nil then localPlayer.Character else nil
-	local rootPart = if character ~= nil then character:FindFirstChild("HumanoidRootPart") else nil
-	local detectedPadId: string? = nil
-	if rootPart ~= nil and rootPart:IsA("BasePart") then
-		detectedPadId = findOccupiedPadId(rootPart.Position)
-	end
-
+local function setOccupiedPad(detectedPadId: string?): ()
 	if detectedPadId == activePadIdCached then
 		return
 	end
@@ -163,6 +179,17 @@ local function updatePadOccupancy(): ()
 		stateAtom(LobbyInteractionCatalog.enterLaunchPad(stateAtom(), detectedPadId))
 		fireLaunchCallbacks(detectedPadId, "enter")
 	end
+end
+
+local function updatePadOccupancy(): ()
+	local localPlayer = Players.LocalPlayer
+	local character = if localPlayer ~= nil then localPlayer.Character else nil
+	local rootPart = if character ~= nil then character:FindFirstChild("HumanoidRootPart") else nil
+	local detectedPadId: string? = nil
+	if rootPart ~= nil and rootPart:IsA("BasePart") then
+		detectedPadId = findOccupiedPadId(rootPart.Position)
+	end
+	setOccupiedPad(detectedPadId)
 end
 
 function LobbyInteractionController.openStation(stationId: string): ()
@@ -312,13 +339,7 @@ function LobbyInteractionController.Start(): ()
 			function(session: SessionController.ClientSessionView)
 				if session.mode == "Match" then
 					LobbyInteractionController.closeStation()
-					if activePadIdCached ~= nil then
-						local prevPad = activePadIdCached
-						activePadIdCached = nil
-						setPadVisualReady(prevPad, false)
-						stateAtom(LobbyInteractionCatalog.leaveLaunchPad(stateAtom(), prevPad))
-						fireLaunchCallbacks(prevPad, "leave")
-					end
+					setOccupiedPad(nil)
 					return
 				end
 

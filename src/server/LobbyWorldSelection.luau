@@ -37,13 +37,30 @@ local function requireGroup(parent: Instance, name: string): Instance
 	return group
 end
 
+local function deckTiers(decks: Instance, layout: Layout): { [string]: Instance }
+	-- Legacy HQs have loose slabs. The Edit-mode ship groups them by elevation.
+	local tiers: { [string]: Instance } = {}
+	for _, group in decks:GetChildren() do
+		local tier = group.Name
+		if layout.TIERS[tier] ~= nil then
+			assert(not tiers[tier], "Duplicate deck tier " .. tier)
+			checkGroup(group)
+			tiers[tier] = group
+		end
+	end
+	return tiers
+end
+
 local function requireSpawn(root: Instance): SpawnLocation
 	local spawn: SpawnLocation? = nil
 	for _, item in root:GetDescendants() do
 		if item.Name == "HQSpawnLocation" or item:IsA("SpawnLocation") then
 			assert(
-				item:IsA("SpawnLocation") and item.Name == "HQSpawnLocation" and item.Enabled,
-				"Expected an enabled HQSpawnLocation at " .. item:GetFullName()
+				item:IsA("SpawnLocation")
+					and item.Name == "HQSpawnLocation"
+					and item.Enabled
+					and item.Anchored,
+				"Expected an enabled, anchored HQSpawnLocation at " .. item:GetFullName()
 			)
 			assert(not spawn, "Duplicate HQSpawnLocation at " .. item:GetFullName())
 			spawn = item
@@ -71,6 +88,7 @@ function LobbyWorldSelection.resolveInteractions(
 	local anchors: Anchors = { spawn = requireSpawn(root), pads = {}, visuals = {}, prompts = {} }
 	local modules = requireGroup(root, "Modules")
 	local byId: { [string]: Instance } = {}
+	local stationParts: { [string]: BasePart } = {}
 	for _, module in modules:GetChildren() do
 		assert(layout.getModuleById(module.Name), "Unknown module " .. module:GetFullName())
 		assert(not byId[module.Name], "Duplicate module " .. module:GetFullName())
@@ -80,7 +98,7 @@ function LobbyWorldSelection.resolveInteractions(
 		assert(byId[spec.id], "Missing module " .. spec.id)
 	end
 	-- Generated HQs still keep the spawn in ArrivalFraming and pads loose in each module.
-	local grouped = root:FindFirstChild("Hull") ~= nil
+	local grouped = next(deckTiers(requireGroup(root, "DeckTiers"), layout)) ~= nil
 	if grouped then
 		assert(anchors.spawn:IsDescendantOf(byId.hq_spawn), "Move HQSpawnLocation into hq_spawn")
 	end
@@ -117,6 +135,10 @@ function LobbyWorldSelection.resolveInteractions(
 				table.insert(pieces, item)
 				anchors.visuals[id] = pieces
 			end
+		elseif
+			item:GetAttribute("LaunchPadId") ~= nil or item:GetAttribute("BaseColorHex") ~= nil
+		then
+			error("Missing launch tag at " .. item:GetFullName())
 		elseif item:HasTag(catalog.TAG_STATION_PROMPT) then
 			local id = item:GetAttribute("StationId")
 			local path = item:GetFullName()
@@ -134,6 +156,17 @@ function LobbyWorldSelection.resolveInteractions(
 			)
 			assert(not anchors.prompts[id], "Duplicate prompt " .. id .. " at " .. path)
 			anchors.prompts[id] = item
+		elseif item:GetAttribute("StationId") ~= nil then
+			local id = item:GetAttribute("StationId")
+			assert(
+				item:IsA("BasePart") and type(id) == "string" and catalog.getStationPrompt(id),
+				"Invalid station anchor " .. tostring(id) .. " at " .. item:GetFullName()
+			)
+			assert(
+				not stationParts[id],
+				"Duplicate station anchor " .. id .. " at " .. item:GetFullName()
+			)
+			stationParts[id] = item
 		end
 	end
 	for _, pad in catalog.LAUNCH_PADS do
@@ -142,6 +175,7 @@ function LobbyWorldSelection.resolveInteractions(
 	end
 	for id in catalog.STATION_PROMPTS do
 		assert(anchors.prompts[id], "Missing station prompt for " .. id)
+		assert(stationParts[id] == anchors.prompts[id].Parent, "Missing station anchor for " .. id)
 	end
 	for _, shortcut in catalog.HUD_SHORTCUTS do
 		assert(
@@ -173,17 +207,8 @@ function LobbyWorldSelection.findSaved(
 	for _, stair in ipairs(layout.STAIRS) do
 		requireGroup(stairs, stair.id)
 	end
-	-- Legacy HQs have loose slabs. The Edit-mode ship groups them by elevation.
 	local decks = requireGroup(root, "DeckTiers")
-	local tiers: { [string]: Instance } = {}
-	for _, group in decks:GetChildren() do
-		local tier = group.Name
-		if layout.TIERS[tier] ~= nil then
-			assert(not tiers[tier], "Duplicate deck tier " .. tier)
-			checkGroup(group)
-			tiers[tier] = group
-		end
-	end
+	local tiers = deckTiers(decks, layout)
 	local grouped = next(tiers) ~= nil
 	if grouped then
 		requireGroup(root, "Hull")

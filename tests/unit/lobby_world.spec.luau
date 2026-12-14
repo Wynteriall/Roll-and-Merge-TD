@@ -90,6 +90,9 @@ test.suite("Saved HQ interactions", function()
 	reject("a duplicate spawn", "HQSpawnLocation", function(modules)
 		modules.hq_spawn.HQSpawnLocation:Clone().Parent = modules.hq_spawn
 	end)
+	reject("an unanchored spawn", "HQSpawnLocation", function(modules)
+		modules.hq_spawn.HQSpawnLocation.Anchored = false
+	end)
 	reject("an extra module", "unknown_module", function(modules)
 		local extra = modules.shop:Clone()
 		extra.Name = "unknown_module"
@@ -123,6 +126,14 @@ test.suite("Saved HQ interactions", function()
 	reject("an orphaned visual", "lost_ring", function(_, bay)
 		bay.LaunchCoreRing:SetAttribute("LaunchPadId", "lost_ring")
 	end)
+	reject("one missing tag among several visuals", "LaunchCoreRing", function(_, bay)
+		bay.LaunchCoreRing:RemoveTag("LobbyLaunchPadVisual")
+	end)
+	reject("a spare prompt anchor", "units", function(_, _, _, prompt)
+		local extra = prompt.Parent:Clone()
+		extra.StationPrompt:Destroy()
+		extra.Parent = prompt.Parent.Parent
+	end)
 	reject("a visual assigned to another valid bay", "LaunchCoreRing", function(_, bay)
 		bay.LaunchCoreRing:SetAttribute("LaunchPadId", "pvp_duel_1")
 	end)
@@ -155,7 +166,9 @@ local function savedHQ(world)
 	for _, spec in ipairs(Layout.MODULES) do
 		child(child(modules, "Model", spec.id), "Part", "Marker")
 	end
-	child(root.ArrivalFraming, "SpawnLocation", "HQSpawnLocation").Enabled = true
+	local spawn = child(root.ArrivalFraming, "SpawnLocation", "HQSpawnLocation")
+	spawn.Enabled = true
+	spawn.Anchored = true
 	return root
 end
 

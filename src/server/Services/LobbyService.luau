@@ -35,7 +35,7 @@ local bindingTrove = Trove.new()
 local function publishBindings(index: LobbyWorldSelection.Anchors): ()
 	bindingTrove:Clean()
 	local folder = Instance.new("Folder")
-	folder.Name = "LobbyBindings"
+	folder.Name = LobbyInteractionCatalog.BINDINGS_FOLDER_NAME
 	bindingTrove:Add(folder)
 	local function bind(id: string, target: Instance)
 		local reference = Instance.new("ObjectValue")
@@ -134,7 +134,13 @@ local function onPlayerAdded(player: Player): ()
 	local pTrove = serviceTrove:Extend()
 	playerTroves[player] = pTrove
 	if anchors then
+		local previous = player.RespawnLocation
 		player.RespawnLocation = anchors.spawn
+		pTrove:Add(function()
+			if anchors and player.RespawnLocation == anchors.spawn then
+				player.RespawnLocation = previous
+			end
+		end)
 	end
 	pTrove:Connect(player.CharacterAdded, function(character: Model)
 		onCharacterAdded(player, character)
@@ -243,6 +249,10 @@ function LobbyService.Start(): ()
 	if started then
 		return
 	end
+	assert(
+		not ReplicatedStorage:FindFirstChild(LobbyInteractionCatalog.BINDINGS_FOLDER_NAME),
+		"Remove the conflicting LobbyBindings folder before starting HQ"
+	)
 	buildWorld()
 	started = true
 
@@ -255,8 +265,8 @@ end
 
 function LobbyService.Destroy(): ()
 	bindingTrove:Clean()
-	anchors = nil
 	serviceTrove:Clean()
+	anchors = nil
 	table.clear(playerTroves)
 	launchSignal:DisconnectAll()
 	worldRoot = nil

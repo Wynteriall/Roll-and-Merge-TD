@@ -101,6 +101,7 @@ LobbyInteractionCatalog.TAG_LAUNCH_PAD = "LobbyLaunchPad"
 LobbyInteractionCatalog.TAG_LAUNCH_PAD_VISUAL = "LobbyLaunchPadVisual"
 LobbyInteractionCatalog.TAG_STATION_PROMPT = "LobbyStationPrompt"
 LobbyInteractionCatalog.TAG_BINDING = "LobbyInteractionBinding"
+LobbyInteractionCatalog.BINDINGS_FOLDER_NAME = "LobbyBindings"
 LobbyInteractionCatalog.READY_HIGHLIGHT_HEX = "#F0FDFA"
 
 local launchPadsList: { LaunchPadSpec } = {
