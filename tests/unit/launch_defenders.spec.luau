@@ -424,9 +424,9 @@ test.suite("LaunchDefenders", function()
 			local state = MatchLogic.createInitialState()
 			state.wave = 5
 			state.nextWaveCountdown = 100
-			-- Tile 6 (11.25, 6.5): CoopSplitLane outer straight boss at d=78.208 (dist 27.53 <= 28) and farEnemy at d=79.708 (proj 28.77 > 28, perp 0.84)
-			local boss = makeEnemy(1, 5000, 78.208, { isBoss = true })
-			local farEnemy = makeEnemy(2, 5000, 79.708)
+			-- Tile 6 (11.25, 6.5): CoopSplitLane outer straight boss at d=98.062 (dist 27.53 <= 28) and farEnemy at d=99.562 (proj 28.77 > 28, perp 0.84)
+			local boss = makeEnemy(1, 5000, 98.062, { isBoss = true })
+			local farEnemy = makeEnemy(2, 5000, 99.562)
 			state.enemies = { boss, farEnemy }
 
 			-- Lv1 Siege hits boss (proj 27.92) and stops before farEnemy (proj 29.52 > 28)

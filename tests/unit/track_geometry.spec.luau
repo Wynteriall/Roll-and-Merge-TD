@@ -91,14 +91,15 @@ end
 local function minDistFromTileToTrack(
 	side: BoardSide,
 	tileIdx: number,
-	layout: BoardLayoutId
+	layout: BoardLayoutId,
+	trackSide: BoardSide?
 ): number
 	local tp = TrackGeometry.getTilePosition(side, tileIdx, layout)
 	local loopLen = TrackGeometry.getLoopLength(layout)
 	local minDist = math.huge
 	local d = 0
 	while d <= loopLen do
-		local tx, tz = TrackGeometry.sampleTrackXZ(d, layout)
+		local tx, tz = TrackGeometry.sampleTrackXZ(d, layout, trackSide)
 		local dist = distFromPointToTileAabb(tx, tz, tp.x, tp.z)
 		if dist < minDist then
 			minDist = dist
@@ -130,19 +131,19 @@ local function minCenterDistFromTileToTrack(
 	return minDist
 end
 
-local function assertLoopContinuity(layout: BoardLayoutId): ()
+local function assertLoopContinuity(layout: BoardLayoutId, boardSide: BoardSide?): ()
 	local loopLen = TrackGeometry.getLoopLength(layout)
-	local s0 = TrackGeometry.sampleTrackPosition(0, layout)
-	local sEnd = TrackGeometry.sampleTrackPosition(loopLen, layout)
+	local s0 = TrackGeometry.sampleTrackPosition(0, layout, boardSide)
+	local sEnd = TrackGeometry.sampleTrackPosition(loopLen, layout, boardSide)
 	check.is_true(math.abs(s0.x - sEnd.x) < 1e-4)
 	check.is_true(math.abs(s0.z - sEnd.z) < 1e-4)
 	check.is_true(math.abs(s0.yaw - sEnd.yaw) < 1e-4)
 
-	local prevX, prevZ = TrackGeometry.sampleTrackXZ(0, layout)
+	local prevX, prevZ = TrackGeometry.sampleTrackXZ(0, layout, boardSide)
 	local step = 0.5
 	local d = step
 	while d <= loopLen do
-		local curX, curZ = TrackGeometry.sampleTrackXZ(d, layout)
+		local curX, curZ = TrackGeometry.sampleTrackXZ(d, layout, boardSide)
 		local jump = math.sqrt((curX - prevX) ^ 2 + (curZ - prevZ) ^ 2)
 		check.is_true(jump <= step + 0.05)
 		prevX, prevZ = curX, curZ
@@ -214,21 +215,51 @@ test.suite("TrackGeometry", function()
 	)
 
 	test.case(
-		"CoopSplitLane routes enemy path cleanly through middle corridor with symmetric 2P clearance and range overlap",
+		"CoopSplitLane spawns on left corners, walks left road into middle corridor, and maintains symmetric 2P clearance",
 		function()
 			local layout: BoardLayoutId = "CoopSplitLane"
 			check.is_true(TrackGeometry.hasDormantGrid(layout))
 			local loopLen = TrackGeometry.getLoopLength(layout)
-			check.is_true(loopLen > 180)
+			check.is_true(loopLen > 100)
 
-			assertLoopContinuity(layout)
+			assertLoopContinuity(layout, "Active")
+			assertLoopContinuity(layout, "Dormant")
 
-			-- Middle corridor runs along z = 0 with yaw = +pi/2 (heading +X)
-			local midSample = TrackGeometry.sampleTrackPosition(13.0, layout)
-			check.is_true(math.abs(midSample.z) < 1e-4)
-			check.is_true(math.abs(midSample.yaw - math.pi * 0.5) < 1e-4)
+			-- Active (+Z) spawns at bottom-left (-18, +17) and walks UP the left road first
+			local activeSpawn = TrackGeometry.sampleTrackPosition(0, layout, "Active")
+			check.is_true(math.abs(activeSpawn.x + 18) < 1e-4)
+			check.is_true(math.abs(activeSpawn.z - 17) < 1e-4)
+			local activeLeftMid = TrackGeometry.sampleTrackPosition(6, layout, "Active")
+			check.is_true(math.abs(activeLeftMid.x + 18) < 1e-4)
+			check.is_true(math.abs(activeLeftMid.z - 11) < 1e-4)
+			check.is_true(math.abs(math.abs(activeLeftMid.yaw) - math.pi) < 1e-4)
 
-			-- Symmetric Active (+Z) vs Dormant (-Z) tiles and non-overlap
+			-- Dormant (-Z) spawns at top-left (-18, -17) and walks DOWN the left road first
+			local dormantSpawn = TrackGeometry.sampleTrackPosition(0, layout, "Dormant")
+			check.is_true(math.abs(dormantSpawn.x + 18) < 1e-4)
+			check.is_true(math.abs(dormantSpawn.z + 17) < 1e-4)
+			local dormantLeftMid = TrackGeometry.sampleTrackPosition(6, layout, "Dormant")
+			check.is_true(math.abs(dormantLeftMid.x + 18) < 1e-4)
+			check.is_true(math.abs(dormantLeftMid.z + 11) < 1e-4)
+			check.is_true(math.abs(dormantLeftMid.yaw) < 1e-4)
+
+			-- Both sides converge on shared middle corridor (z = 0, heading +X, yaw = +pi/2)
+			local activeCenter = TrackGeometry.sampleTrackPosition(32.85, layout, "Active")
+			local dormantCenter = TrackGeometry.sampleTrackPosition(32.85, layout, "Dormant")
+			check.is_true(math.abs(activeCenter.z) < 1e-4)
+			check.is_true(math.abs(dormantCenter.z) < 1e-4)
+			check.is_true(math.abs(activeCenter.yaw - math.pi * 0.5) < 1e-4)
+			check.is_true(math.abs(dormantCenter.yaw - math.pi * 0.5) < 1e-4)
+
+			-- Exact Z-mirror symmetry between Active and Dormant track loops
+			for d = 0, math.floor(loopLen), 2 do
+				local ax, az = TrackGeometry.sampleTrackXZ(d, layout, "Active")
+				local dx, dz = TrackGeometry.sampleTrackXZ(d, layout, "Dormant")
+				check.is_true(math.abs(ax - dx) < 1e-4)
+				check.is_true(math.abs(az + dz) < 1e-4)
+			end
+
+			-- Symmetric Active (+Z) vs Dormant (-Z) tiles and non-overlap against both loops
 			local minRequiredClearance = TrackGeometry.TRACK_WIDTH * 0.5 + 1.5
 			for tileIdx = 1, GameConfig.GRID_SIZE do
 				local activePos = TrackGeometry.getTilePosition("Active", tileIdx, layout)
@@ -239,10 +270,20 @@ test.suite("TrackGeometry", function()
 				check.is_true(math.abs(activePos.z + dormantPos.z) < 1e-4)
 
 				check.is_true(
-					minDistFromTileToTrack("Active", tileIdx, layout) > minRequiredClearance
+					minDistFromTileToTrack("Active", tileIdx, layout, "Active")
+						> minRequiredClearance
 				)
 				check.is_true(
-					minDistFromTileToTrack("Dormant", tileIdx, layout) > minRequiredClearance
+					minDistFromTileToTrack("Active", tileIdx, layout, "Dormant")
+						> minRequiredClearance
+				)
+				check.is_true(
+					minDistFromTileToTrack("Dormant", tileIdx, layout, "Active")
+						> minRequiredClearance
+				)
+				check.is_true(
+					minDistFromTileToTrack("Dormant", tileIdx, layout, "Dormant")
+						> minRequiredClearance
 				)
 			end
 

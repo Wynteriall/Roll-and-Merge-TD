@@ -82,8 +82,7 @@ local COOP_SZ_LOW = CORNER_RADIUS
 local COOP_SZ_HIGH = COOP_HALF_Z - CORNER_RADIUS
 local COOP_HORIZ_LEN = COOP_STRAIGHT_HALF_X * 2
 local COOP_VERT_LEN = COOP_SZ_HIGH - COOP_SZ_LOW
-local COOP_HALF_LOOP_LEN = COOP_HORIZ_LEN * 2 + COOP_VERT_LEN * 2 + ARC_LEN * 4
-local COOP_LOOP_LENGTH = COOP_HALF_LOOP_LEN * 2
+local COOP_LOOP_LENGTH = COOP_HORIZ_LEN * 2 + COOP_VERT_LEN * 2 + ARC_LEN * 4
 
 local LAYOUT_CONFIGS: { [BoardLayoutId]: BoardLayoutConfig } = {
 	SoloSingleGrid = table.freeze({
@@ -242,46 +241,54 @@ local function sampleCoopHalfLoopXZ(d: number, zSign: number): (number, number)
 	local hz = COOP_HALF_Z
 	local sx = COOP_STRAIGHT_HALF_X
 
+	-- 1. Left straight toward middle (Active: bottom-left -> middle; Dormant: top-left -> middle)
+	if d < COOP_VERT_LEN then
+		return -hx, (COOP_SZ_HIGH - d) * zSign
+	end
+	d -= COOP_VERT_LEN
+
+	-- 2. Center-left arc into shared middle corridor
+	if d < ARC_LEN then
+		local a = math.pi + (d / r)
+		return -sx + r * math.cos(a), (COOP_SZ_LOW + r * math.sin(a)) * zSign
+	end
+	d -= ARC_LEN
+
+	-- 3. Shared middle straight (-sx -> +sx, z = 0)
 	if d < COOP_HORIZ_LEN then
 		return -sx + d, 0
 	end
 	d -= COOP_HORIZ_LEN
 
+	-- 4. Center-right arc out of middle
 	if d < ARC_LEN then
 		local a = -math.pi * 0.5 + (d / r)
 		return sx + r * math.cos(a), (COOP_SZ_LOW + r * math.sin(a)) * zSign
 	end
 	d -= ARC_LEN
 
+	-- 5. Right straight toward outer corner
 	if d < COOP_VERT_LEN then
 		return hx, (COOP_SZ_LOW + d) * zSign
 	end
 	d -= COOP_VERT_LEN
 
+	-- 6. Outer-right arc
 	if d < ARC_LEN then
 		local a = d / r
 		return sx + r * math.cos(a), (COOP_SZ_HIGH + r * math.sin(a)) * zSign
 	end
 	d -= ARC_LEN
 
+	-- 7. Outer straight (+sx -> -sx, z = +-hz)
 	if d < COOP_HORIZ_LEN then
 		return sx - d, hz * zSign
 	end
 	d -= COOP_HORIZ_LEN
 
-	if d < ARC_LEN then
-		local a = math.pi * 0.5 + (d / r)
-		return -sx + r * math.cos(a), (COOP_SZ_HIGH + r * math.sin(a)) * zSign
-	end
-	d -= ARC_LEN
-
-	if d < COOP_VERT_LEN then
-		return -hx, (COOP_SZ_HIGH - d) * zSign
-	end
-	d -= COOP_VERT_LEN
-
-	local a = math.pi + (d / r)
-	return -sx + r * math.cos(a), (COOP_SZ_LOW + r * math.sin(a)) * zSign
+	-- 8. Outer-left arc back to left-corner spawn
+	local a = math.pi * 0.5 + (d / r)
+	return -sx + r * math.cos(a), (COOP_SZ_HIGH + r * math.sin(a)) * zSign
 end
 
 local function sampleCoopHalfLoopXZYaw(d: number, zSign: number): (number, number, number)
@@ -290,11 +297,28 @@ local function sampleCoopHalfLoopXZYaw(d: number, zSign: number): (number, numbe
 	local hz = COOP_HALF_Z
 	local sx = COOP_STRAIGHT_HALF_X
 
+	-- 1. Left straight toward middle
+	if d < COOP_VERT_LEN then
+		return -hx, (COOP_SZ_HIGH - d) * zSign, math.atan2(0, -zSign)
+	end
+	d -= COOP_VERT_LEN
+
+	-- 2. Center-left arc into shared middle corridor
+	if d < ARC_LEN then
+		local a = math.pi + (d / r)
+		return -sx + r * math.cos(a),
+			(COOP_SZ_LOW + r * math.sin(a)) * zSign,
+			math.atan2(-math.sin(a), math.cos(a) * zSign)
+	end
+	d -= ARC_LEN
+
+	-- 3. Shared middle straight (-sx -> +sx, z = 0)
 	if d < COOP_HORIZ_LEN then
 		return -sx + d, 0, math.atan2(1, 0)
 	end
 	d -= COOP_HORIZ_LEN
 
+	-- 4. Center-right arc out of middle
 	if d < ARC_LEN then
 		local a = -math.pi * 0.5 + (d / r)
 		return sx + r * math.cos(a),
@@ -303,11 +327,13 @@ local function sampleCoopHalfLoopXZYaw(d: number, zSign: number): (number, numbe
 	end
 	d -= ARC_LEN
 
+	-- 5. Right straight toward outer corner
 	if d < COOP_VERT_LEN then
 		return hx, (COOP_SZ_LOW + d) * zSign, math.atan2(0, zSign)
 	end
 	d -= COOP_VERT_LEN
 
+	-- 6. Outer-right arc
 	if d < ARC_LEN then
 		local a = d / r
 		return sx + r * math.cos(a),
@@ -316,71 +342,68 @@ local function sampleCoopHalfLoopXZYaw(d: number, zSign: number): (number, numbe
 	end
 	d -= ARC_LEN
 
+	-- 7. Outer straight (+sx -> -sx, z = +-hz)
 	if d < COOP_HORIZ_LEN then
 		return sx - d, hz * zSign, math.atan2(-1, 0)
 	end
 	d -= COOP_HORIZ_LEN
 
-	if d < ARC_LEN then
-		local a = math.pi * 0.5 + (d / r)
-		return -sx + r * math.cos(a),
-			(COOP_SZ_HIGH + r * math.sin(a)) * zSign,
-			math.atan2(-math.sin(a), math.cos(a) * zSign)
-	end
-	d -= ARC_LEN
-
-	if d < COOP_VERT_LEN then
-		return -hx, (COOP_SZ_HIGH - d) * zSign, math.atan2(0, -zSign)
-	end
-	d -= COOP_VERT_LEN
-
-	local a = math.pi + (d / r)
+	-- 8. Outer-left arc back to left-corner spawn
+	local a = math.pi * 0.5 + (d / r)
 	return -sx + r * math.cos(a),
-		(COOP_SZ_LOW + r * math.sin(a)) * zSign,
+		(COOP_SZ_HIGH + r * math.sin(a)) * zSign,
 		math.atan2(-math.sin(a), math.cos(a) * zSign)
 end
 
-local function sampleCoopSplitLaneXZ(distance: number): (number, number)
+local function sampleCoopSplitLaneXZ(distance: number, boardSide: BoardSide?): (number, number)
 	local d = distance % COOP_LOOP_LENGTH
 	if d < 0 then
 		d += COOP_LOOP_LENGTH
 	end
-	if d < COOP_HALF_LOOP_LEN then
-		return sampleCoopHalfLoopXZ(d, 1)
-	end
-	return sampleCoopHalfLoopXZ(d - COOP_HALF_LOOP_LEN, -1)
+	local zSign = if boardSide == "Dormant" then -1 else 1
+	return sampleCoopHalfLoopXZ(d, zSign)
 end
 
-local function sampleCoopSplitLaneXZYaw(distance: number): (number, number, number)
+local function sampleCoopSplitLaneXZYaw(
+	distance: number,
+	boardSide: BoardSide?
+): (number, number, number)
 	local d = distance % COOP_LOOP_LENGTH
 	if d < 0 then
 		d += COOP_LOOP_LENGTH
 	end
-	if d < COOP_HALF_LOOP_LEN then
-		return sampleCoopHalfLoopXZYaw(d, 1)
-	end
-	return sampleCoopHalfLoopXZYaw(d - COOP_HALF_LOOP_LEN, -1)
+	local zSign = if boardSide == "Dormant" then -1 else 1
+	return sampleCoopHalfLoopXZYaw(d, zSign)
 end
 
-function TrackGeometry.sampleTrackXZ(distance: number, layout: BoardLayoutId?): (number, number)
+function TrackGeometry.sampleTrackXZ(
+	distance: number,
+	layout: BoardLayoutId?,
+	boardSide: BoardSide?
+): (number, number)
 	if resolveLayout(layout) == "SoloSingleGrid" then
 		return sampleSoloOvalXZ(distance)
 	end
-	return sampleCoopSplitLaneXZ(distance)
+	return sampleCoopSplitLaneXZ(distance, boardSide)
 end
 
 function TrackGeometry.sampleTrackXZYaw(
 	distance: number,
-	layout: BoardLayoutId?
+	layout: BoardLayoutId?,
+	boardSide: BoardSide?
 ): (number, number, number)
 	if resolveLayout(layout) == "SoloSingleGrid" then
 		return sampleSoloOvalXZYaw(distance)
 	end
-	return sampleCoopSplitLaneXZYaw(distance)
+	return sampleCoopSplitLaneXZYaw(distance, boardSide)
 end
 
-function TrackGeometry.sampleTrackPosition(distance: number, layout: BoardLayoutId?): TrackSample
-	local x, z, yaw = TrackGeometry.sampleTrackXZYaw(distance, layout)
+function TrackGeometry.sampleTrackPosition(
+	distance: number,
+	layout: BoardLayoutId?,
+	boardSide: BoardSide?
+): TrackSample
+	local x, z, yaw = TrackGeometry.sampleTrackXZYaw(distance, layout, boardSide)
 	return {
 		x = x,
 		y = TrackGeometry.TRACK_Y,
