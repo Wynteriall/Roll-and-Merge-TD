@@ -6,21 +6,24 @@
 local Vide = require("@game/ReplicatedStorage/Packages/Vide")
 local Theme = require("@game/ReplicatedStorage/Shared/Devkit/Theme")
 local GameConfig = require("@game/ReplicatedStorage/Shared/Modules/GameConfig")
+local KeywordRegistry = require("@game/ReplicatedStorage/Shared/Modules/KeywordRegistry")
 local MatchLogic = require("@game/ReplicatedStorage/Shared/Modules/MatchLogic")
 local MatchTypes = require("@game/ReplicatedStorage/Shared/Modules/MatchTypes")
+local MatchViewCodec = require("@game/ReplicatedStorage/Shared/Modules/MatchViewCodec")
 local PlayerSettings = require("@game/ReplicatedStorage/Shared/Modules/PlayerSettings")
 local UnitCatalog = require("@game/ReplicatedStorage/Shared/Modules/UnitCatalog")
-local MatchStateController = require("../Controllers/MatchStateController")
-local HudHelpers = require("./HudHelpers")
+local KeywordChip = require("./KeywordChip")
 
 type UnitId = MatchTypes.UnitId
-type ClientMatchView = MatchStateController.ClientMatchView
+type MatchView = MatchViewCodec.MatchView
+type TileView = MatchViewCodec.TileView
 type PlayerSettingsData = PlayerSettings.PlayerSettingsData
 
 export type SelectedTileBarProps = {
-	matchState: () -> ClientMatchView,
+	matchState: () -> MatchView,
 	selectedTile: () -> number?,
 	settings: () -> PlayerSettingsData,
+	onInspectKeyword: ((string) -> ())?,
 	onMerge: (number) -> (),
 	onPeelReroll: (number) -> (),
 	onSell: (number) -> (),
@@ -65,6 +68,10 @@ local function makeActionButton(
 			FlexMode = Enum.UIFlexMode.Fill,
 		}),
 
+		create("UISizeConstraint")({
+			MinSize = Vector2.new(Theme.Touch.MinTargetPx, Theme.Touch.MinTargetPx),
+		}),
+
 		create("UICorner")({
 			CornerRadius = Theme.Radii.Small,
 		}),
@@ -93,7 +100,7 @@ local function SelectedTileBar(props: SelectedTileBarProps): Frame
 		return tileIdx ~= nil and confirmAction() == action and confirmTile() == tileIdx
 	end
 
-	local function getSelectedTileInfo(): (number?, MatchStateController.ClientTileView?)
+	local function getSelectedTileInfo(): (number?, TileView?)
 		local idx = selectedTile()
 		if idx == nil then
 			return nil, nil
@@ -102,10 +109,19 @@ local function SelectedTileBar(props: SelectedTileBarProps): Frame
 		return idx, tile
 	end
 
+	local selectedUnitKeywords = Vide.derive(function(): { string }
+		local _, tile = getSelectedTileInfo()
+		if tile == nil then
+			return {}
+		end
+		return KeywordRegistry.getUnitKeywordIds(tile.unitId)
+	end)
+
 	return create("Frame")({
 		Name = "SelectedTileBar",
 		LayoutOrder = 1,
-		Size = UDim2.new(1, 0, 0, 68),
+		Size = UDim2.fromScale(1, 0),
+		AutomaticSize = Enum.AutomaticSize.Y,
 		Visible = function()
 			local idx, tile = getSelectedTileInfo()
 			return idx ~= nil and tile ~= nil and matchState().status == "Active"
@@ -113,6 +129,11 @@ local function SelectedTileBar(props: SelectedTileBarProps): Frame
 		Active = true,
 		BackgroundColor3 = Theme.Colors.Surface,
 		BorderSizePixel = 0,
+
+		create("UISizeConstraint")({
+			MinSize = Vector2.new(0, 68),
+			MaxSize = Vector2.new(820, 140),
+		}),
 
 		create("UICorner")({
 			CornerRadius = Theme.Radii.Medium,
@@ -132,6 +153,7 @@ local function SelectedTileBar(props: SelectedTileBarProps): Frame
 
 		create("UIListLayout")({
 			FillDirection = Enum.FillDirection.Horizontal,
+			Wraps = true,
 			HorizontalAlignment = Enum.HorizontalAlignment.Center,
 			VerticalAlignment = Enum.VerticalAlignment.Center,
 			Padding = UDim.new(0, Theme.Spacing.Sm),
@@ -141,7 +163,7 @@ local function SelectedTileBar(props: SelectedTileBarProps): Frame
 		create("TextLabel")({
 			Name = "UnitSummary",
 			LayoutOrder = 1,
-			Size = UDim2.fromOffset(168, Theme.Touch.MinTargetPx),
+			Size = UDim2.fromOffset(162, Theme.Touch.MinTargetPx),
 			BackgroundTransparency = 1,
 			Font = Theme.Typography.HeadingFont,
 			TextSize = function()
@@ -180,6 +202,33 @@ local function SelectedTileBar(props: SelectedTileBarProps): Frame
 			end,
 		}),
 
+		if props.onInspectKeyword ~= nil
+			then KeywordChip({
+				keywordId = function()
+					return selectedUnitKeywords()[1] or "Physical"
+				end,
+				settings = settings,
+				onInspectKeyword = props.onInspectKeyword,
+				layoutOrder = 10,
+				useShortLabel = true,
+				minWidth = 54,
+			})
+			else nil,
+
+		if props.onInspectKeyword ~= nil
+			then KeywordChip({
+				keywordId = function()
+					local ids = selectedUnitKeywords()
+					return ids[3] or ids[2] or "Single"
+				end,
+				settings = settings,
+				onInspectKeyword = props.onInspectKeyword,
+				layoutOrder = 11,
+				useShortLabel = true,
+				minWidth = 54,
+			})
+			else nil,
+
 		makeActionButton("MergeButton", 2, function()
 			local _, tile = getSelectedTileInfo()
 			if tile ~= nil then
@@ -192,7 +241,7 @@ local function SelectedTileBar(props: SelectedTileBarProps): Frame
 			return "MERGE\n(x3 -> Next)"
 		end, function()
 			local idx = selectedTile()
-			return idx ~= nil and MatchLogic.canMergeTile(HudHelpers.asReadView(matchState()), idx)
+			return idx ~= nil and MatchLogic.canMergeTile(matchState(), idx)
 		end, function()
 			return Theme.Colors.Success
 		end, function()
@@ -220,8 +269,7 @@ local function SelectedTileBar(props: SelectedTileBarProps): Frame
 			return string.format("PEEL REROLL\n-%d Dice", cost)
 		end, function()
 			local idx = selectedTile()
-			return idx ~= nil
-				and MatchLogic.canPeelRerollTile(HudHelpers.asReadView(matchState()), idx)
+			return idx ~= nil and MatchLogic.canPeelRerollTile(matchState(), idx)
 		end, function()
 			local idx = selectedTile()
 			return if isConfirming("Peel", idx) then Theme.Colors.Warning else Theme.Colors.Accent

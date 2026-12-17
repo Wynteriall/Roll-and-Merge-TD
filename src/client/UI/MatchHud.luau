@@ -4,12 +4,17 @@
 
 local Vide = require("@game/ReplicatedStorage/Packages/Vide")
 local Theme = require("@game/ReplicatedStorage/Shared/Devkit/Theme")
+local CombatTelemetry = require("@game/ReplicatedStorage/Shared/Modules/CombatTelemetry")
 local MatchTypes = require("@game/ReplicatedStorage/Shared/Modules/MatchTypes")
+local MatchViewCodec = require("@game/ReplicatedStorage/Shared/Modules/MatchViewCodec")
 local PlayerSettings = require("@game/ReplicatedStorage/Shared/Modules/PlayerSettings")
-local MatchStateController = require("../Controllers/MatchStateController")
+local BattleStatsDrawer = require("./BattleStatsDrawer")
 local BossWarningBanner = require("./BossWarningBanner")
 local BottomControlsBar = require("./BottomControlsBar")
 local BountyMissionBar = require("./BountyMissionBar")
+local FieldManualModal = require("./FieldManualModal")
+local HudHelpers = require("./HudHelpers")
+local KeywordPopover = require("./KeywordPopover")
 local MatchEndOverlay = require("./MatchEndOverlay")
 local PostBossDraftModal = require("./PostBossDraftModal")
 local SelectedTileBar = require("./SelectedTileBar")
@@ -17,43 +22,47 @@ local SettingsModal = require("./SettingsModal")
 local TopStatusBar = require("./TopStatusBar")
 local UpgradesPanel = require("./UpgradesPanel")
 
-type UpgradeTrack = MatchTypes.UpgradeTrack
-type ClientMatchView = MatchStateController.ClientMatchView
+type MatchView = MatchViewCodec.MatchView
+type MatchActionSink = MatchViewCodec.MatchActionSink
 type PlayerSettingsData = PlayerSettings.PlayerSettingsData
-type PerformancePreset = PlayerSettings.PerformancePreset
-type SettingsTab = PlayerSettings.SettingsTab
+type SettingsActionSink = PlayerSettings.SettingsActionSink
+type TelemetryBoardScope = MatchTypes.TelemetryBoardScope
+type TelemetrySnapshotView = MatchTypes.TelemetrySnapshotView
+type TelemetryWindowId = MatchTypes.TelemetryWindowId
 
 export type MatchHudProps = {
-	matchState: () -> ClientMatchView,
+	matchState: () -> MatchView,
+	telemetry: (() -> TelemetrySnapshotView)?,
 	selectedTile: () -> number?,
 	avatarMoveMode: () -> boolean,
 	settings: () -> PlayerSettingsData,
 	settingsOpen: () -> boolean,
 	viewportScale: () -> number,
 	fpsPingText: () -> string,
-	onSummon: () -> (),
-	onMerge: (number) -> (),
-	onPeelReroll: (number) -> (),
-	onSell: (number) -> (),
-	onPurchaseUpgrade: (UpgradeTrack) -> (),
-	onSelectDraftPick: (number) -> (),
-	onTriggerBounty: () -> (),
-	onCastAvatarSkill: () -> (),
-	onToggleAvatarMoveMode: () -> (),
-	onRestart: () -> (),
-	onReturnToLobby: () -> (),
-	onToggleSettings: () -> (),
-	onCloseSettings: () -> (),
-	onUpdateSetting: ({ [string]: any }) -> (),
-	onApplyPreset: (PerformancePreset) -> (),
-	onResetSettingsTab: (SettingsTab) -> (),
-	onResetAllSettings: () -> (),
+	matchActions: MatchActionSink,
+	settingsActions: SettingsActionSink,
 }
 
+local EMPTY_TELEMETRY = table.freeze(CombatTelemetry.createEmptySnapshot("FullMatch", "Mine"))
 local create = Vide.create
 
 local function MatchHud(props: MatchHudProps): Frame
 	local upgradesOpen = Vide.source(false)
+	local telemetryOpen = Vide.source(false)
+	local manualOpen = Vide.source(false)
+	local inspectedKeywordId = Vide.source(nil :: string?)
+	local telemetryWindow = HudHelpers.createWindowSource("FullMatch")
+	local telemetryScope = HudHelpers.createScopeSource("Mine")
+	local matchActions = props.matchActions
+	local settingsActions = props.settingsActions
+
+	local function readTelemetry(): TelemetrySnapshotView
+		return if props.telemetry ~= nil then props.telemetry() else EMPTY_TELEMETRY
+	end
+
+	local function inspectKeyword(keywordId: string): ()
+		inspectedKeywordId(keywordId)
+	end
 
 	return create("Frame")({
 		Name = "MatchHudRoot",
@@ -68,22 +77,55 @@ local function MatchHud(props: MatchHudProps): Frame
 			matchState = props.matchState,
 			settings = props.settings,
 			fpsPingText = props.fpsPingText,
-			onToggleSettings = props.onToggleSettings,
-			onReturnToLobby = props.onReturnToLobby,
+			onToggleSettings = settingsActions.toggleOpen,
+			onOpenManual = function()
+				manualOpen(not manualOpen())
+			end,
+			onReturnToLobby = matchActions.returnToLobby,
+		}),
+
+		BattleStatsDrawer({
+			telemetry = readTelemetry,
+			settings = props.settings,
+			isOpen = function()
+				return telemetryOpen() and props.matchState().status == "Active"
+			end,
+			onToggleOpen = function()
+				local nextOpen = not telemetryOpen()
+				telemetryOpen(nextOpen)
+				if matchActions.setTelemetrySubscription ~= nil then
+					matchActions.setTelemetrySubscription(
+						nextOpen,
+						telemetryWindow(),
+						telemetryScope()
+					)
+				end
+			end,
+			onSelectWindow = function(windowId: TelemetryWindowId, scope: TelemetryBoardScope)
+				telemetryWindow(windowId)
+				telemetryScope(scope)
+				if matchActions.setTelemetrySubscription ~= nil then
+					matchActions.setTelemetrySubscription(telemetryOpen(), windowId, scope)
+				end
+			end,
 		}),
 
 		BossWarningBanner({
 			matchState = props.matchState,
-		}),
-
-		PostBossDraftModal({
-			matchState = props.matchState,
-			onSelectDraftPick = props.onSelectDraftPick,
+			settings = props.settings,
+			onInspectKeyword = inspectKeyword,
 		}),
 
 		BountyMissionBar({
 			matchState = props.matchState,
-			onTriggerBounty = props.onTriggerBounty,
+			onTriggerBounty = matchActions.triggerBounty,
+		}),
+
+		PostBossDraftModal({
+			matchState = props.matchState,
+			settings = props.settings,
+			onSelectDraftPick = matchActions.selectDraftPick,
+			onInspectKeyword = inspectKeyword,
 		}),
 
 		create("Frame")({
@@ -110,9 +152,10 @@ local function MatchHud(props: MatchHudProps): Frame
 				matchState = props.matchState,
 				selectedTile = props.selectedTile,
 				settings = props.settings,
-				onMerge = props.onMerge,
-				onPeelReroll = props.onPeelReroll,
-				onSell = props.onSell,
+				onInspectKeyword = inspectKeyword,
+				onMerge = matchActions.mergeTile,
+				onPeelReroll = matchActions.peelRerollTile,
+				onSell = matchActions.sellTileUnit,
 			}),
 
 			UpgradesPanel({
@@ -120,16 +163,16 @@ local function MatchHud(props: MatchHudProps): Frame
 				visible = function()
 					return upgradesOpen() and props.matchState().status == "Active"
 				end,
-				onPurchaseUpgrade = props.onPurchaseUpgrade,
+				onPurchaseUpgrade = matchActions.purchaseUpgrade,
 			}),
 
 			BottomControlsBar({
 				matchState = props.matchState,
 				upgradesOpen = upgradesOpen,
 				avatarMoveMode = props.avatarMoveMode,
-				onSummon = props.onSummon,
-				onCastAvatarSkill = props.onCastAvatarSkill,
-				onToggleAvatarMoveMode = props.onToggleAvatarMoveMode,
+				onSummon = matchActions.summon,
+				onCastAvatarSkill = matchActions.castAvatarSkill,
+				onToggleAvatarMoveMode = matchActions.toggleAvatarMoveMode,
 				onToggleUpgrades = function()
 					upgradesOpen(not upgradesOpen())
 				end,
@@ -139,19 +182,49 @@ local function MatchHud(props: MatchHudProps): Frame
 		MatchEndOverlay({
 			matchState = props.matchState,
 			settings = props.settings,
-			onRestart = props.onRestart,
-			onReturnToHq = props.onReturnToLobby,
+			telemetry = readTelemetry,
+			onRestart = function()
+				telemetryOpen(false)
+				matchActions.restartMatch()
+			end,
+			onReturnToHq = matchActions.returnToLobby,
 		}),
 
 		SettingsModal({
 			visible = props.settingsOpen,
 			settings = props.settings,
-			onClose = props.onCloseSettings,
-			onUpdateSetting = props.onUpdateSetting,
-			onApplyPreset = props.onApplyPreset,
-			onResetTab = props.onResetSettingsTab,
-			onResetAll = props.onResetAllSettings,
+			onClose = settingsActions.close,
+			onUpdateSetting = settingsActions.updateSetting,
+			onApplyPreset = settingsActions.applyPerformancePreset,
+			onResetTab = settingsActions.resetTab,
+			onResetAll = settingsActions.resetAll,
 		}),
+
+		Vide.show(manualOpen, function()
+			return FieldManualModal({
+				isOpen = manualOpen,
+				settings = props.settings,
+				onClose = function()
+					manualOpen(false)
+				end,
+				onInspectKeyword = inspectKeyword,
+			})
+		end),
+
+		Vide.show(function()
+			return inspectedKeywordId() ~= nil
+		end, function()
+			return KeywordPopover({
+				keywordId = inspectedKeywordId,
+				settings = props.settings,
+				onClose = function()
+					inspectedKeywordId(nil)
+				end,
+				onOpenManual = function()
+					manualOpen(true)
+				end,
+			})
+		end),
 	})
 end
 

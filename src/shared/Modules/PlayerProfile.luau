@@ -13,7 +13,7 @@ type DeviceBucket = PlayerSettings.DeviceBucket
 type PlayerSettingsData = PlayerSettings.PlayerSettingsData
 type StoredPlayerSettings = PlayerSettings.StoredPlayerSettings
 
-export type ClassId = "Tactician" | "Breaker" | "Broker"
+export type ClassId = MatchTypes.ClassId
 
 export type ProfileWallet = {
 	lobbyGold: number,

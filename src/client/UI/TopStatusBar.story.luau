@@ -1,6 +1,7 @@
 --!strict
 
 local Vide = require("@game/ReplicatedStorage/Packages/Vide")
+local MatchViewCodec = require("@game/ReplicatedStorage/Shared/Modules/MatchViewCodec")
 local HudHelpers = require("./HudHelpers")
 local TopStatusBar = require("./TopStatusBar")
 
@@ -17,7 +18,7 @@ return {
 	},
 	story = function(props: { controls: { [string]: any } })
 		local stateDerived = Vide.derive(function()
-			local view = HudHelpers.createMockView()
+			local view = MatchViewCodec.createMockView()
 			view.wave = HudHelpers.readControl(props.controls.wave, view.wave)
 			view.aliveMobs = HudHelpers.readControl(props.controls.aliveMobs, view.aliveMobs)
 			view.overflowCountdown =
@@ -38,6 +39,7 @@ return {
 			settings = settingsDerived,
 			fpsPingText = fpsText,
 			onToggleSettings = function() end,
+			onOpenManual = function() end,
 		})
 	end,
 }

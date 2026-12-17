@@ -16,14 +16,16 @@ local LobbyHudController = require("@self/Controllers/LobbyHudController")
 local LobbyInteractionController = require("@self/Controllers/LobbyInteractionController")
 local LobbyVisualController = require("@self/Controllers/LobbyVisualController")
 local MatchStateController = require("@self/Controllers/MatchStateController")
+local ProfileController = require("@self/Controllers/ProfileController")
 local SessionController = require("@self/Controllers/SessionController")
 local SettingsController = require("@self/Controllers/SettingsController")
 
 -- Register game-specific Controllers from ./Controllers/ here in startup order.
--- SessionController, MatchStateController, and SettingsController boot first so all visual/UI controllers subscribe safely.
+-- SessionController, MatchStateController, ProfileController, and SettingsController boot first so all visual/UI controllers subscribe safely.
 local modules: { { name: string, mod: any } } = {
 	{ name = "SessionController", mod = SessionController },
 	{ name = "MatchStateController", mod = MatchStateController },
+	{ name = "ProfileController", mod = ProfileController },
 	{ name = "SettingsController", mod = SettingsController },
 	{ name = "LobbyVisualController", mod = LobbyVisualController },
 	{ name = "LobbyInteractionController", mod = LobbyInteractionController },

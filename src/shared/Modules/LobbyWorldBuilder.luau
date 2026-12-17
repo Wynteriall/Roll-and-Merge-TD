@@ -17,7 +17,6 @@ export type ClientVisualsResult = LobbySkyboxBuilder.ClientVisualsResult
 type ModuleSpec = LobbyLayoutConfig.ModuleSpec
 type ModuleBuilderFn = (mod: ModuleSpec, parent: Folder) -> ()
 
-local SERVER_FOLDER_NAME = "SkyCarrierLobby"
 local CLIENT_FOLDER_NAME = "SkyCarrierClientVisuals"
 local MODULES_FOLDER_NAME = "Modules"
 
@@ -41,13 +40,9 @@ local MODULE_BUILDERS: { [string]: ModuleBuilderFn } = {
 
 local LobbyWorldBuilder = {}
 
-LobbyWorldBuilder.SERVER_FOLDER_NAME = SERVER_FOLDER_NAME
+LobbyWorldBuilder.SERVER_FOLDER_NAME = LobbyLayoutConfig.SERVER_FOLDER_NAME
 LobbyWorldBuilder.CLIENT_FOLDER_NAME = CLIENT_FOLDER_NAME
 LobbyWorldBuilder.MODULES_FOLDER_NAME = MODULES_FOLDER_NAME
-
-function LobbyWorldBuilder.applyTwilightLighting(lighting: Lighting): ()
-	LobbyCarrierShell.applyTwilightLighting(lighting)
-end
 
 function LobbyWorldBuilder.buildModuleById(mod: ModuleSpec, parent: Folder): Folder
 	local modFolder = Instance.new("Folder")
@@ -61,34 +56,10 @@ function LobbyWorldBuilder.buildModuleById(mod: ModuleSpec, parent: Folder): Fol
 	return modFolder
 end
 
-function LobbyWorldBuilder.buildServerWorld(
-	workspaceRef: Workspace,
-	lighting: Lighting,
-	trove: any?
-): Folder
-	local existing = workspaceRef:FindFirstChild(SERVER_FOLDER_NAME)
-	if existing ~= nil then
-		existing:Destroy()
-	end
-
-	-- Remove default Studio Baseplate & legacy root SpawnLocation so the Sky-Carrier floats cleanly
-	local baseplate = workspaceRef:FindFirstChild("Baseplate")
-	if baseplate ~= nil and baseplate:IsA("BasePart") then
-		baseplate:Destroy()
-	end
-	local legacySpawn = workspaceRef:FindFirstChild("SpawnLocation")
-	if legacySpawn ~= nil and legacySpawn:IsA("SpawnLocation") then
-		legacySpawn:Destroy()
-	end
-
-	LobbyCarrierShell.applyTwilightLighting(lighting)
-
+-- Construct off-tree. LobbyService decides whether a generated world is needed.
+function LobbyWorldBuilder.buildServerWorld(): Folder
 	local root = Instance.new("Folder")
-	root.Name = SERVER_FOLDER_NAME
-	root.Parent = workspaceRef
-	if trove ~= nil then
-		trove:Add(root)
-	end
+	root.Name = LobbyLayoutConfig.SERVER_FOLDER_NAME
 
 	LobbyCarrierShell.buildCarrierShell(root)
 

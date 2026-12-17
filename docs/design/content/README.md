@@ -22,8 +22,10 @@ One Markdown file per entity, all following a shared template.
   - **Rare (6 / 6 Draft):** [R1_Gunner](./units/R1_Gunner.md) · [R2_Viper](./units/R2_Viper.md) · [R3_Fixer](./units/R3_Fixer.md) · [R4_Capacitor](./units/R4_Capacitor.md) · [R5_DroneOp](./units/R5_DroneOp.md) · [R6_Arc](./units/R6_Arc.md)
   - **Epic (6 / 6 Draft):** [E1_Siege](./units/E1_Siege.md) · [E2_Deadeye](./units/E2_Deadeye.md) · [E3_StimTech](./units/E3_StimTech.md) · [E4_Orbital](./units/E4_Orbital.md) · [E5_Thermite](./units/E5_Thermite.md) · [E6_Impact](./units/E6_Impact.md)
   - **Legendary (6 / 6 Draft):** [L1_Goliath](./units/L1_Goliath.md) · [L2_Barrage](./units/L2_Barrage.md) · [L3_Cipher](./units/L3_Cipher.md) · [L4_Helios](./units/L4_Helios.md) · [L5_Caustic](./units/L5_Caustic.md) · [L6_Zero](./units/L6_Zero.md)
-- **Enemies** (`enemies/`): none yet
-- **Bosses** (`bosses/`): none yet
+- **Enemies** (`enemies/` · `8 / 8` Core Chassis Draft): [MOB_Drone](./enemies/MOB_Drone.md) · [MOB_Beetle](./enemies/MOB_Beetle.md) · [MOB_Skitter](./enemies/MOB_Skitter.md) · [MOB_Broodling](./enemies/MOB_Broodling.md) · [MOB_Pod](./enemies/MOB_Pod.md) · [MOB_Aegis](./enemies/MOB_Aegis.md) · [MOB_Jammer](./enemies/MOB_Jammer.md) · [MOB_Bounty](./enemies/MOB_Bounty.md)
+- **Bosses** (`bosses/` · `8 / 8` Draft):
+  - **Mini-Bosses (4 / 4):** [MB_GoliathBeetle](./bosses/MB_GoliathBeetle.md) · [MB_Locust](./bosses/MB_Locust.md) · [MB_Broodmother](./bosses/MB_Broodmother.md) · [MB_Siren](./bosses/MB_Siren.md)
+  - **Chapter Bosses (4 / 4):** [B_Titan](./bosses/B_Titan.md) · [B_Raptor](./bosses/B_Raptor.md) · [B_HiveQueen](./bosses/B_HiveQueen.md) · [B_NullWeaver](./bosses/B_NullWeaver.md)
 
 ## Naming
 

@@ -6,13 +6,12 @@ local Vide = require("@game/ReplicatedStorage/Packages/Vide")
 local Theme = require("@game/ReplicatedStorage/Shared/Devkit/Theme")
 local GameConfig = require("@game/ReplicatedStorage/Shared/Modules/GameConfig")
 local MatchLogic = require("@game/ReplicatedStorage/Shared/Modules/MatchLogic")
-local MatchStateController = require("../Controllers/MatchStateController")
-local HudHelpers = require("./HudHelpers")
+local MatchViewCodec = require("@game/ReplicatedStorage/Shared/Modules/MatchViewCodec")
 
-type ClientMatchView = MatchStateController.ClientMatchView
+type MatchView = MatchViewCodec.MatchView
 
 export type BottomControlsBarProps = {
-	matchState: () -> ClientMatchView,
+	matchState: () -> MatchView,
 	upgradesOpen: () -> boolean,
 	avatarMoveMode: () -> boolean,
 	onSummon: () -> (),
@@ -27,7 +26,7 @@ local function BottomControlsBar(props: BottomControlsBarProps): Frame
 	local matchState = props.matchState
 
 	local function summonEnabled(): boolean
-		return MatchLogic.canSummon(HudHelpers.asReadView(matchState()))
+		return MatchLogic.canSummon(matchState())
 	end
 
 	local function skillReady(): boolean
@@ -90,8 +89,7 @@ local function BottomControlsBar(props: BottomControlsBarProps): Frame
 				if s.boardUnits >= s.boardUnitCap then
 					return string.format("SUMMON\n(Cap %d/%d)", s.boardUnits, s.boardUnitCap)
 				end
-				local readView = HudHelpers.asReadView(s)
-				if not MatchLogic.hasAnySummonSlot(readView) then
+				if not MatchLogic.hasAnySummonSlot(s) then
 					return "SUMMON\n(Board Full)"
 				end
 				return string.format("SUMMON\n%d Dice", GameConfig.SUMMON_COST)
@@ -192,6 +190,10 @@ local function BottomControlsBar(props: BottomControlsBarProps): Frame
 			Activated = function()
 				props.onToggleAvatarMoveMode()
 			end,
+
+			create("UIFlexItem")({
+				FlexMode = Enum.UIFlexMode.Fill,
+			}),
 
 			create("UICorner")({
 				CornerRadius = Theme.Radii.Small,

@@ -5,6 +5,7 @@ local BountyMissionLogic = require("../../src/shared/Modules/BountyMissionLogic"
 local CombatLogic = require("../../src/shared/Modules/CombatLogic")
 local GameConfig = require("../../src/shared/Modules/GameConfig")
 local MatchLogic = require("../../src/shared/Modules/MatchLogic")
+local MatchSession = require("../../src/shared/Modules/MatchSession")
 local MatchTypes = require("../../src/shared/Modules/MatchTypes")
 
 local test = frktest.test
@@ -56,8 +57,9 @@ test.suite("BountyMissionLogic", function()
 			local killGold = state.enemies[1].killGold
 			state.enemies[1].hp = 1
 			state.enemies[1].shield = 0
-			CombatLogic.applyBurn(state.enemies[1], 100, 1.0)
-			CombatLogic.stepCombat(state, 0.1, makeConstRng(0.99))
+			state.enemies[1].debuffs.burnDps = 100
+			state.enemies[1].debuffs.burnTimer = 1.0
+			CombatLogic.step(state, 0.1, makeConstRng(0.99))
 
 			check.equal(state.activeBountyEnemyId, nil)
 			check.equal(state.bountyTier, 2)
@@ -67,7 +69,7 @@ test.suite("BountyMissionLogic", function()
 			check.is_false(BountyMissionLogic.canTriggerBounty(state))
 
 			-- After cooldown ticks down, Tier 2 is ready
-			CombatLogic.stepCombat(state, tier1.cooldownSeconds + 1, makeConstRng(0.99))
+			CombatLogic.step(state, tier1.cooldownSeconds + 1, makeConstRng(0.99))
 			check.is_true(BountyMissionLogic.canTriggerBounty(state))
 		end
 	)
@@ -84,7 +86,7 @@ test.suite("BountyMissionLogic", function()
 			local diceBefore = state.dice
 
 			local tier1 = GameConfig.BOUNTY_TIERS[1]
-			local step = CombatLogic.stepCombat(state, tier1.timerSeconds + 0.5, makeConstRng(0.99))
+			local step = CombatLogic.step(state, tier1.timerSeconds + 0.5, makeConstRng(0.99))
 			check.is_false(step.lostNow)
 			check.equal(state.status, "Active")
 			check.equal(state.activeBountyEnemyId, nil)
@@ -128,12 +130,13 @@ test.suite("BountyMissionLogic", function()
 			check.is_true(state.completedMissions["two_triples"] == true)
 			check.is_true(state.completedMissions["collect_all_commons"] == true)
 
-			-- 3. Bad-luck pity mission via real MatchLogic.summon calls (6 consecutive Commons)
-			local pityState = MatchLogic.createInitialState()
+			-- 3. Bad-luck pity mission via centralized MatchSession.dispatch Summon calls (6 consecutive Commons)
+			local pitySession = MatchSession.create({ rng = makeConstRng(0.05) })
+			local pityState = MatchSession.getState(pitySession)
 			pityState.dice = 100
 			for _ = 1, 6 do
-				local sRes = MatchLogic.summon(pityState, makeConstRng(0.05))
-				check.is_true(sRes.ok)
+				local dOut = MatchSession.dispatch(pitySession, { kind = "Summon" })
+				check.is_true(dOut.result.ok)
 			end
 			check.is_true(pityState.completedMissions["bad_luck_pity"] == true)
 			check.equal(bit32.band(BountyMissionLogic.computeCompletedMissionMask(pityState), 8), 8)

@@ -44,6 +44,24 @@ enum UnitIdEnum = {
     C4_Scatter,
     C5_Relay,
     C6_Coolant,
+    R1_Gunner,
+    R2_Viper,
+    R3_Fixer,
+    R4_Capacitor,
+    R5_DroneOp,
+    R6_Arc,
+    E1_Siege,
+    E2_Deadeye,
+    E3_StimTech,
+    E4_Orbital,
+    E5_Thermite,
+    E6_Impact,
+    L1_Goliath,
+    L2_Barrage,
+    L3_Cipher,
+    L4_Helios,
+    L5_Caustic,
+    L6_Zero,
 }
 
 enum DamageTypeEnum = {
@@ -70,6 +88,25 @@ enum ClassIdEnum = {
     Tactician,
     Breaker,
     Broker,
+}
+
+enum EnemyArchetypeEnum = {
+    MOB_Drone,
+    MOB_Beetle,
+    MOB_Skitter,
+    MOB_Broodling,
+    MOB_Pod,
+    MOB_Aegis,
+    MOB_Jammer,
+    MOB_Bounty,
+}
+
+enum TrackZoneKindEnum = {
+    FrostPocket,
+    BountyZone,
+    ThermalBlanket,
+    AcidFire,
+    EmpFallout,
 }
 
 enum HudScalePresetEnum = {
@@ -209,6 +246,15 @@ struct TileSnapshot {
     LeadEnergyRatio: f32,
 }
 
+struct TrackZoneSnapshot {
+    Id: u32,
+    Kind: TrackZoneKindEnum,
+    X: f32,
+    Z: f32,
+    Radius: f32,
+    Remaining: f32,
+}
+
 struct MatchSnapshotPayload {
     Status: MatchStatusEnum,
     EndReason: MatchEndReasonEnum,
@@ -246,17 +292,25 @@ struct MatchSnapshotPayload {
     MobCap: u16,
     BoardUnits: u16,
     BoardUnitCap: u16,
+    SilencedTilesMask: u32,
+    SlowedTilesMask: u32,
+    TelegraphedTilesMask: u32,
     Tiles: TileSnapshot[],
+    TrackZones: TrackZoneSnapshot[],
 }
 
 struct EnemySnapshot {
     Id: u32,
+    Archetype: EnemyArchetypeEnum,
     Distance: f32,
+    Speed: f32,
     Hp: f32,
     MaxHp: f32,
     Shield: f32,
     MaxShield: f32,
     IsBoss: boolean,
+    IsElite: boolean,
+    TelegraphProgress: f32,
     DebuffMask: u8,
 }
 
@@ -495,4 +549,91 @@ event PlayerSettingsSync {
     Type: Reliable,
     Call: SingleSync,
     Data: PlayerSettingsSyncPayload,
+}
+
+enum TelemetryWindowEnum = {
+    CurrentWave,
+    CurrentBoss,
+    FullMatch,
+}
+
+enum TelemetryBoardScopeEnum = {
+    Mine,
+    Teammate,
+    Combined,
+}
+
+enum TelemetrySourceEnum = {
+    C1_Trooper,
+    C2_Marksman,
+    C3_Collector,
+    C4_Scatter,
+    C5_Relay,
+    C6_Coolant,
+    R1_Gunner,
+    R2_Viper,
+    R3_Fixer,
+    R4_Capacitor,
+    R5_DroneOp,
+    R6_Arc,
+    E1_Siege,
+    E2_Deadeye,
+    E3_StimTech,
+    E4_Orbital,
+    E5_Thermite,
+    E6_Impact,
+    L1_Goliath,
+    L2_Barrage,
+    L3_Cipher,
+    L4_Helios,
+    L5_Caustic,
+    L6_Zero,
+    Avatar_Tactician,
+    Avatar_Breaker,
+    Avatar_Broker,
+}
+
+struct TelemetrySubscriptionPayload {
+    Subscribed: boolean,
+    Window: TelemetryWindowEnum,
+    Scope: TelemetryBoardScopeEnum,
+}
+
+struct TelemetryEntryPayload {
+    SourceId: TelemetrySourceEnum,
+    TotalDamage: f64,
+    Dps: f64,
+    DamageSharePct: f32,
+    BossDamage: f64,
+    ShieldDamage: f64,
+    DebuffHits: u32,
+    DebuffUptimeSeconds: f32,
+    EnergyGranted: f64,
+    AuraUptimeSeconds: f32,
+    GoldGenerated: u32,
+    DiceGenerated: u32,
+    Kills: u32,
+    SkillCasts: u16,
+}
+
+struct TelemetrySnapshotPayload {
+    Window: TelemetryWindowEnum,
+    Scope: TelemetryBoardScopeEnum,
+    ElapsedSeconds: f32,
+    TotalDamage: f64,
+    Entries: TelemetryEntryPayload[],
+}
+
+event SetTelemetrySubscription {
+    From: Client,
+    Type: Reliable,
+    Call: SingleSync,
+    Data: TelemetrySubscriptionPayload,
+}
+
+event TelemetrySnapshot {
+    From: Server,
+    Type: Reliable,
+    Call: SingleSync,
+    Data: TelemetrySnapshotPayload,
 }

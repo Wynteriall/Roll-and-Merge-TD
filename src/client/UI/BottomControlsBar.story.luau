@@ -1,6 +1,7 @@
 --!strict
 
 local Vide = require("@game/ReplicatedStorage/Packages/Vide")
+local MatchViewCodec = require("@game/ReplicatedStorage/Shared/Modules/MatchViewCodec")
 local BottomControlsBar = require("./BottomControlsBar")
 local HudHelpers = require("./HudHelpers")
 
@@ -10,7 +11,7 @@ return {
 		upgradesOpen = false,
 	},
 	story = function(props: { controls: { [string]: any } })
-		local view = Vide.source(HudHelpers.createMockView())
+		local view = Vide.source(MatchViewCodec.createMockView())
 		local toggled = Vide.source(false)
 		local upgradesOpen = Vide.derive(function(): boolean
 			local fromControl = HudHelpers.readControl(props.controls.upgradesOpen, false)

@@ -1,8 +1,7 @@
 --!strict
 -- Server-authoritative Sky-Carrier Lobby world lifecycle & spawn orientation service.
 
-local CollectionService = game:GetService("CollectionService")
-local Lighting = game:GetService("Lighting")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 local Workspace = game:GetService("Workspace")
@@ -14,24 +13,58 @@ local LobbyInteractionCatalog =
 	require("@game/ReplicatedStorage/Shared/Modules/LobbyInteractionCatalog")
 local LobbyLayoutConfig = require("@game/ReplicatedStorage/Shared/Modules/LobbyLayoutConfig")
 local LobbyWorldBuilder = require("@game/ReplicatedStorage/Shared/Modules/LobbyWorldBuilder")
+local LobbyWorldSelection = require("../LobbyWorldSelection")
 
 export type LaunchCallback = (player: Player, padId: string) -> ()
 
 local LobbyService = {}
 
 local serviceTrove = Trove.new()
+local playerTroves: { [Player]: any } = {}
 local initialized = false
 local started = false
-local worldFolder: Folder? = nil
+local worldRoot: Instance? = nil
+local generatedWorld: Folder? = nil
 local sessionService: any = nil
 local launchSignal = LemonSignal.new()
 
-local function getSpawnCFrame(): CFrame
-	local spawnMod = LobbyLayoutConfig.getModuleById("hq_spawn")
-	local x = if spawnMod ~= nil then spawnMod.pos.x else 0
-	local y = if spawnMod ~= nil then spawnMod.pos.y else 8
-	local z = if spawnMod ~= nil then spawnMod.pos.z else 76
-	return CFrame.lookAt(Vector3.new(x, y + 3.5, z), Vector3.new(x, y + 3.5, 0))
+local anchors: LobbyWorldSelection.Anchors? = nil
+local bindingTrove = Trove.new()
+
+-- Replicate references only after validating the whole ship. Never edit borrowed instances.
+local function publishBindings(index: LobbyWorldSelection.Anchors): ()
+	bindingTrove:Clean()
+	local folder = Instance.new("Folder")
+	folder.Name = LobbyInteractionCatalog.BINDINGS_FOLDER_NAME
+	bindingTrove:Add(folder)
+	local function bind(id: string, target: Instance)
+		local reference = Instance.new("ObjectValue")
+		reference.Name = id
+		reference.Value = target
+		reference:AddTag(LobbyInteractionCatalog.TAG_BINDING)
+		reference.Parent = folder
+	end
+	for id, trigger in index.pads do
+		bind(id, trigger)
+		for _, piece in index.visuals[id] do
+			bind(id, piece)
+		end
+	end
+	for id, prompt in index.prompts do
+		bind(id, prompt)
+	end
+	folder.Parent = ReplicatedStorage
+end
+
+function LobbyService.isPlayerOnPad(player: Player, padId: string): boolean
+	local pad = if anchors then anchors.pads[padId] else nil
+	local character = player.Character
+	local root = if character then character:FindFirstChild("HumanoidRootPart") else nil
+	return pad ~= nil
+		and pad:IsDescendantOf(Workspace)
+		and root ~= nil
+		and root:IsA("BasePart")
+		and LobbyInteractionCatalog.containsPoint(pad.CFrame, pad.Size, root.Position)
 end
 
 local function isPlayerInLobby(player: Player): boolean
@@ -43,7 +76,8 @@ end
 
 function LobbyService.spawnPlayerAtHQ(player: Player): ()
 	local character = player.Character
-	if character == nil then
+	local index = anchors
+	if character == nil or not index or not index.spawn:IsDescendantOf(Workspace) then
 		return
 	end
 
@@ -57,9 +91,16 @@ function LobbyService.spawnPlayerAtHQ(player: Player): ()
 	local rootPart = character:FindFirstChild("HumanoidRootPart")
 	if rootPart ~= nil and rootPart:IsA("BasePart") then
 		rootPart.Anchored = false
+		rootPart.AssemblyLinearVelocity = Vector3.zero
+		rootPart.AssemblyAngularVelocity = Vector3.zero
 	end
 
-	character:PivotTo(getSpawnCFrame())
+	local clearance = if humanoid
+			and rootPart
+			and rootPart:IsA("BasePart")
+		then math.max(3.5, humanoid.HipHeight + rootPart.Size.Y / 2)
+		else 3.5
+	character:PivotTo(LobbyWorldSelection.arrivalFrame(index.spawn, clearance))
 end
 
 local function onCharacterAdded(player: Player, character: Model): ()
@@ -69,15 +110,39 @@ local function onCharacterAdded(player: Player, character: Model): ()
 	local rootPart = character:WaitForChild("HumanoidRootPart", 5)
 	if rootPart ~= nil and rootPart:IsA("BasePart") then
 		task.defer(function()
-			if character.Parent ~= nil and isPlayerInLobby(player) then
-				character:PivotTo(getSpawnCFrame())
+			if
+				character.Parent ~= nil
+				and player.Character == character
+				and isPlayerInLobby(player)
+			then
+				LobbyService.spawnPlayerAtHQ(player)
 			end
 		end)
 	end
 end
 
+local function onPlayerRemoving(player: Player): ()
+	local trove = playerTroves[player]
+	if trove ~= nil then
+		serviceTrove:Remove(trove)
+		playerTroves[player] = nil
+	end
+end
+
 local function onPlayerAdded(player: Player): ()
-	serviceTrove:Connect(player.CharacterAdded, function(character: Model)
+	onPlayerRemoving(player)
+	local pTrove = serviceTrove:Extend()
+	playerTroves[player] = pTrove
+	if anchors then
+		local previous = player.RespawnLocation
+		player.RespawnLocation = anchors.spawn
+		pTrove:Add(function()
+			if anchors and player.RespawnLocation == anchors.spawn then
+				player.RespawnLocation = previous
+			end
+		end)
+	end
+	pTrove:Connect(player.CharacterAdded, function(character: Model)
 		onCharacterAdded(player, character)
 	end)
 	if player.Character ~= nil then
@@ -85,9 +150,28 @@ local function onPlayerAdded(player: Player): ()
 	end
 end
 
-local function buildWorld(): Folder
-	worldFolder = LobbyWorldBuilder.buildServerWorld(Workspace, Lighting, serviceTrove)
-	return worldFolder :: Folder
+local function buildWorld(): boolean
+	local saved = LobbyWorldSelection.findSaved(Workspace, LobbyLayoutConfig, generatedWorld)
+	local root = saved or LobbyWorldBuilder.buildServerWorld()
+	local index =
+		LobbyWorldSelection.resolveInteractions(root, LobbyLayoutConfig, LobbyInteractionCatalog)
+	if generatedWorld ~= nil then
+		serviceTrove:Remove(generatedWorld)
+		generatedWorld = nil
+	end
+
+	if root:IsA("Folder") and not saved then
+		serviceTrove:Add(root)
+		generatedWorld = root
+		root.Parent = Workspace
+	end
+	worldRoot = root
+	anchors = index
+	publishBindings(index)
+	for player in playerTroves do
+		player.RespawnLocation = index.spawn
+	end
+	return true
 end
 
 function LobbyService.registerLaunchCallback(callback: LaunchCallback): () -> ()
@@ -112,21 +196,16 @@ function LobbyService.getInteractableSummary(): {
 	stationIds: { string },
 }
 	local padIds: { string } = {}
-	for _, inst in ipairs(CollectionService:GetTagged(LobbyInteractionCatalog.TAG_LAUNCH_PAD)) do
-		local idAttr = inst:GetAttribute("LaunchPadId")
-		if type(idAttr) == "string" then
-			table.insert(padIds, idAttr)
+	local stationIds: { string } = {}
+	if anchors then
+		for id in anchors.pads do
+			table.insert(padIds, id)
+		end
+		for id in anchors.prompts do
+			table.insert(stationIds, id)
 		end
 	end
 	table.sort(padIds)
-
-	local stationIds: { string } = {}
-	for _, inst in ipairs(CollectionService:GetTagged(LobbyInteractionCatalog.TAG_STATION_PROMPT)) do
-		local idAttr = inst:GetAttribute("StationId")
-		if type(idAttr) == "string" then
-			table.insert(stationIds, idAttr)
-		end
-	end
 	table.sort(stationIds)
 
 	return {
@@ -148,26 +227,20 @@ function LobbyService.Init(registry: { [string]: any }): ()
 	if __STUDIO_DEV__ ~= false and RunService:IsStudio() then
 		StudioBridge.expose("LobbyService", {
 			getSummary = function()
-				local modulesFolder = if worldFolder ~= nil
-					then worldFolder:FindFirstChild(LobbyWorldBuilder.MODULES_FOLDER_NAME)
+				local modulesFolder = if worldRoot ~= nil
+					then worldRoot:FindFirstChild(LobbyWorldBuilder.MODULES_FOLDER_NAME)
 					else nil
 				return {
 					started = started,
-					worldExists = worldFolder ~= nil and worldFolder.Parent ~= nil,
+					worldExists = worldRoot ~= nil and worldRoot.Parent ~= nil,
 					moduleCount = if modulesFolder ~= nil then #modulesFolder:GetChildren() else 0,
 				}
 			end,
 			getInteractableSummary = function()
 				return LobbyService.getInteractableSummary()
 			end,
-			rebuildWorld = function()
-				buildWorld()
-				return true
-			end,
-			rebuildGreybox = function()
-				buildWorld()
-				return true
-			end,
+			rebuildWorld = buildWorld,
+			rebuildGreybox = buildWorld,
 		})
 	end
 end
@@ -176,20 +249,28 @@ function LobbyService.Start(): ()
 	if started then
 		return
 	end
+	assert(
+		not ReplicatedStorage:FindFirstChild(LobbyInteractionCatalog.BINDINGS_FOLDER_NAME),
+		"Remove the conflicting LobbyBindings folder before starting HQ"
+	)
+	buildWorld()
 	started = true
 
-	buildWorld()
-
 	serviceTrove:Connect(Players.PlayerAdded, onPlayerAdded)
+	serviceTrove:Connect(Players.PlayerRemoving, onPlayerRemoving)
 	for _, player in ipairs(Players:GetPlayers()) do
 		onPlayerAdded(player)
 	end
 end
 
 function LobbyService.Destroy(): ()
+	bindingTrove:Clean()
 	serviceTrove:Clean()
+	anchors = nil
+	table.clear(playerTroves)
 	launchSignal:DisconnectAll()
-	worldFolder = nil
+	worldRoot = nil
+	generatedWorld = nil
 	started = false
 end
 

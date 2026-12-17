@@ -40,8 +40,8 @@ From [Unit Roster](../units-and-meta/unit-roster-and-damage.md) and [World, Tone
 - **Carry Champions:** 6 (2 Physical, 2 EMP, 2 Elemental) — **0 / 6 designed**
 - **Support Champions:** 2 — **0 / 2 designed**
 - **Xeno-Lab Champions (Champions-only):** 1 of 8 Launch Champions — **0 / 1 designed**
-- **Chapter Bosses:** 4 (one per trait) — **0 / 4 designed**
-- **Mini-Bosses:** 4 (one per trait) — **0 / 4 designed**
+- **Chapter Bosses:** 4 (one per trait) — **4 / 4 designed (Draft)**
+- **Mini-Bosses:** 4 (one per trait) — **4 / 4 designed (Draft)**
 
 ---
 
@@ -102,11 +102,11 @@ List Working IDs in each cell. Primary specialization only; mark secondary with 
 One card per Champion slot. Carry Champions come 1-to-1 from a Legendary Defender (`2 Physical · 2 EMP · 2 Elemental`), including the **1 Xeno-Lab Carry Champion**. Support Champions use only Common, Rare, and Epic Defender ingredients with **no Economy**. Selected Champions carry a **Push-Your-Luck Gamble** (assigned in Pass 2).
 
 - **Carry 1 (`CH1` · Physical):** faction `TBD` · from `L1_Goliath` · recipe `—` · concept `Melee Crit-Splash Blademaster (kill-stack Crit Dmg/AS + AS-scaling flurry)` · gamble `TBD` · Pass 1 Concept
-- **Carry 2 (`CH2` · Physical):** faction `TBD` · from `L2_Barrage` · recipe `—` · concept `TBD (Back-Row Boss Killer)` · gamble `TBD` · Pass 1 Open
-- **Carry 3 (`CH3` · EMP):** faction `TBD` · from `L3_Cipher` · recipe `—` · concept `TBD (Boss Killer)` · gamble `TBD` · Pass 1 Open
-- **Carry 4 (`CH4` · EMP):** faction `TBD` · from `L4_Helios` · recipe `—` · concept `TBD (Mob Clearer)` · gamble `TBD` · Pass 1 Open
-- **Carry 5 (`CH5` · Elemental):** faction `Xeno-Lab` *(tentative)* · from `L5_Caustic` · recipe `—` · concept `Evolving Bio-Apex (debuff-scaling alien specimen)` · gamble `TBD` · Pass 1 Concept
-- **Carry 6 (`CH6` · Elemental):** faction `TBD` · from `L6_Zero` · recipe `—` · concept `Elemental Reaction Conductor (cross-element combos)` · gamble `TBD` · Pass 1 Concept
+- **Carry 2 (`CH2` · Physical):** faction `TBD` · from `L2_Barrage` · recipe `—` · concept `Bounty-Hunter Executioner (Zero-Energy / Silence-immune back-row Boss Killer, permanent Boss/Bounty kill stacks, Controlled %HP execute)` · gamble `TBD (Contract candidate)` · Pass 1 Concept
+- **Carry 3 (`CH3` · EMP):** faction `TBD` · from `L3_Cipher` · recipe `—` · concept `Orbital Sky-Laser (Global ramping single-target EMP Boss beam, Shield melter)` · gamble `TBD` · Pass 1 Concept
+- **Carry 4 (`CH4` · EMP):** faction `TBD` · from `L4_Helios` · recipe `—` · concept `Drone-Hangar Carrier (merge-fed EMP drone squadrons, 8→16→32 Hangar Expansion into 1 Flagship Drone + 16 upgraded escorts, Overclock Hunt full-track chase)` · gamble `Hangar Expansion (cooldown lockout on pass/fail, no drone loss)` · Pass 1 Concept
+- **Carry 5 (`CH5` · Elemental):** faction `Xeno-Lab` *(tentative)* · from `L5_Caustic` · recipe `—` · concept `Evolving Bio-Apex (single-target/Boss-focused mutating alien DoT specimen, Crit-able Elemental DoTs)` · gamble `TBD (Mutation candidate)` · Pass 1 Concept
+- **Carry 6 (`CH6` · Elemental):** faction `TBD` · from `L6_Zero` · recipe `—` · concept `Elemental Reaction Conductor (AoE/Control cross-element status chain combos)` · gamble `TBD` · Pass 1 Concept
 - **Support 1 (`CH7` · No Economy):** faction `TBD` · recipe `—` · concept `Ally-Side Echo Synchronizer (6×3 tile-link & echo)` · gamble `TBD` · Pass 1 Concept
 - **Support 2 (`CH8` · No Economy):** faction `TBD` · recipe `—` · concept `Enemy-Side Vortex & Damage-Link (track clump & splash)` · gamble `TBD` · Pass 1 Concept
 
@@ -132,12 +132,14 @@ Guardrail from [Boss Chapters](../match-flow/boss-chapters.md): dedicated soft c
 
 ## Enemies by Chapter
 
+Base chassis (`MOB_Drone` Basic, `MOB_Aegis` Shielded, and `MOB_Bounty` Bounty) appear across all Chapters and scale via [Modular Enemy Modifiers](../match-flow/enemy-modifiers.md).
+
 | Trait | Normal | Elite | Chapter Add | Mini-Boss | Boss |
 | :--- | :--- | :--- | :--- | :--- | :--- |
-| Colossus | | | | | |
-| Blitz | | | | | |
-| Swarm | | | | | |
-| Disruptor | | | | | |
+| Colossus | `MOB_Drone`, `MOB_Beetle` | `MOB_Beetle`, `MOB_Aegis` | `none` | `MB_GoliathBeetle` | `B_Titan` |
+| Blitz | `MOB_Drone`, `MOB_Skitter` | `MOB_Aegis` | `none` | `MB_Locust` | `B_Raptor` |
+| Swarm | `MOB_Drone`, `MOB_Pod` | `MOB_Pod` | `MOB_Broodling` | `MB_Broodmother` | `B_HiveQueen` |
+| Disruptor | `MOB_Drone`, `MOB_Aegis` | `MOB_Jammer` | `none` | `MB_Siren` | `B_NullWeaver` |
 
 ---
 
@@ -146,5 +148,5 @@ Guardrail from [Boss Chapters](../match-flow/boss-chapters.md): dedicated soft c
 Update this list by hand after each design pass.
 
 - **Launch Defenders (24 / 24 Draft):** All 4 factions (6/6 each, ≥1 per rarity), all 3 Damage Types (10 Physical / 8 EMP / 6 Elemental), all 6 Debuffs, and all 4 Boss traits (Epic ≥1 & Legendary) are covered!
-- **Champions (0 / 8 unit sheets · Pass 1 in progress — 5 / 8 concepts slotted):** Finish Pass 1 playstyle picks for **`CH2`, `CH3`, `CH4`** (dedicated Boss Killers, back-row/global Disruptor safety, zero-Energy Carry, and pure-TD toy archetypes), then run Pass 2 (factions & gambles), Pass 3 (balanced 18-Defender recipes), Pass 4 (kits, Lv 1/6/12 spikes, Signature Charms), and Pass 5 (`CH1`–`CH8` files). See [Open Decisions](../open-decisions.md).
-- **Enemies & Bosses (0 / 8 Bosses, enemies undesigned):** 6 Enemy Specializations locked; draft Chapter Enemies, Mini-Bosses, and Chapter Bosses before the numeric balance pass.
+- **Champions (0 / 8 unit sheets · Pass 1 complete — 8 / 8 concepts slotted):** Ready for **Pass 2** (assign 7 human factions + finalize Push-Your-Luck Gambles, including at least one high-stakes risk/reward gamble alongside `CH4`'s cooldown-lockout Hangar Expansion), then **Pass 3** (balanced 18-Defender recipes), **Pass 4** (kits, Lv 1/6/12 spikes, Signature Charms), and **Pass 5** (`CH1`–`CH8` files). See [Open Decisions](../open-decisions.md).
+- **Enemies (8 / 8 Core Chassis Draft) & Bosses (8 / 8 Draft — `4` Mini-Bosses + `4` Chapter Bosses):** Complete modular core roster (`MOB_Drone`–`MOB_Bounty`, `MB_*`, `B_*`) + `6` extensible modifiers (`enemy-modifiers.md`) drafted; ready for Mothership Breach Chapter presets and the numeric balance pass.

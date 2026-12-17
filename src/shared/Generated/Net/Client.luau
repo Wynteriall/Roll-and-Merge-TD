@@ -166,16 +166,19 @@ Queue.Reliable[16] = table.create(256)
 Queue.Unreliable[0] = table.create(256)
 Queue.Reliable[19] = table.create(256)
 Queue.Reliable[20] = table.create(256)
+Queue.Reliable[22] = table.create(256)
 export type SessionModeEnum = ("Lobby" | "Match")
 export type MatchStatusEnum = ("Active" | "Won" | "Lost")
 export type MatchEndReasonEnum = ("None" | "VictoryWave50" | "OverflowCountdown" | "BossTimer")
 export type BossArchetypeEnum = ("None" | "Colossus" | "Blitz" | "Swarm" | "Disruptor")
 export type UpgradeTrackEnum = ("DiceGenerator" | "SummonOdds" | "BaseDamage" | "HighTierDamage")
-export type UnitIdEnum = ("C1_Trooper" | "C2_Marksman" | "C3_Collector" | "C4_Scatter" | "C5_Relay" | "C6_Coolant")
+export type UnitIdEnum = ("C1_Trooper" | "C2_Marksman" | "C3_Collector" | "C4_Scatter" | "C5_Relay" | "C6_Coolant" | "R1_Gunner" | "R2_Viper" | "R3_Fixer" | "R4_Capacitor" | "R5_DroneOp" | "R6_Arc" | "E1_Siege" | "E2_Deadeye" | "E3_StimTech" | "E4_Orbital" | "E5_Thermite" | "E6_Impact" | "L1_Goliath" | "L2_Barrage" | "L3_Cipher" | "L4_Helios" | "L5_Caustic" | "L6_Zero")
 export type DamageTypeEnum = ("Physical" | "EMP" | "Elemental")
 export type AttackShapeEnum = ("Single" | "Splash" | "MultiTarget" | "Chain" | "Line")
 export type DeviceBucketEnum = ("Touch" | "Desktop" | "Gamepad")
 export type ClassIdEnum = ("Tactician" | "Breaker" | "Broker")
+export type EnemyArchetypeEnum = ("MOB_Drone" | "MOB_Beetle" | "MOB_Skitter" | "MOB_Broodling" | "MOB_Pod" | "MOB_Aegis" | "MOB_Jammer" | "MOB_Bounty")
+export type TrackZoneKindEnum = ("FrostPocket" | "BountyZone" | "ThermalBlanket" | "AcidFire" | "EmpFallout")
 export type HudScalePresetEnum = ("Compact" | "Standard" | "Large")
 export type DamageNumbersModeEnum = ("All" | "CritsAndSkills" | "Off")
 export type EnemyHealthBarModeEnum = ("Always" | "DamagedOnly" | "BossesOnly" | "Off")
@@ -199,10 +202,11 @@ export type MoveOrSwapPayload = { FromTile: number, ToTile: number }
 export type TileIndexPayload = { TileIndex: number }
 export type PurchaseUpgradePayload = { Track: ("DiceGenerator" | "SummonOdds" | "BaseDamage" | "HighTierDamage") }
 export type SelectDraftPickPayload = { ChoiceIndex: number }
-export type TileSnapshot = { TileIndex: number, UnitId: ("C1_Trooper" | "C2_Marksman" | "C3_Collector" | "C4_Scatter" | "C5_Relay" | "C6_Coolant"), Count: number, LeadEnergyRatio: number }
-export type MatchSnapshotPayload = { Status: ("Active" | "Won" | "Lost"), EndReason: ("None" | "VictoryWave50" | "OverflowCountdown" | "BossTimer"), Wave: number, MaxWaves: number, Chapter: number, UpcomingBossArchetype: ("None" | "Colossus" | "Blitz" | "Swarm" | "Disruptor"), UpcomingBossWave: number, BossTimerRemaining: number, BossTimerMax: number, DraftActive: boolean, DraftRemainingSeconds: number, DraftChoices: { ("C1_Trooper" | "C2_Marksman" | "C3_Collector" | "C4_Scatter" | "C5_Relay" | "C6_Coolant") }, BountyTier: number, BountyActive: boolean, BountyCooldown: number, BountyTimerRemaining: number, MissionsCompletedMask: number, MissionTotalCount: number, AvatarClassId: ("Tactician" | "Breaker" | "Broker"), AvatarTileIndex: number, AvatarSkillCooldown: number, AvatarSkillCooldownMax: number, ElapsedSeconds: number, NextWaveCountdown: number, OverflowCountdown: number, Gold: number, Dice: number, DiceGeneratorProgress: number, DiceGenLevel: number, SummonOddsLevel: number, BaseDamageLevel: number, HighTierDamageLevel: number, AliveMobs: number, MobCap: number, BoardUnits: number, BoardUnitCap: number, Tiles: { { TileIndex: number, UnitId: ("C1_Trooper" | "C2_Marksman" | "C3_Collector" | "C4_Scatter" | "C5_Relay" | "C6_Coolant"), Count: number, LeadEnergyRatio: number } } }
-export type EnemySnapshot = { Id: number, Distance: number, Hp: number, MaxHp: number, Shield: number, MaxShield: number, IsBoss: boolean, DebuffMask: number }
-export type EnemyFramePayload = { Enemies: { { Id: number, Distance: number, Hp: number, MaxHp: number, Shield: number, MaxShield: number, IsBoss: boolean, DebuffMask: number } } }
+export type TileSnapshot = { TileIndex: number, UnitId: ("C1_Trooper" | "C2_Marksman" | "C3_Collector" | "C4_Scatter" | "C5_Relay" | "C6_Coolant" | "R1_Gunner" | "R2_Viper" | "R3_Fixer" | "R4_Capacitor" | "R5_DroneOp" | "R6_Arc" | "E1_Siege" | "E2_Deadeye" | "E3_StimTech" | "E4_Orbital" | "E5_Thermite" | "E6_Impact" | "L1_Goliath" | "L2_Barrage" | "L3_Cipher" | "L4_Helios" | "L5_Caustic" | "L6_Zero"), Count: number, LeadEnergyRatio: number }
+export type TrackZoneSnapshot = { Id: number, Kind: ("FrostPocket" | "BountyZone" | "ThermalBlanket" | "AcidFire" | "EmpFallout"), X: number, Z: number, Radius: number, Remaining: number }
+export type MatchSnapshotPayload = { Status: ("Active" | "Won" | "Lost"), EndReason: ("None" | "VictoryWave50" | "OverflowCountdown" | "BossTimer"), Wave: number, MaxWaves: number, Chapter: number, UpcomingBossArchetype: ("None" | "Colossus" | "Blitz" | "Swarm" | "Disruptor"), UpcomingBossWave: number, BossTimerRemaining: number, BossTimerMax: number, DraftActive: boolean, DraftRemainingSeconds: number, DraftChoices: { ("C1_Trooper" | "C2_Marksman" | "C3_Collector" | "C4_Scatter" | "C5_Relay" | "C6_Coolant" | "R1_Gunner" | "R2_Viper" | "R3_Fixer" | "R4_Capacitor" | "R5_DroneOp" | "R6_Arc" | "E1_Siege" | "E2_Deadeye" | "E3_StimTech" | "E4_Orbital" | "E5_Thermite" | "E6_Impact" | "L1_Goliath" | "L2_Barrage" | "L3_Cipher" | "L4_Helios" | "L5_Caustic" | "L6_Zero") }, BountyTier: number, BountyActive: boolean, BountyCooldown: number, BountyTimerRemaining: number, MissionsCompletedMask: number, MissionTotalCount: number, AvatarClassId: ("Tactician" | "Breaker" | "Broker"), AvatarTileIndex: number, AvatarSkillCooldown: number, AvatarSkillCooldownMax: number, ElapsedSeconds: number, NextWaveCountdown: number, OverflowCountdown: number, Gold: number, Dice: number, DiceGeneratorProgress: number, DiceGenLevel: number, SummonOddsLevel: number, BaseDamageLevel: number, HighTierDamageLevel: number, AliveMobs: number, MobCap: number, BoardUnits: number, BoardUnitCap: number, SilencedTilesMask: number, SlowedTilesMask: number, TelegraphedTilesMask: number, Tiles: { { TileIndex: number, UnitId: ("C1_Trooper" | "C2_Marksman" | "C3_Collector" | "C4_Scatter" | "C5_Relay" | "C6_Coolant" | "R1_Gunner" | "R2_Viper" | "R3_Fixer" | "R4_Capacitor" | "R5_DroneOp" | "R6_Arc" | "E1_Siege" | "E2_Deadeye" | "E3_StimTech" | "E4_Orbital" | "E5_Thermite" | "E6_Impact" | "L1_Goliath" | "L2_Barrage" | "L3_Cipher" | "L4_Helios" | "L5_Caustic" | "L6_Zero"), Count: number, LeadEnergyRatio: number } }, TrackZones: { { Id: number, Kind: ("FrostPocket" | "BountyZone" | "ThermalBlanket" | "AcidFire" | "EmpFallout"), X: number, Z: number, Radius: number, Remaining: number } } }
+export type EnemySnapshot = { Id: number, Archetype: ("MOB_Drone" | "MOB_Beetle" | "MOB_Skitter" | "MOB_Broodling" | "MOB_Pod" | "MOB_Aegis" | "MOB_Jammer" | "MOB_Bounty"), Distance: number, Speed: number, Hp: number, MaxHp: number, Shield: number, MaxShield: number, IsBoss: boolean, IsElite: boolean, TelegraphProgress: number, DebuffMask: number }
+export type EnemyFramePayload = { Enemies: { { Id: number, Archetype: ("MOB_Drone" | "MOB_Beetle" | "MOB_Skitter" | "MOB_Broodling" | "MOB_Pod" | "MOB_Aegis" | "MOB_Jammer" | "MOB_Bounty"), Distance: number, Speed: number, Hp: number, MaxHp: number, Shield: number, MaxShield: number, IsBoss: boolean, IsElite: boolean, TelegraphProgress: number, DebuffMask: number } } }
 export type ShotSnapshot = { TileIndex: number, EnemyId: number, DamageType: ("Physical" | "EMP" | "Elemental"), Shape: ("Single" | "Splash" | "MultiTarget" | "Chain" | "Line"), IsSkill: boolean, IsCrit: boolean, Radius: number, GoldProc: number }
 export type ShotBatchPayload = { Shots: { { TileIndex: number, EnemyId: number, DamageType: ("Physical" | "EMP" | "Elemental"), Shape: ("Single" | "Splash" | "MultiTarget" | "Chain" | "Line"), IsSkill: boolean, IsCrit: boolean, Radius: number, GoldProc: number } } }
 export type DeviceBucketPayload = { DeviceBucket: ("Touch" | "Desktop" | "Gamepad") }
@@ -210,6 +214,12 @@ export type PlayerSettingsPayload = { Version: number, HudScale: ("Compact" | "S
 export type SavePlayerSettingsPayload = { DeviceBucket: ("Touch" | "Desktop" | "Gamepad"), Settings: { Version: number, HudScale: ("Compact" | "Standard" | "Large"), DamageNumbers: ("All" | "CritsAndSkills" | "Off"), EnemyHealthBars: ("Always" | "DamagedOnly" | "BossesOnly" | "Off"), UnitBadges: ("NameAndStack" | "StackOnly" | "Off"), RangeRing: ("OnSelect" | "DragAndSelect" | "Off"), StackVisuals: ("Trio3D" | "SingleCompact"), GridContrast: ("Subtle" | "HighContrast"), CoopVfx: ("Full" | "Dimmed" | "Hidden"), BannerDensity: ("Full" | "Compact"), ColorblindMode: ("Off" | "Deuteranopia" | "Protanopia" | "Tritanopia"), ShapeBadges: boolean, HighContrastText: boolean, TextSize: ("Normal" | "Large"), ReducedMotion: boolean, VisualAudioCues: boolean, PerformancePreset: ("Quality" | "Balanced" | "BatterySaver" | "Custom"), VfxDensity: ("Full" | "Reduced" | "Minimal"), ShadowsAndPostFx: boolean, ShowFpsPing: boolean, MasterVolume: number, MasterMuted: boolean, MusicVolume: number, MusicMuted: boolean, CombatSfxVolume: number, CombatSfxMuted: boolean, UiSfxVolume: number, UiSfxMuted: boolean, AlertSfxVolume: number, AlertSfxMuted: boolean, SafeSellGuard: ("Off" | "LegendaryAndChampion" | "EpicPlus"), ConfirmLegendaryPeel: boolean, KeywordTooltips: ("Tap" | "Hold" | "Off"), MobileHaptics: ("On" | "BossAndMerge" | "Off"), DefaultDoubleSpeed: boolean, DragSnapAssist: ("Standard" | "Magnetic") } }
 export type PlayerSettingsSyncPayload = { DeviceBucket: ("Touch" | "Desktop" | "Gamepad"), Settings: { Version: number, HudScale: ("Compact" | "Standard" | "Large"), DamageNumbers: ("All" | "CritsAndSkills" | "Off"), EnemyHealthBars: ("Always" | "DamagedOnly" | "BossesOnly" | "Off"), UnitBadges: ("NameAndStack" | "StackOnly" | "Off"), RangeRing: ("OnSelect" | "DragAndSelect" | "Off"), StackVisuals: ("Trio3D" | "SingleCompact"), GridContrast: ("Subtle" | "HighContrast"), CoopVfx: ("Full" | "Dimmed" | "Hidden"), BannerDensity: ("Full" | "Compact"), ColorblindMode: ("Off" | "Deuteranopia" | "Protanopia" | "Tritanopia"), ShapeBadges: boolean, HighContrastText: boolean, TextSize: ("Normal" | "Large"), ReducedMotion: boolean, VisualAudioCues: boolean, PerformancePreset: ("Quality" | "Balanced" | "BatterySaver" | "Custom"), VfxDensity: ("Full" | "Reduced" | "Minimal"), ShadowsAndPostFx: boolean, ShowFpsPing: boolean, MasterVolume: number, MasterMuted: boolean, MusicVolume: number, MusicMuted: boolean, CombatSfxVolume: number, CombatSfxMuted: boolean, UiSfxVolume: number, UiSfxMuted: boolean, AlertSfxVolume: number, AlertSfxMuted: boolean, SafeSellGuard: ("Off" | "LegendaryAndChampion" | "EpicPlus"), ConfirmLegendaryPeel: boolean, KeywordTooltips: ("Tap" | "Hold" | "Off"), MobileHaptics: ("On" | "BossAndMerge" | "Off"), DefaultDoubleSpeed: boolean, DragSnapAssist: ("Standard" | "Magnetic") } }
 export type ProfileSummaryPayload = { SchemaVersion: number, ProfileLevel: number, ProfileXp: number, NextLevelXp: number, LobbyGold: number, Gems: number, Scrolls: number, CharmDust: number, DoubleTickets: number, CoalitionPassOwned: boolean, HighestWave: number, TotalMatches: number, TotalWins: number, SelectedClassId: ("Tactician" | "Breaker" | "Broker") }
+export type TelemetryWindowEnum = ("CurrentWave" | "CurrentBoss" | "FullMatch")
+export type TelemetryBoardScopeEnum = ("Mine" | "Teammate" | "Combined")
+export type TelemetrySourceEnum = ("C1_Trooper" | "C2_Marksman" | "C3_Collector" | "C4_Scatter" | "C5_Relay" | "C6_Coolant" | "R1_Gunner" | "R2_Viper" | "R3_Fixer" | "R4_Capacitor" | "R5_DroneOp" | "R6_Arc" | "E1_Siege" | "E2_Deadeye" | "E3_StimTech" | "E4_Orbital" | "E5_Thermite" | "E6_Impact" | "L1_Goliath" | "L2_Barrage" | "L3_Cipher" | "L4_Helios" | "L5_Caustic" | "L6_Zero" | "Avatar_Tactician" | "Avatar_Breaker" | "Avatar_Broker")
+export type TelemetrySubscriptionPayload = { Subscribed: boolean, Window: ("CurrentWave" | "CurrentBoss" | "FullMatch"), Scope: ("Mine" | "Teammate" | "Combined") }
+export type TelemetryEntryPayload = { SourceId: ("C1_Trooper" | "C2_Marksman" | "C3_Collector" | "C4_Scatter" | "C5_Relay" | "C6_Coolant" | "R1_Gunner" | "R2_Viper" | "R3_Fixer" | "R4_Capacitor" | "R5_DroneOp" | "R6_Arc" | "E1_Siege" | "E2_Deadeye" | "E3_StimTech" | "E4_Orbital" | "E5_Thermite" | "E6_Impact" | "L1_Goliath" | "L2_Barrage" | "L3_Cipher" | "L4_Helios" | "L5_Caustic" | "L6_Zero" | "Avatar_Tactician" | "Avatar_Breaker" | "Avatar_Broker"), TotalDamage: number, Dps: number, DamageSharePct: number, BossDamage: number, ShieldDamage: number, DebuffHits: number, DebuffUptimeSeconds: number, EnergyGranted: number, AuraUptimeSeconds: number, GoldGenerated: number, DiceGenerated: number, Kills: number, SkillCasts: number }
+export type TelemetrySnapshotPayload = { Window: ("CurrentWave" | "CurrentBoss" | "FullMatch"), Scope: ("Mine" | "Teammate" | "Combined"), ElapsedSeconds: number, TotalDamage: number, Entries: { { SourceId: ("C1_Trooper" | "C2_Marksman" | "C3_Collector" | "C4_Scatter" | "C5_Relay" | "C6_Coolant" | "R1_Gunner" | "R2_Viper" | "R3_Fixer" | "R4_Capacitor" | "R5_DroneOp" | "R6_Arc" | "E1_Siege" | "E2_Deadeye" | "E3_StimTech" | "E4_Orbital" | "E5_Thermite" | "E6_Impact" | "L1_Goliath" | "L2_Barrage" | "L3_Cipher" | "L4_Helios" | "L5_Caustic" | "L6_Zero" | "Avatar_Tactician" | "Avatar_Breaker" | "Avatar_Broker"), TotalDamage: number, Dps: number, DamageSharePct: number, BossDamage: number, ShieldDamage: number, DebuffHits: number, DebuffUptimeSeconds: number, EnergyGranted: number, AuraUptimeSeconds: number, GoldGenerated: number, DiceGenerated: number, Kills: number, SkillCasts: number } } }
 function SerdesFunctions.WriteEVENT_LaunchFromPad(Value: { PadId: string }): ()
 	-- Allocate BLOCK: 3 bytes
 	local BLOCK_START = Allocate(3)
@@ -363,9 +373,9 @@ function SerdesFunctions.WriteEVENT_RestartMatch(Value: nil): ()
 	buffer.writeu8(SendBuffer, BLOCK_START + 0, 14)
 end
 
-function SerdesFunctions.ReadEVENT_MatchSnapshot(): ({ Status: ("Active" | "Won" | "Lost"), EndReason: ("None" | "VictoryWave50" | "OverflowCountdown" | "BossTimer"), Wave: number, MaxWaves: number, Chapter: number, UpcomingBossArchetype: ("None" | "Colossus" | "Blitz" | "Swarm" | "Disruptor"), UpcomingBossWave: number, BossTimerRemaining: number, BossTimerMax: number, DraftActive: boolean, DraftRemainingSeconds: number, DraftChoices: { ("C1_Trooper" | "C2_Marksman" | "C3_Collector" | "C4_Scatter" | "C5_Relay" | "C6_Coolant") }, BountyTier: number, BountyActive: boolean, BountyCooldown: number, BountyTimerRemaining: number, MissionsCompletedMask: number, MissionTotalCount: number, AvatarClassId: ("Tactician" | "Breaker" | "Broker"), AvatarTileIndex: number, AvatarSkillCooldown: number, AvatarSkillCooldownMax: number, ElapsedSeconds: number, NextWaveCountdown: number, OverflowCountdown: number, Gold: number, Dice: number, DiceGeneratorProgress: number, DiceGenLevel: number, SummonOddsLevel: number, BaseDamageLevel: number, HighTierDamageLevel: number, AliveMobs: number, MobCap: number, BoardUnits: number, BoardUnitCap: number, Tiles: { { TileIndex: number, UnitId: ("C1_Trooper" | "C2_Marksman" | "C3_Collector" | "C4_Scatter" | "C5_Relay" | "C6_Coolant"), Count: number, LeadEnergyRatio: number } } })
-	-- Read BLOCK: 85 bytes
-	local BLOCK_START = Read(85)
+function SerdesFunctions.ReadEVENT_MatchSnapshot(): ({ Status: ("Active" | "Won" | "Lost"), EndReason: ("None" | "VictoryWave50" | "OverflowCountdown" | "BossTimer"), Wave: number, MaxWaves: number, Chapter: number, UpcomingBossArchetype: ("None" | "Colossus" | "Blitz" | "Swarm" | "Disruptor"), UpcomingBossWave: number, BossTimerRemaining: number, BossTimerMax: number, DraftActive: boolean, DraftRemainingSeconds: number, DraftChoices: { ("C1_Trooper" | "C2_Marksman" | "C3_Collector" | "C4_Scatter" | "C5_Relay" | "C6_Coolant" | "R1_Gunner" | "R2_Viper" | "R3_Fixer" | "R4_Capacitor" | "R5_DroneOp" | "R6_Arc" | "E1_Siege" | "E2_Deadeye" | "E3_StimTech" | "E4_Orbital" | "E5_Thermite" | "E6_Impact" | "L1_Goliath" | "L2_Barrage" | "L3_Cipher" | "L4_Helios" | "L5_Caustic" | "L6_Zero") }, BountyTier: number, BountyActive: boolean, BountyCooldown: number, BountyTimerRemaining: number, MissionsCompletedMask: number, MissionTotalCount: number, AvatarClassId: ("Tactician" | "Breaker" | "Broker"), AvatarTileIndex: number, AvatarSkillCooldown: number, AvatarSkillCooldownMax: number, ElapsedSeconds: number, NextWaveCountdown: number, OverflowCountdown: number, Gold: number, Dice: number, DiceGeneratorProgress: number, DiceGenLevel: number, SummonOddsLevel: number, BaseDamageLevel: number, HighTierDamageLevel: number, AliveMobs: number, MobCap: number, BoardUnits: number, BoardUnitCap: number, SilencedTilesMask: number, SlowedTilesMask: number, TelegraphedTilesMask: number, Tiles: { { TileIndex: number, UnitId: ("C1_Trooper" | "C2_Marksman" | "C3_Collector" | "C4_Scatter" | "C5_Relay" | "C6_Coolant" | "R1_Gunner" | "R2_Viper" | "R3_Fixer" | "R4_Capacitor" | "R5_DroneOp" | "R6_Arc" | "E1_Siege" | "E2_Deadeye" | "E3_StimTech" | "E4_Orbital" | "E5_Thermite" | "E6_Impact" | "L1_Goliath" | "L2_Barrage" | "L3_Cipher" | "L4_Helios" | "L5_Caustic" | "L6_Zero"), Count: number, LeadEnergyRatio: number } }, TrackZones: { { Id: number, Kind: ("FrostPocket" | "BountyZone" | "ThermalBlanket" | "AcidFire" | "EmpFallout"), X: number, Z: number, Radius: number, Remaining: number } } })
+	-- Read BLOCK: 99 bytes
+	local BLOCK_START = Read(99)
 	local Value = {} :: any
 	Value.Status = true :: any
 	local Index = buffer.readu8(RecieveBuffer, BLOCK_START + 0)
@@ -439,6 +449,42 @@ function SerdesFunctions.ReadEVENT_MatchSnapshot(): ({ Status: ("Active" | "Won"
 			Item_1 = "C5_Relay"
 		elseif Index == 5 then
 			Item_1 = "C6_Coolant"
+		elseif Index == 6 then
+			Item_1 = "R1_Gunner"
+		elseif Index == 7 then
+			Item_1 = "R2_Viper"
+		elseif Index == 8 then
+			Item_1 = "R3_Fixer"
+		elseif Index == 9 then
+			Item_1 = "R4_Capacitor"
+		elseif Index == 10 then
+			Item_1 = "R5_DroneOp"
+		elseif Index == 11 then
+			Item_1 = "R6_Arc"
+		elseif Index == 12 then
+			Item_1 = "E1_Siege"
+		elseif Index == 13 then
+			Item_1 = "E2_Deadeye"
+		elseif Index == 14 then
+			Item_1 = "E3_StimTech"
+		elseif Index == 15 then
+			Item_1 = "E4_Orbital"
+		elseif Index == 16 then
+			Item_1 = "E5_Thermite"
+		elseif Index == 17 then
+			Item_1 = "E6_Impact"
+		elseif Index == 18 then
+			Item_1 = "L1_Goliath"
+		elseif Index == 19 then
+			Item_1 = "L2_Barrage"
+		elseif Index == 20 then
+			Item_1 = "L3_Cipher"
+		elseif Index == 21 then
+			Item_1 = "L4_Helios"
+		elseif Index == 22 then
+			Item_1 = "L5_Caustic"
+		elseif Index == 23 then
+			Item_1 = "L6_Zero"
 		else
 			error(`Unexpected enum: {Index}`)
 		end
@@ -479,8 +525,11 @@ function SerdesFunctions.ReadEVENT_MatchSnapshot(): ({ Status: ("Active" | "Won"
 	Value.MobCap = buffer.readu16(RecieveBuffer, BLOCK_START + 77)
 	Value.BoardUnits = buffer.readu16(RecieveBuffer, BLOCK_START + 79)
 	Value.BoardUnitCap = buffer.readu16(RecieveBuffer, BLOCK_START + 81)
+	Value.SilencedTilesMask = buffer.readu32(RecieveBuffer, BLOCK_START + 83)
+	Value.SlowedTilesMask = buffer.readu32(RecieveBuffer, BLOCK_START + 87)
+	Value.TelegraphedTilesMask = buffer.readu32(RecieveBuffer, BLOCK_START + 91)
 	-- START ARRAY
-	Length = buffer.readu16(RecieveBuffer, BLOCK_START + 83)
+	Length = buffer.readu16(RecieveBuffer, BLOCK_START + 95)
 	if Length < 0 then error(`Expected "Length" to be larger than or equal to 0, got {Length} instead.`) end
 	if Length > 65535 then error(`Expected "Length" to be smaller than or equal to 65535, got {Length} instead.`) end
 	Value.Tiles = table.create(Length)
@@ -509,6 +558,42 @@ function SerdesFunctions.ReadEVENT_MatchSnapshot(): ({ Status: ("Active" | "Won"
 			Item_1.UnitId = "C5_Relay"
 		elseif Index == 5 then
 			Item_1.UnitId = "C6_Coolant"
+		elseif Index == 6 then
+			Item_1.UnitId = "R1_Gunner"
+		elseif Index == 7 then
+			Item_1.UnitId = "R2_Viper"
+		elseif Index == 8 then
+			Item_1.UnitId = "R3_Fixer"
+		elseif Index == 9 then
+			Item_1.UnitId = "R4_Capacitor"
+		elseif Index == 10 then
+			Item_1.UnitId = "R5_DroneOp"
+		elseif Index == 11 then
+			Item_1.UnitId = "R6_Arc"
+		elseif Index == 12 then
+			Item_1.UnitId = "E1_Siege"
+		elseif Index == 13 then
+			Item_1.UnitId = "E2_Deadeye"
+		elseif Index == 14 then
+			Item_1.UnitId = "E3_StimTech"
+		elseif Index == 15 then
+			Item_1.UnitId = "E4_Orbital"
+		elseif Index == 16 then
+			Item_1.UnitId = "E5_Thermite"
+		elseif Index == 17 then
+			Item_1.UnitId = "E6_Impact"
+		elseif Index == 18 then
+			Item_1.UnitId = "L1_Goliath"
+		elseif Index == 19 then
+			Item_1.UnitId = "L2_Barrage"
+		elseif Index == 20 then
+			Item_1.UnitId = "L3_Cipher"
+		elseif Index == 21 then
+			Item_1.UnitId = "L4_Helios"
+		elseif Index == 22 then
+			Item_1.UnitId = "L5_Caustic"
+		elseif Index == 23 then
+			Item_1.UnitId = "L6_Zero"
 		else
 			error(`Unexpected enum: {Index}`)
 		end
@@ -523,10 +608,60 @@ function SerdesFunctions.ReadEVENT_MatchSnapshot(): ({ Status: ("Active" | "Won"
 		table.insert(Value.Tiles, Item_1)
 	end
 	-- END ARRAY
+	-- START ARRAY
+	Length = buffer.readu16(RecieveBuffer, BLOCK_START + 97)
+	if Length < 0 then error(`Expected "Length" to be larger than or equal to 0, got {Length} instead.`) end
+	if Length > 65535 then error(`Expected "Length" to be smaller than or equal to 65535, got {Length} instead.`) end
+	Value.TrackZones = table.create(Length)
+		-- Read BLOCK: 21 bytes
+	local ARRAY_START_1 = Read(21 * Length)
+	for Index = 1, Length do
+		local Item_1 = {} :: any
+		-- Read 4
+		local OPERATION_OFFSET_0 = ARRAY_START_1
+		ARRAY_START_1 += 4
+		Item_1.Id = buffer.readu32(RecieveBuffer, OPERATION_OFFSET_0)
+		Item_1.Kind = true :: any
+		-- Read 1
+		local OPERATION_OFFSET_1 = ARRAY_START_1
+		ARRAY_START_1 += 1
+		Index = buffer.readu8(RecieveBuffer, OPERATION_OFFSET_1)
+		if Index == 0 then
+			Item_1.Kind = "FrostPocket"
+		elseif Index == 1 then
+			Item_1.Kind = "BountyZone"
+		elseif Index == 2 then
+			Item_1.Kind = "ThermalBlanket"
+		elseif Index == 3 then
+			Item_1.Kind = "AcidFire"
+		elseif Index == 4 then
+			Item_1.Kind = "EmpFallout"
+		else
+			error(`Unexpected enum: {Index}`)
+		end
+		-- Read 4
+		local OPERATION_OFFSET_2 = ARRAY_START_1
+		ARRAY_START_1 += 4
+		Item_1.X = buffer.readf32(RecieveBuffer, OPERATION_OFFSET_2)
+		-- Read 4
+		local OPERATION_OFFSET_3 = ARRAY_START_1
+		ARRAY_START_1 += 4
+		Item_1.Z = buffer.readf32(RecieveBuffer, OPERATION_OFFSET_3)
+		-- Read 4
+		local OPERATION_OFFSET_4 = ARRAY_START_1
+		ARRAY_START_1 += 4
+		Item_1.Radius = buffer.readf32(RecieveBuffer, OPERATION_OFFSET_4)
+		-- Read 4
+		local OPERATION_OFFSET_5 = ARRAY_START_1
+		ARRAY_START_1 += 4
+		Item_1.Remaining = buffer.readf32(RecieveBuffer, OPERATION_OFFSET_5)
+		table.insert(Value.TrackZones, Item_1)
+	end
+	-- END ARRAY
 	return Value
 end
 
-function SerdesFunctions.ReadEVENT_EnemyFrame(): ({ Enemies: { { Id: number, Distance: number, Hp: number, MaxHp: number, Shield: number, MaxShield: number, IsBoss: boolean, DebuffMask: number } } })
+function SerdesFunctions.ReadEVENT_EnemyFrame(): ({ Enemies: { { Id: number, Archetype: ("MOB_Drone" | "MOB_Beetle" | "MOB_Skitter" | "MOB_Broodling" | "MOB_Pod" | "MOB_Aegis" | "MOB_Jammer" | "MOB_Bounty"), Distance: number, Speed: number, Hp: number, MaxHp: number, Shield: number, MaxShield: number, IsBoss: boolean, IsElite: boolean, TelegraphProgress: number, DebuffMask: number } } })
 	-- Read BLOCK: 2 bytes
 	local BLOCK_START = Read(2)
 	local Value = {} :: any
@@ -535,42 +670,78 @@ function SerdesFunctions.ReadEVENT_EnemyFrame(): ({ Enemies: { { Id: number, Dis
 	if Length < 0 then error(`Expected "Length" to be larger than or equal to 0, got {Length} instead.`) end
 	if Length > 65535 then error(`Expected "Length" to be smaller than or equal to 65535, got {Length} instead.`) end
 	Value.Enemies = table.create(Length)
-		-- Read BLOCK: 26 bytes
-	local ARRAY_START_1 = Read(26 * Length)
+		-- Read BLOCK: 36 bytes
+	local ARRAY_START_1 = Read(36 * Length)
 	for Index = 1, Length do
 		local Item_1 = {} :: any
 		-- Read 4
 		local OPERATION_OFFSET_0 = ARRAY_START_1
 		ARRAY_START_1 += 4
 		Item_1.Id = buffer.readu32(RecieveBuffer, OPERATION_OFFSET_0)
-		-- Read 4
+		Item_1.Archetype = true :: any
+		-- Read 1
 		local OPERATION_OFFSET_1 = ARRAY_START_1
-		ARRAY_START_1 += 4
-		Item_1.Distance = buffer.readf32(RecieveBuffer, OPERATION_OFFSET_1)
+		ARRAY_START_1 += 1
+		local Index = buffer.readu8(RecieveBuffer, OPERATION_OFFSET_1)
+		if Index == 0 then
+			Item_1.Archetype = "MOB_Drone"
+		elseif Index == 1 then
+			Item_1.Archetype = "MOB_Beetle"
+		elseif Index == 2 then
+			Item_1.Archetype = "MOB_Skitter"
+		elseif Index == 3 then
+			Item_1.Archetype = "MOB_Broodling"
+		elseif Index == 4 then
+			Item_1.Archetype = "MOB_Pod"
+		elseif Index == 5 then
+			Item_1.Archetype = "MOB_Aegis"
+		elseif Index == 6 then
+			Item_1.Archetype = "MOB_Jammer"
+		elseif Index == 7 then
+			Item_1.Archetype = "MOB_Bounty"
+		else
+			error(`Unexpected enum: {Index}`)
+		end
 		-- Read 4
 		local OPERATION_OFFSET_2 = ARRAY_START_1
 		ARRAY_START_1 += 4
-		Item_1.Hp = buffer.readf32(RecieveBuffer, OPERATION_OFFSET_2)
+		Item_1.Distance = buffer.readf32(RecieveBuffer, OPERATION_OFFSET_2)
 		-- Read 4
 		local OPERATION_OFFSET_3 = ARRAY_START_1
 		ARRAY_START_1 += 4
-		Item_1.MaxHp = buffer.readf32(RecieveBuffer, OPERATION_OFFSET_3)
+		Item_1.Speed = buffer.readf32(RecieveBuffer, OPERATION_OFFSET_3)
 		-- Read 4
 		local OPERATION_OFFSET_4 = ARRAY_START_1
 		ARRAY_START_1 += 4
-		Item_1.Shield = buffer.readf32(RecieveBuffer, OPERATION_OFFSET_4)
+		Item_1.Hp = buffer.readf32(RecieveBuffer, OPERATION_OFFSET_4)
 		-- Read 4
 		local OPERATION_OFFSET_5 = ARRAY_START_1
 		ARRAY_START_1 += 4
-		Item_1.MaxShield = buffer.readf32(RecieveBuffer, OPERATION_OFFSET_5)
-		-- Read 1
+		Item_1.MaxHp = buffer.readf32(RecieveBuffer, OPERATION_OFFSET_5)
+		-- Read 4
 		local OPERATION_OFFSET_6 = ARRAY_START_1
-		ARRAY_START_1 += 1
-		Item_1.IsBoss = (buffer.readu8(RecieveBuffer, OPERATION_OFFSET_6) == 1)
-		-- Read 1
+		ARRAY_START_1 += 4
+		Item_1.Shield = buffer.readf32(RecieveBuffer, OPERATION_OFFSET_6)
+		-- Read 4
 		local OPERATION_OFFSET_7 = ARRAY_START_1
+		ARRAY_START_1 += 4
+		Item_1.MaxShield = buffer.readf32(RecieveBuffer, OPERATION_OFFSET_7)
+		-- Read 1
+		local OPERATION_OFFSET_8 = ARRAY_START_1
 		ARRAY_START_1 += 1
-		Item_1.DebuffMask = buffer.readu8(RecieveBuffer, OPERATION_OFFSET_7)
+		Item_1.IsBoss = (buffer.readu8(RecieveBuffer, OPERATION_OFFSET_8) == 1)
+		-- Read 1
+		local OPERATION_OFFSET_9 = ARRAY_START_1
+		ARRAY_START_1 += 1
+		Item_1.IsElite = (buffer.readu8(RecieveBuffer, OPERATION_OFFSET_9) == 1)
+		-- Read 4
+		local OPERATION_OFFSET_10 = ARRAY_START_1
+		ARRAY_START_1 += 4
+		Item_1.TelegraphProgress = buffer.readf32(RecieveBuffer, OPERATION_OFFSET_10)
+		-- Read 1
+		local OPERATION_OFFSET_11 = ARRAY_START_1
+		ARRAY_START_1 += 1
+		Item_1.DebuffMask = buffer.readu8(RecieveBuffer, OPERATION_OFFSET_11)
 		table.insert(Value.Enemies, Item_1)
 	end
 	-- END ARRAY
@@ -1159,6 +1330,191 @@ function SerdesFunctions.ReadEVENT_PlayerSettingsSync(): ({ DeviceBucket: ("Touc
 	return Value
 end
 
+function SerdesFunctions.WriteEVENT_SetTelemetrySubscription(Value: { Subscribed: boolean, Window: ("CurrentWave" | "CurrentBoss" | "FullMatch"), Scope: ("Mine" | "Teammate" | "Combined") }): ()
+	-- Allocate BLOCK: 4 bytes
+	local BLOCK_START = Allocate(4)
+	buffer.writeu8(SendBuffer, BLOCK_START + 0, 21)
+	if typeof(Value.Subscribed) ~= "boolean" then
+		error(`Expected Value.Subscribed to be of type boolean, got {type(Value.Subscribed)} instead.`)
+	end
+	buffer.writeu8(SendBuffer, BLOCK_START + 1, Value.Subscribed and 1 or 0)
+	if Value.Window == "CurrentWave" then
+		buffer.writeu8(SendBuffer, BLOCK_START + 2, 0)
+	elseif Value.Window == "CurrentBoss" then
+		buffer.writeu8(SendBuffer, BLOCK_START + 2, 1)
+	elseif Value.Window == "FullMatch" then
+		buffer.writeu8(SendBuffer, BLOCK_START + 2, 2)
+	else
+		error(`Unexpected enum: {Value.Window}, expected one of "CurrentWave" or "CurrentBoss" or "FullMatch".`)
+	end
+	if Value.Scope == "Mine" then
+		buffer.writeu8(SendBuffer, BLOCK_START + 3, 0)
+	elseif Value.Scope == "Teammate" then
+		buffer.writeu8(SendBuffer, BLOCK_START + 3, 1)
+	elseif Value.Scope == "Combined" then
+		buffer.writeu8(SendBuffer, BLOCK_START + 3, 2)
+	else
+		error(`Unexpected enum: {Value.Scope}, expected one of "Mine" or "Teammate" or "Combined".`)
+	end
+end
+
+function SerdesFunctions.ReadEVENT_TelemetrySnapshot(): ({ Window: ("CurrentWave" | "CurrentBoss" | "FullMatch"), Scope: ("Mine" | "Teammate" | "Combined"), ElapsedSeconds: number, TotalDamage: number, Entries: { { SourceId: ("C1_Trooper" | "C2_Marksman" | "C3_Collector" | "C4_Scatter" | "C5_Relay" | "C6_Coolant" | "R1_Gunner" | "R2_Viper" | "R3_Fixer" | "R4_Capacitor" | "R5_DroneOp" | "R6_Arc" | "E1_Siege" | "E2_Deadeye" | "E3_StimTech" | "E4_Orbital" | "E5_Thermite" | "E6_Impact" | "L1_Goliath" | "L2_Barrage" | "L3_Cipher" | "L4_Helios" | "L5_Caustic" | "L6_Zero" | "Avatar_Tactician" | "Avatar_Breaker" | "Avatar_Broker"), TotalDamage: number, Dps: number, DamageSharePct: number, BossDamage: number, ShieldDamage: number, DebuffHits: number, DebuffUptimeSeconds: number, EnergyGranted: number, AuraUptimeSeconds: number, GoldGenerated: number, DiceGenerated: number, Kills: number, SkillCasts: number } } })
+	-- Read BLOCK: 16 bytes
+	local BLOCK_START = Read(16)
+	local Value = {} :: any
+	Value.Window = true :: any
+	local Index = buffer.readu8(RecieveBuffer, BLOCK_START + 0)
+	if Index == 0 then
+		Value.Window = "CurrentWave"
+	elseif Index == 1 then
+		Value.Window = "CurrentBoss"
+	elseif Index == 2 then
+		Value.Window = "FullMatch"
+	else
+		error(`Unexpected enum: {Index}`)
+	end
+	Value.Scope = true :: any
+	Index = buffer.readu8(RecieveBuffer, BLOCK_START + 1)
+	if Index == 0 then
+		Value.Scope = "Mine"
+	elseif Index == 1 then
+		Value.Scope = "Teammate"
+	elseif Index == 2 then
+		Value.Scope = "Combined"
+	else
+		error(`Unexpected enum: {Index}`)
+	end
+	Value.ElapsedSeconds = buffer.readf32(RecieveBuffer, BLOCK_START + 2)
+	Value.TotalDamage = buffer.readf64(RecieveBuffer, BLOCK_START + 6)
+	-- START ARRAY
+	local Length = buffer.readu16(RecieveBuffer, BLOCK_START + 14)
+	if Length < 0 then error(`Expected "Length" to be larger than or equal to 0, got {Length} instead.`) end
+	if Length > 65535 then error(`Expected "Length" to be smaller than or equal to 65535, got {Length} instead.`) end
+	Value.Entries = table.create(Length)
+		-- Read BLOCK: 71 bytes
+	local ARRAY_START_1 = Read(71 * Length)
+	for Index = 1, Length do
+		local Item_1 = {} :: any
+		Item_1.SourceId = true :: any
+		-- Read 1
+		local OPERATION_OFFSET_0 = ARRAY_START_1
+		ARRAY_START_1 += 1
+		Index = buffer.readu8(RecieveBuffer, OPERATION_OFFSET_0)
+		if Index == 0 then
+			Item_1.SourceId = "C1_Trooper"
+		elseif Index == 1 then
+			Item_1.SourceId = "C2_Marksman"
+		elseif Index == 2 then
+			Item_1.SourceId = "C3_Collector"
+		elseif Index == 3 then
+			Item_1.SourceId = "C4_Scatter"
+		elseif Index == 4 then
+			Item_1.SourceId = "C5_Relay"
+		elseif Index == 5 then
+			Item_1.SourceId = "C6_Coolant"
+		elseif Index == 6 then
+			Item_1.SourceId = "R1_Gunner"
+		elseif Index == 7 then
+			Item_1.SourceId = "R2_Viper"
+		elseif Index == 8 then
+			Item_1.SourceId = "R3_Fixer"
+		elseif Index == 9 then
+			Item_1.SourceId = "R4_Capacitor"
+		elseif Index == 10 then
+			Item_1.SourceId = "R5_DroneOp"
+		elseif Index == 11 then
+			Item_1.SourceId = "R6_Arc"
+		elseif Index == 12 then
+			Item_1.SourceId = "E1_Siege"
+		elseif Index == 13 then
+			Item_1.SourceId = "E2_Deadeye"
+		elseif Index == 14 then
+			Item_1.SourceId = "E3_StimTech"
+		elseif Index == 15 then
+			Item_1.SourceId = "E4_Orbital"
+		elseif Index == 16 then
+			Item_1.SourceId = "E5_Thermite"
+		elseif Index == 17 then
+			Item_1.SourceId = "E6_Impact"
+		elseif Index == 18 then
+			Item_1.SourceId = "L1_Goliath"
+		elseif Index == 19 then
+			Item_1.SourceId = "L2_Barrage"
+		elseif Index == 20 then
+			Item_1.SourceId = "L3_Cipher"
+		elseif Index == 21 then
+			Item_1.SourceId = "L4_Helios"
+		elseif Index == 22 then
+			Item_1.SourceId = "L5_Caustic"
+		elseif Index == 23 then
+			Item_1.SourceId = "L6_Zero"
+		elseif Index == 24 then
+			Item_1.SourceId = "Avatar_Tactician"
+		elseif Index == 25 then
+			Item_1.SourceId = "Avatar_Breaker"
+		elseif Index == 26 then
+			Item_1.SourceId = "Avatar_Broker"
+		else
+			error(`Unexpected enum: {Index}`)
+		end
+		-- Read 8
+		local OPERATION_OFFSET_1 = ARRAY_START_1
+		ARRAY_START_1 += 8
+		Item_1.TotalDamage = buffer.readf64(RecieveBuffer, OPERATION_OFFSET_1)
+		-- Read 8
+		local OPERATION_OFFSET_2 = ARRAY_START_1
+		ARRAY_START_1 += 8
+		Item_1.Dps = buffer.readf64(RecieveBuffer, OPERATION_OFFSET_2)
+		-- Read 4
+		local OPERATION_OFFSET_3 = ARRAY_START_1
+		ARRAY_START_1 += 4
+		Item_1.DamageSharePct = buffer.readf32(RecieveBuffer, OPERATION_OFFSET_3)
+		-- Read 8
+		local OPERATION_OFFSET_4 = ARRAY_START_1
+		ARRAY_START_1 += 8
+		Item_1.BossDamage = buffer.readf64(RecieveBuffer, OPERATION_OFFSET_4)
+		-- Read 8
+		local OPERATION_OFFSET_5 = ARRAY_START_1
+		ARRAY_START_1 += 8
+		Item_1.ShieldDamage = buffer.readf64(RecieveBuffer, OPERATION_OFFSET_5)
+		-- Read 4
+		local OPERATION_OFFSET_6 = ARRAY_START_1
+		ARRAY_START_1 += 4
+		Item_1.DebuffHits = buffer.readu32(RecieveBuffer, OPERATION_OFFSET_6)
+		-- Read 4
+		local OPERATION_OFFSET_7 = ARRAY_START_1
+		ARRAY_START_1 += 4
+		Item_1.DebuffUptimeSeconds = buffer.readf32(RecieveBuffer, OPERATION_OFFSET_7)
+		-- Read 8
+		local OPERATION_OFFSET_8 = ARRAY_START_1
+		ARRAY_START_1 += 8
+		Item_1.EnergyGranted = buffer.readf64(RecieveBuffer, OPERATION_OFFSET_8)
+		-- Read 4
+		local OPERATION_OFFSET_9 = ARRAY_START_1
+		ARRAY_START_1 += 4
+		Item_1.AuraUptimeSeconds = buffer.readf32(RecieveBuffer, OPERATION_OFFSET_9)
+		-- Read 4
+		local OPERATION_OFFSET_10 = ARRAY_START_1
+		ARRAY_START_1 += 4
+		Item_1.GoldGenerated = buffer.readu32(RecieveBuffer, OPERATION_OFFSET_10)
+		-- Read 4
+		local OPERATION_OFFSET_11 = ARRAY_START_1
+		ARRAY_START_1 += 4
+		Item_1.DiceGenerated = buffer.readu32(RecieveBuffer, OPERATION_OFFSET_11)
+		-- Read 4
+		local OPERATION_OFFSET_12 = ARRAY_START_1
+		ARRAY_START_1 += 4
+		Item_1.Kills = buffer.readu32(RecieveBuffer, OPERATION_OFFSET_12)
+		-- Read 2
+		local OPERATION_OFFSET_13 = ARRAY_START_1
+		ARRAY_START_1 += 2
+		Item_1.SkillCasts = buffer.readu16(RecieveBuffer, OPERATION_OFFSET_13)
+		table.insert(Value.Entries, Item_1)
+	end
+	-- END ARRAY
+	return Value
+end
+
 if not RunService:IsRunning() then
 	local NOOP = function() end
 	local Returns = table.freeze({
@@ -1228,6 +1584,12 @@ if not RunService:IsRunning() then
 	PlayerSettingsSync = {
 		On = NOOP
 	},
+	SetTelemetrySubscription = {
+		Fire = NOOP
+	},
+	TelemetrySnapshot = {
+		On = NOOP
+	},
 	})
 	return Returns :: BLINK_EVENTS_SYMBOL
 end
@@ -1282,7 +1644,7 @@ Reliable.OnClientEvent:Connect(function(Buffer: buffer, Instances: {Instance})
 				table.insert(Queue.Reliable[2], {Value} :: {any})
 			end
 		elseif Index == 15 then
-			local Value: { Status: ("Active" | "Won" | "Lost"), EndReason: ("None" | "VictoryWave50" | "OverflowCountdown" | "BossTimer"), Wave: number, MaxWaves: number, Chapter: number, UpcomingBossArchetype: ("None" | "Colossus" | "Blitz" | "Swarm" | "Disruptor"), UpcomingBossWave: number, BossTimerRemaining: number, BossTimerMax: number, DraftActive: boolean, DraftRemainingSeconds: number, DraftChoices: { ("C1_Trooper" | "C2_Marksman" | "C3_Collector" | "C4_Scatter" | "C5_Relay" | "C6_Coolant") }, BountyTier: number, BountyActive: boolean, BountyCooldown: number, BountyTimerRemaining: number, MissionsCompletedMask: number, MissionTotalCount: number, AvatarClassId: ("Tactician" | "Breaker" | "Broker"), AvatarTileIndex: number, AvatarSkillCooldown: number, AvatarSkillCooldownMax: number, ElapsedSeconds: number, NextWaveCountdown: number, OverflowCountdown: number, Gold: number, Dice: number, DiceGeneratorProgress: number, DiceGenLevel: number, SummonOddsLevel: number, BaseDamageLevel: number, HighTierDamageLevel: number, AliveMobs: number, MobCap: number, BoardUnits: number, BoardUnitCap: number, Tiles: { { TileIndex: number, UnitId: ("C1_Trooper" | "C2_Marksman" | "C3_Collector" | "C4_Scatter" | "C5_Relay" | "C6_Coolant"), Count: number, LeadEnergyRatio: number } } } = SerdesFunctions.ReadEVENT_MatchSnapshot()
+			local Value: { Status: ("Active" | "Won" | "Lost"), EndReason: ("None" | "VictoryWave50" | "OverflowCountdown" | "BossTimer"), Wave: number, MaxWaves: number, Chapter: number, UpcomingBossArchetype: ("None" | "Colossus" | "Blitz" | "Swarm" | "Disruptor"), UpcomingBossWave: number, BossTimerRemaining: number, BossTimerMax: number, DraftActive: boolean, DraftRemainingSeconds: number, DraftChoices: { ("C1_Trooper" | "C2_Marksman" | "C3_Collector" | "C4_Scatter" | "C5_Relay" | "C6_Coolant" | "R1_Gunner" | "R2_Viper" | "R3_Fixer" | "R4_Capacitor" | "R5_DroneOp" | "R6_Arc" | "E1_Siege" | "E2_Deadeye" | "E3_StimTech" | "E4_Orbital" | "E5_Thermite" | "E6_Impact" | "L1_Goliath" | "L2_Barrage" | "L3_Cipher" | "L4_Helios" | "L5_Caustic" | "L6_Zero") }, BountyTier: number, BountyActive: boolean, BountyCooldown: number, BountyTimerRemaining: number, MissionsCompletedMask: number, MissionTotalCount: number, AvatarClassId: ("Tactician" | "Breaker" | "Broker"), AvatarTileIndex: number, AvatarSkillCooldown: number, AvatarSkillCooldownMax: number, ElapsedSeconds: number, NextWaveCountdown: number, OverflowCountdown: number, Gold: number, Dice: number, DiceGeneratorProgress: number, DiceGenLevel: number, SummonOddsLevel: number, BaseDamageLevel: number, HighTierDamageLevel: number, AliveMobs: number, MobCap: number, BoardUnits: number, BoardUnitCap: number, SilencedTilesMask: number, SlowedTilesMask: number, TelegraphedTilesMask: number, Tiles: { { TileIndex: number, UnitId: ("C1_Trooper" | "C2_Marksman" | "C3_Collector" | "C4_Scatter" | "C5_Relay" | "C6_Coolant" | "R1_Gunner" | "R2_Viper" | "R3_Fixer" | "R4_Capacitor" | "R5_DroneOp" | "R6_Arc" | "E1_Siege" | "E2_Deadeye" | "E3_StimTech" | "E4_Orbital" | "E5_Thermite" | "E6_Impact" | "L1_Goliath" | "L2_Barrage" | "L3_Cipher" | "L4_Helios" | "L5_Caustic" | "L6_Zero"), Count: number, LeadEnergyRatio: number } }, TrackZones: { { Id: number, Kind: ("FrostPocket" | "BountyZone" | "ThermalBlanket" | "AcidFire" | "EmpFallout"), X: number, Z: number, Radius: number, Remaining: number } } } = SerdesFunctions.ReadEVENT_MatchSnapshot()
 			if Events.Reliable[15] ~= nil then
 				SerdesEvent = "MatchSnapshot"
 				Events.Reliable[15](Value)
@@ -1293,7 +1655,7 @@ Reliable.OnClientEvent:Connect(function(Buffer: buffer, Instances: {Instance})
 				table.insert(Queue.Reliable[15], {Value} :: {any})
 			end
 		elseif Index == 16 then
-			local Value: { Enemies: { { Id: number, Distance: number, Hp: number, MaxHp: number, Shield: number, MaxShield: number, IsBoss: boolean, DebuffMask: number } } } = SerdesFunctions.ReadEVENT_EnemyFrame()
+			local Value: { Enemies: { { Id: number, Archetype: ("MOB_Drone" | "MOB_Beetle" | "MOB_Skitter" | "MOB_Broodling" | "MOB_Pod" | "MOB_Aegis" | "MOB_Jammer" | "MOB_Bounty"), Distance: number, Speed: number, Hp: number, MaxHp: number, Shield: number, MaxShield: number, IsBoss: boolean, IsElite: boolean, TelegraphProgress: number, DebuffMask: number } } } = SerdesFunctions.ReadEVENT_EnemyFrame()
 			if Events.Reliable[16] ~= nil then
 				SerdesEvent = "EnemyFrame"
 				Events.Reliable[16](Value)
@@ -1324,6 +1686,17 @@ Reliable.OnClientEvent:Connect(function(Buffer: buffer, Instances: {Instance})
 					warn("[Blink]: Event queue of \"PlayerSettingsSync\" exceeded 256, did you forget to implement a listener?")
 				end
 				table.insert(Queue.Reliable[20], {Value} :: {any})
+			end
+		elseif Index == 22 then
+			local Value: { Window: ("CurrentWave" | "CurrentBoss" | "FullMatch"), Scope: ("Mine" | "Teammate" | "Combined"), ElapsedSeconds: number, TotalDamage: number, Entries: { { SourceId: ("C1_Trooper" | "C2_Marksman" | "C3_Collector" | "C4_Scatter" | "C5_Relay" | "C6_Coolant" | "R1_Gunner" | "R2_Viper" | "R3_Fixer" | "R4_Capacitor" | "R5_DroneOp" | "R6_Arc" | "E1_Siege" | "E2_Deadeye" | "E3_StimTech" | "E4_Orbital" | "E5_Thermite" | "E6_Impact" | "L1_Goliath" | "L2_Barrage" | "L3_Cipher" | "L4_Helios" | "L5_Caustic" | "L6_Zero" | "Avatar_Tactician" | "Avatar_Breaker" | "Avatar_Broker"), TotalDamage: number, Dps: number, DamageSharePct: number, BossDamage: number, ShieldDamage: number, DebuffHits: number, DebuffUptimeSeconds: number, EnergyGranted: number, AuraUptimeSeconds: number, GoldGenerated: number, DiceGenerated: number, Kills: number, SkillCasts: number } } } = SerdesFunctions.ReadEVENT_TelemetrySnapshot()
+			if Events.Reliable[22] ~= nil then
+				SerdesEvent = "TelemetrySnapshot"
+				Events.Reliable[22](Value)
+			else
+				if #Queue.Reliable[22] > 256 then
+					warn("[Blink]: Event queue of \"TelemetrySnapshot\" exceeded 256, did you forget to implement a listener?")
+				end
+				table.insert(Queue.Reliable[22], {Value} :: {any})
 			end
 		end
 	end
@@ -1442,7 +1815,7 @@ local Returns = table.freeze({
 		end
 	},
 	MatchSnapshot = {
-		On = function(Listener: (Value: { Status: ("Active" | "Won" | "Lost"), EndReason: ("None" | "VictoryWave50" | "OverflowCountdown" | "BossTimer"), Wave: number, MaxWaves: number, Chapter: number, UpcomingBossArchetype: ("None" | "Colossus" | "Blitz" | "Swarm" | "Disruptor"), UpcomingBossWave: number, BossTimerRemaining: number, BossTimerMax: number, DraftActive: boolean, DraftRemainingSeconds: number, DraftChoices: { ("C1_Trooper" | "C2_Marksman" | "C3_Collector" | "C4_Scatter" | "C5_Relay" | "C6_Coolant") }, BountyTier: number, BountyActive: boolean, BountyCooldown: number, BountyTimerRemaining: number, MissionsCompletedMask: number, MissionTotalCount: number, AvatarClassId: ("Tactician" | "Breaker" | "Broker"), AvatarTileIndex: number, AvatarSkillCooldown: number, AvatarSkillCooldownMax: number, ElapsedSeconds: number, NextWaveCountdown: number, OverflowCountdown: number, Gold: number, Dice: number, DiceGeneratorProgress: number, DiceGenLevel: number, SummonOddsLevel: number, BaseDamageLevel: number, HighTierDamageLevel: number, AliveMobs: number, MobCap: number, BoardUnits: number, BoardUnitCap: number, Tiles: { { TileIndex: number, UnitId: ("C1_Trooper" | "C2_Marksman" | "C3_Collector" | "C4_Scatter" | "C5_Relay" | "C6_Coolant"), Count: number, LeadEnergyRatio: number } } }) -> ()): () -> ()
+		On = function(Listener: (Value: { Status: ("Active" | "Won" | "Lost"), EndReason: ("None" | "VictoryWave50" | "OverflowCountdown" | "BossTimer"), Wave: number, MaxWaves: number, Chapter: number, UpcomingBossArchetype: ("None" | "Colossus" | "Blitz" | "Swarm" | "Disruptor"), UpcomingBossWave: number, BossTimerRemaining: number, BossTimerMax: number, DraftActive: boolean, DraftRemainingSeconds: number, DraftChoices: { ("C1_Trooper" | "C2_Marksman" | "C3_Collector" | "C4_Scatter" | "C5_Relay" | "C6_Coolant" | "R1_Gunner" | "R2_Viper" | "R3_Fixer" | "R4_Capacitor" | "R5_DroneOp" | "R6_Arc" | "E1_Siege" | "E2_Deadeye" | "E3_StimTech" | "E4_Orbital" | "E5_Thermite" | "E6_Impact" | "L1_Goliath" | "L2_Barrage" | "L3_Cipher" | "L4_Helios" | "L5_Caustic" | "L6_Zero") }, BountyTier: number, BountyActive: boolean, BountyCooldown: number, BountyTimerRemaining: number, MissionsCompletedMask: number, MissionTotalCount: number, AvatarClassId: ("Tactician" | "Breaker" | "Broker"), AvatarTileIndex: number, AvatarSkillCooldown: number, AvatarSkillCooldownMax: number, ElapsedSeconds: number, NextWaveCountdown: number, OverflowCountdown: number, Gold: number, Dice: number, DiceGeneratorProgress: number, DiceGenLevel: number, SummonOddsLevel: number, BaseDamageLevel: number, HighTierDamageLevel: number, AliveMobs: number, MobCap: number, BoardUnits: number, BoardUnitCap: number, SilencedTilesMask: number, SlowedTilesMask: number, TelegraphedTilesMask: number, Tiles: { { TileIndex: number, UnitId: ("C1_Trooper" | "C2_Marksman" | "C3_Collector" | "C4_Scatter" | "C5_Relay" | "C6_Coolant" | "R1_Gunner" | "R2_Viper" | "R3_Fixer" | "R4_Capacitor" | "R5_DroneOp" | "R6_Arc" | "E1_Siege" | "E2_Deadeye" | "E3_StimTech" | "E4_Orbital" | "E5_Thermite" | "E6_Impact" | "L1_Goliath" | "L2_Barrage" | "L3_Cipher" | "L4_Helios" | "L5_Caustic" | "L6_Zero"), Count: number, LeadEnergyRatio: number } }, TrackZones: { { Id: number, Kind: ("FrostPocket" | "BountyZone" | "ThermalBlanket" | "AcidFire" | "EmpFallout"), X: number, Z: number, Radius: number, Remaining: number } } }) -> ()): () -> ()
 			Events.Reliable[15] = Listener
 			for Index, Arguments in Queue.Reliable[15] do
 				Listener(table.unpack(Arguments))
@@ -1456,7 +1829,7 @@ local Returns = table.freeze({
 		end
 	},
 	EnemyFrame = {
-		On = function(Listener: (Value: { Enemies: { { Id: number, Distance: number, Hp: number, MaxHp: number, Shield: number, MaxShield: number, IsBoss: boolean, DebuffMask: number } } }) -> ()): () -> ()
+		On = function(Listener: (Value: { Enemies: { { Id: number, Archetype: ("MOB_Drone" | "MOB_Beetle" | "MOB_Skitter" | "MOB_Broodling" | "MOB_Pod" | "MOB_Aegis" | "MOB_Jammer" | "MOB_Bounty"), Distance: number, Speed: number, Hp: number, MaxHp: number, Shield: number, MaxShield: number, IsBoss: boolean, IsElite: boolean, TelegraphProgress: number, DebuffMask: number } } }) -> ()): () -> ()
 			Events.Reliable[16] = Listener
 			for Index, Arguments in Queue.Reliable[16] do
 				Listener(table.unpack(Arguments))
@@ -1513,6 +1886,25 @@ local Returns = table.freeze({
 			return function (): ()
 				if Events.Reliable[20] == Listener then
 					Events.Reliable[20] = nil
+				end
+			end
+		end
+	},
+	SetTelemetrySubscription = {
+		Fire = function(Value: { Subscribed: boolean, Window: ("CurrentWave" | "CurrentBoss" | "FullMatch"), Scope: ("Mine" | "Teammate" | "Combined") }): ()
+			SerdesFunctions.WriteEVENT_SetTelemetrySubscription(Value)
+		end
+	},
+	TelemetrySnapshot = {
+		On = function(Listener: (Value: { Window: ("CurrentWave" | "CurrentBoss" | "FullMatch"), Scope: ("Mine" | "Teammate" | "Combined"), ElapsedSeconds: number, TotalDamage: number, Entries: { { SourceId: ("C1_Trooper" | "C2_Marksman" | "C3_Collector" | "C4_Scatter" | "C5_Relay" | "C6_Coolant" | "R1_Gunner" | "R2_Viper" | "R3_Fixer" | "R4_Capacitor" | "R5_DroneOp" | "R6_Arc" | "E1_Siege" | "E2_Deadeye" | "E3_StimTech" | "E4_Orbital" | "E5_Thermite" | "E6_Impact" | "L1_Goliath" | "L2_Barrage" | "L3_Cipher" | "L4_Helios" | "L5_Caustic" | "L6_Zero" | "Avatar_Tactician" | "Avatar_Breaker" | "Avatar_Broker"), TotalDamage: number, Dps: number, DamageSharePct: number, BossDamage: number, ShieldDamage: number, DebuffHits: number, DebuffUptimeSeconds: number, EnergyGranted: number, AuraUptimeSeconds: number, GoldGenerated: number, DiceGenerated: number, Kills: number, SkillCasts: number } } }) -> ()): () -> ()
+			Events.Reliable[22] = Listener
+			for Index, Arguments in Queue.Reliable[22] do
+				Listener(table.unpack(Arguments))
+			end
+			Queue.Reliable[22] = {}
+			return function (): ()
+				if Events.Reliable[22] == Listener then
+					Events.Reliable[22] = nil
 				end
 			end
 		end

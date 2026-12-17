@@ -2,7 +2,7 @@
 -- Client-local Sky-Carrier visuals (Mothership, Sunset Sun, Bright Moon, Cloud Sea),
 -- Twilight Lighting, entry Spawn Photo framing, and PerfBudget benchmark station registration.
 
-local Lighting = game:GetService("Lighting")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 local Workspace = game:GetService("Workspace")
@@ -16,6 +16,7 @@ local LobbyLayoutConfig = require("@game/ReplicatedStorage/Shared/Modules/LobbyL
 local LobbyStationCatalog = require("@game/ReplicatedStorage/Shared/Modules/LobbyStationCatalog")
 local LobbyWorldBuilder = require("@game/ReplicatedStorage/Shared/Modules/LobbyWorldBuilder")
 
+local Twilight = require("../Twilight")
 local SessionController = require("./SessionController")
 
 type CloudDrifter = LobbyWorldBuilder.CloudDrifter
@@ -45,23 +46,31 @@ local function registerBenchmarkStations(): ()
 	end
 end
 
-local function alignEntryCameraNorth(character: Model): ()
+local function alignEntryCamera(character: Model): ()
 	local rootPart = character:WaitForChild("HumanoidRootPart", 5)
 	if rootPart == nil or not rootPart:IsA("BasePart") then
 		return
 	end
-	task.defer(function()
-		local camera = Workspace.CurrentCamera
-		if camera == nil then
-			return
-		end
-		camera.CameraType = Enum.CameraType.Custom
-		local pos = rootPart.Position
-		camera.CFrame = CFrame.lookAt(
-			Vector3.new(pos.X, pos.Y + 4, pos.Z + 12),
-			Vector3.new(pos.X, pos.Y + 6, pos.Z - 120)
-		)
-	end)
+	-- Let Roblox initialize its follow camera before setting the opening angle once.
+	controllerTrove:Add(
+		RunService.PreRender:Once(PerfMonitor.wrapNoArg("LobbyEntryCamera", function()
+			if character.Parent == nil or SessionController.sessionAtom().mode ~= "Lobby" then
+				return
+			end
+			local camera = Workspace.CurrentCamera
+			if camera == nil then
+				return
+			end
+			camera.CameraType = Enum.CameraType.Custom
+			local spawn = Players.LocalPlayer.RespawnLocation
+			local frame = if spawn then spawn.CFrame else rootPart.CFrame
+			local pos = if spawn then frame.Position + Vector3.yAxis * 3 else rootPart.Position
+			camera.CFrame = CFrame.lookAt(
+				pos - frame.LookVector * 12 + Vector3.yAxis * 4,
+				pos + frame.LookVector * 120 + Vector3.yAxis * 3
+			)
+		end))
+	)
 end
 
 function LobbyVisualController.Init(_registry: { [string]: any }): ()
@@ -91,21 +100,43 @@ function LobbyVisualController.Init(_registry: { [string]: any }): ()
 	end
 end
 
-function LobbyVisualController.Start(): ()
-	if started then
+local function mountBackdrop(): ()
+	if ReplicatedStorage:GetAttribute("BackdropSource") == nil then
+		ReplicatedStorage:GetAttributeChangedSignal("BackdropSource"):Wait()
+	end
+	local source = ReplicatedStorage:GetAttribute("BackdropSource")
+	if source == "Authored" then
+		local template = ReplicatedStorage:WaitForChild("SkyCarrierBackdrop")
+		assert(template:IsA("Folder"), "Missing backdrop folder")
+		local root = template:Clone()
+		controllerTrove:Add(root)
+		root.Name = LobbyWorldBuilder.CLIENT_FOLDER_NAME
+		visualsFolder = root
+		local clouds = assert(root:FindFirstChild("CloudSea"), "Incomplete sky template")
+		for _, bank in clouds:GetChildren() do
+			if bank:IsA("Model") then
+				table.insert(cloudDrifters, {
+					target = bank,
+					origin = bank:GetPivot(),
+					phase = bank:GetAttribute("DriftPhase"),
+					speedMul = bank:GetAttribute("DriftSpeed"),
+				})
+			end
+		end
+	elseif source == "Generated" then
+		local built = LobbyWorldBuilder.buildClientVisuals(Workspace, controllerTrove)
+		visualsFolder = built.root
+		cloudDrifters = built.cloudDrifters
+	else
+		warn("Lobby sky unavailable. Check the server backdrop validation.")
 		return
 	end
-	started = true
-
-	LobbyWorldBuilder.applyTwilightLighting(Lighting)
-	local built = LobbyWorldBuilder.buildClientVisuals(Workspace, controllerTrove)
-	visualsFolder = built.root
-	cloudDrifters = built.cloudDrifters
 	driftElapsed = 0
 	registerBenchmarkStations()
 
 	local driftCfg = LobbyStationCatalog.CLOUD_DRIFT
 	local wrapSpan = driftCfg.wrapHalfSpan * 2
+	local nextDrift = 0
 	controllerTrove:Connect(
 		RunService.Heartbeat,
 		PerfMonitor.wrapDt("LobbyCloudDrift", function(dt: number)
@@ -113,41 +144,56 @@ function LobbyVisualController.Start(): ()
 				return
 			end
 			driftElapsed += dt
+			if driftElapsed < nextDrift then
+				return
+			end
+			nextDrift = driftElapsed + 1 / 20
 			for i = 1, #cloudDrifters do
 				local d = cloudDrifters[i]
 				local offsetX = (driftElapsed * driftCfg.speedX * d.speedMul) % wrapSpan
-				local x = d.baseX + offsetX
-				if x > driftCfg.wrapHalfSpan then
-					x -= wrapSpan
+				local limit = if math.abs(d.origin.X) < driftCfg.wrapHalfSpan
+					then driftCfg.wrapHalfSpan
+					else d.origin.X + driftCfg.wrapHalfSpan
+				if d.origin.X + offsetX > limit then
+					offsetX -= wrapSpan
 				end
-				local y = d.baseY
-					+ math.sin(driftElapsed * driftCfg.bobSpeed + d.phase)
-						* driftCfg.bobAmplitude
-				d.part.CFrame = CFrame.new(x, y, d.baseZ)
+				local bob = (
+					math.sin(driftElapsed * driftCfg.bobSpeed + d.phase) - math.sin(d.phase)
+				) * driftCfg.bobAmplitude
+				d.target:PivotTo(d.origin + Vector3.new(offsetX, bob, 0))
 			end
 		end)
 	)
 
+	-- Own both presets here so they can never borrow one another's effects.
+	local lightingTrove = controllerTrove:Extend()
 	local function applySessionMode(
 		session: SessionController.ClientSessionView,
 		prevSession: SessionController.ClientSessionView?
 	): ()
+		if prevSession and prevSession.mode == session.mode then
+			return
+		end
+		lightingTrove:Clean()
 		if session.mode == "Match" then
+			lightingTrove:Add(Twilight.applyMatch())
 			if visualsFolder ~= nil then
 				visualsFolder.Parent = nil
 			end
 			return
 		end
 
+		if source == "Generated" then
+			lightingTrove:Add(Twilight.applyGeneratedLobby())
+		end
 		if visualsFolder ~= nil and visualsFolder.Parent ~= Workspace then
 			visualsFolder.Parent = Workspace
 		end
 
 		if prevSession ~= nil and prevSession.mode == "Match" then
-			LobbyWorldBuilder.applyTwilightLighting(Lighting)
 			local player = Players.LocalPlayer
 			if player ~= nil and player.Character ~= nil then
-				alignEntryCameraNorth(player.Character)
+				alignEntryCamera(player.Character)
 			end
 		end
 	end
@@ -159,13 +205,22 @@ function LobbyVisualController.Start(): ()
 	if localPlayer ~= nil then
 		controllerTrove:Connect(localPlayer.CharacterAdded, function(character: Model)
 			if SessionController.sessionAtom().mode == "Lobby" then
-				alignEntryCameraNorth(character)
+				alignEntryCamera(character)
 			end
 		end)
 		if localPlayer.Character ~= nil and SessionController.sessionAtom().mode == "Lobby" then
-			alignEntryCameraNorth(localPlayer.Character)
+			alignEntryCamera(localPlayer.Character)
 		end
 	end
+end
+
+function LobbyVisualController.Start(): ()
+	if started then
+		return
+	end
+	started = true
+	-- Template replication must not stall other controllers. Clean cancels pending waits.
+	controllerTrove:Add(task.defer(mountBackdrop))
 end
 
 function LobbyVisualController.Destroy(): ()

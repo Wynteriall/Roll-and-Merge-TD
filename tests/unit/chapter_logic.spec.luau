@@ -48,7 +48,7 @@ test.suite("ChapterLogic", function()
 			state.wave = 4
 			state.nextWaveCountdown = 0.5
 			for _ = 1, 10 do
-				CombatLogic.stepCombat(state, 0.5, makeConstRng(0.25))
+				CombatLogic.step(state, 0.5, makeConstRng(0.25))
 			end
 			check.equal(state.wave, 5)
 			local miniBoss = state.enemies[10]
@@ -61,8 +61,9 @@ test.suite("ChapterLogic", function()
 			local unitsBefore = MatchLogic.getTotalBoardUnits(state)
 			miniBoss.hp = 1
 			miniBoss.shield = 0
-			CombatLogic.applyBurn(miniBoss, 50, 1.0)
-			local step = CombatLogic.stepCombat(state, 0.1, makeConstRng(0.25))
+			miniBoss.debuffs.burnDps = 50
+			miniBoss.debuffs.burnTimer = 1.0
+			local step = CombatLogic.step(state, 0.1, makeConstRng(0.25))
 			check.is_true(step.miniBossRewardUnitId ~= nil)
 			check.equal(MatchLogic.getTotalBoardUnits(state), unitsBefore + 1)
 		end
@@ -75,14 +76,14 @@ test.suite("ChapterLogic", function()
 			state.wave = 9
 			state.nextWaveCountdown = 0.5
 			for _ = 1, 10 do
-				CombatLogic.stepCombat(state, 0.5, makeConstRng(0.5))
+				CombatLogic.step(state, 0.5, makeConstRng(0.5))
 			end
 			check.equal(state.wave, 10)
 			check.is_true(state.activeBossEnemyId ~= nil)
 			check.is_true(state.bossTimerRemaining > 0)
 
 			-- Let timer expire completely -> Lost with BossTimer
-			local stepLose = CombatLogic.stepCombat(
+			local stepLose = CombatLogic.step(
 				state,
 				GameConfig.CHAPTER_BOSS_TIMER_SECONDS + 1,
 				makeConstRng(0.5)
@@ -101,7 +102,7 @@ test.suite("ChapterLogic", function()
 			state.wave = 9
 			state.nextWaveCountdown = 0.5
 			for _ = 1, 10 do
-				CombatLogic.stepCombat(state, 0.5, makeConstRng(0.2))
+				CombatLogic.step(state, 0.5, makeConstRng(0.2))
 			end
 			local bossId = state.activeBossEnemyId
 			check.is_true(bossId ~= nil)
@@ -111,11 +112,12 @@ test.suite("ChapterLogic", function()
 				if enemy.id == bossId then
 					enemy.hp = 1
 					enemy.shield = 0
-					CombatLogic.applyBurn(enemy, 100, 1.0)
+					enemy.debuffs.burnDps = 100
+					enemy.debuffs.burnTimer = 1.0
 					break
 				end
 			end
-			local step = CombatLogic.stepCombat(state, 0.1, makeConstRng(0.2))
+			local step = CombatLogic.step(state, 0.1, makeConstRng(0.2))
 			check.equal(step.chapterBossDefeated, 1)
 			check.equal(state.activeBossEnemyId, nil)
 			check.equal(state.bossTimerRemaining, 0)
@@ -148,7 +150,7 @@ test.suite("ChapterLogic", function()
 			ChapterLogic.openPostBossDraft(state, 2, makeConstRng(0.5))
 			check.is_true(state.pendingDraft ~= nil)
 			local unitsBeforeTimeout = MatchLogic.getTotalBoardUnits(state)
-			CombatLogic.stepCombat(
+			CombatLogic.step(
 				state,
 				GameConfig.POST_BOSS_DRAFT_TIMEOUT_SECONDS + 0.5,
 				makeConstRng(0.5)
@@ -165,7 +167,7 @@ test.suite("ChapterLogic", function()
 			state.wave = 49
 			state.nextWaveCountdown = 0.5
 			for _ = 1, 10 do
-				CombatLogic.stepCombat(state, 0.5, makeConstRng(0.5))
+				CombatLogic.step(state, 0.5, makeConstRng(0.5))
 			end
 			check.equal(state.wave, 50)
 			check.is_true(state.activeBossEnemyId ~= nil)
@@ -176,10 +178,11 @@ test.suite("ChapterLogic", function()
 				if not enemy.isChapterBoss then
 					enemy.hp = 1
 					enemy.shield = 0
-					CombatLogic.applyBurn(enemy, 100, 1.0)
+					enemy.debuffs.burnDps = 100
+					enemy.debuffs.burnTimer = 1.0
 				end
 			end
-			local stepMid = CombatLogic.stepCombat(state, 0.1, makeConstRng(0.5))
+			local stepMid = CombatLogic.step(state, 0.1, makeConstRng(0.5))
 			check.is_false(stepMid.wonNow)
 			check.equal(state.status, "Active")
 
@@ -187,13 +190,112 @@ test.suite("ChapterLogic", function()
 			for _, enemy in ipairs(state.enemies) do
 				enemy.hp = 1
 				enemy.shield = 0
-				CombatLogic.applyBurn(enemy, 100, 1.0)
+				enemy.debuffs.burnDps = 100
+				enemy.debuffs.burnTimer = 1.0
 			end
-			local stepWin = CombatLogic.stepCombat(state, 0.1, makeConstRng(0.5))
+			local stepWin = CombatLogic.step(state, 0.1, makeConstRng(0.5))
 			check.is_true(stepWin.wonNow)
 			check.equal(state.status, "Won")
 			check.equal(state.endReason, "VictoryWave50")
 			check.equal(state.pendingDraft, nil)
+		end
+	)
+
+	test.case(
+		"Chapter Boss surviving past Wave 11 rollover keeps Chapter 1 forecast, payout, and Draft",
+		function()
+			local state = MatchLogic.createInitialState()
+			state.wave = 9
+			state.nextWaveCountdown = 0.5
+			-- Step into Wave 10 and spawn Ch 1 Colossus Boss
+			for _ = 1, 12 do
+				CombatLogic.step(state, 0.5, makeConstRng(0.5))
+			end
+			check.equal(state.wave, 10)
+			check.equal(state.chapter, 1)
+			check.equal(state.upcomingBossArchetype, "Colossus")
+			check.is_true(state.activeBossEnemyId ~= nil)
+
+			-- Advance past Wave 10 -> 11 rollover while Ch 1 Boss is still alive
+			for _ = 1, 20 do
+				CombatLogic.step(state, 0.5, makeConstRng(0.5))
+			end
+			check.is_true(state.wave >= 11)
+			check.equal(state.chapter, 1)
+			check.equal(state.upcomingBossArchetype, "Colossus")
+			check.is_true(state.activeBossEnemyId ~= nil)
+
+			-- Defeat Ch 1 Boss on Wave 11+ -> pays Ch 1 gold and opens Ch 1 -> Ch 2 Draft
+			state.gold = 0
+			local bossKillGold = 0
+			for _, enemy in ipairs(state.enemies) do
+				if enemy.isChapterBoss then
+					bossKillGold = enemy.killGold
+					enemy.hp = 1
+					enemy.shield = 0
+					enemy.debuffs.burnDps = 100
+					enemy.debuffs.burnTimer = 1.0
+				end
+			end
+			local stepKill = CombatLogic.step(state, 0.1, makeConstRng(0.5))
+			check.equal(stepKill.chapterBossDefeated, 1)
+			check.equal(state.gold, bossKillGold + GameConfig.CHAPTER_BOSS_KILL_GOLD_BASE * 1)
+			check.is_true(state.pendingDraft ~= nil)
+			if state.pendingDraft ~= nil then
+				check.equal(state.pendingDraft.chapter, 1)
+				check.equal(state.pendingDraft.upcomingBossArchetype, "Blitz")
+			end
+			check.equal(state.upcomingBossArchetype, "Blitz")
+		end
+	)
+
+	test.case(
+		"grantMiniBossEnhancedPull selects active-Chapter Epic soft counters across all 4 chapters",
+		function()
+			local UnitCatalog = require("../../src/shared/Modules/UnitCatalog")
+			local chapterWaves = {
+				{ wave = 5, archetype = "Colossus" :: MatchTypes.BossArchetype },
+				{ wave = 15, archetype = "Blitz" :: MatchTypes.BossArchetype },
+				{ wave = 25, archetype = "Swarm" :: MatchTypes.BossArchetype },
+				{ wave = 35, archetype = "Disruptor" :: MatchTypes.BossArchetype },
+			}
+			for _, entry in ipairs(chapterWaves) do
+				local state = MatchLogic.createInitialState()
+				state.wave = entry.wave
+				local uid = ChapterLogic.grantMiniBossEnhancedPull(state, makeConstRng(0.25))
+				check.is_true(uid ~= nil)
+				if uid ~= nil then
+					local def = UnitCatalog.get(uid)
+					check.equal(def.rarity, "Epic")
+					local hasCounter = false
+					for _, c in ipairs(def.bossSoftCounters) do
+						if c == entry.archetype then
+							hasCounter = true
+							break
+						end
+					end
+					check.is_true(hasCounter)
+				end
+			end
+
+			-- Post-Boss Draft reaches Rare/Epic/Legendary Defenders across RNG range and never Champions
+			local seenHigherRarity = false
+			local draftState = MatchLogic.createInitialState()
+			for i = 0, 15 do
+				ChapterLogic.openPostBossDraft(draftState, 1, makeConstRng(i / 16))
+				local draft = draftState.pendingDraft
+				check.is_true(draft ~= nil)
+				if draft ~= nil then
+					for _, uid in ipairs(draft.choices) do
+						local def = UnitCatalog.get(uid)
+						check.is_true(def.rarity ~= "Champion")
+						if def.rarity ~= "Common" then
+							seenHigherRarity = true
+						end
+					end
+				end
+			end
+			check.is_true(seenHigherRarity)
 		end
 	)
 end)

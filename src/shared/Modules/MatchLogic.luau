@@ -1,8 +1,10 @@
 --!strict
 -- Pure, Roblox-independent board, economy, and upgrade simulation for Roll & Merge TD.
 
-local BountyMissionLogic = require("./BountyMissionLogic")
+local CombatTelemetry = require("./CombatTelemetry")
+local EnemyModifiers = require("./EnemyModifiers")
 local GameConfig = require("./GameConfig")
+local MatchUtil = require("./MatchInternal/MatchUtil")
 local MatchTypes = require("./MatchTypes")
 local UnitCatalog = require("./UnitCatalog")
 
@@ -11,6 +13,7 @@ type UnitId = MatchTypes.UnitId
 type UpgradeTrack = MatchTypes.UpgradeTrack
 type UnitInstanceState = MatchTypes.UnitInstanceState
 type TileState = MatchTypes.TileState
+type MatchTileMap = MatchTypes.MatchTileMap
 type MatchReadView = MatchTypes.MatchReadView
 type MatchState = MatchTypes.MatchState
 type ActionResult = MatchTypes.ActionResult
@@ -38,17 +41,6 @@ local function succeed(tileIndex: number?, unitId: UnitId?): ActionResult
 		tileIndex = tileIndex,
 		unitId = unitId,
 	}
-end
-
-local function sampleRandom01(rng: RngFn?): number
-	local value = if rng ~= nil then rng() else math.random()
-	if value < 0 then
-		return 0
-	end
-	if value >= 1 then
-		return 0.999999999
-	end
-	return value
 end
 
 local function getRarityWeight(weights: GameConfig.SummonWeightRow, rarity: Rarity): number
@@ -89,7 +81,7 @@ local function rollRarity(summonOddsLevel: number, rng: RngFn?): Rarity
 		return activeRarities[1]
 	end
 
-	local roll = sampleRandom01(rng) * total
+	local roll = MatchUtil.sampleRandom01(rng) * total
 	for i = 1, #activeRarities do
 		local w = activeWeights[i]
 		if roll < w then
@@ -103,7 +95,7 @@ end
 
 local function rollUnitInRarity(rarity: Rarity, rng: RngFn?): UnitId
 	local pool = UnitCatalog.getIdsByRarity(rarity)
-	local idx = math.clamp(math.floor(sampleRandom01(rng) * #pool) + 1, 1, #pool)
+	local idx = math.clamp(math.floor(MatchUtil.sampleRandom01(rng) * #pool) + 1, 1, #pool)
 	return pool[idx]
 end
 
@@ -118,7 +110,7 @@ local function findStackableTile(state: MatchState, unitId: UnitId): number?
 	return nil
 end
 
-local function findEmptyTile(tiles: { [number]: TileState? }): number?
+local function findEmptyTile(tiles: MatchTileMap): number?
 	for i = 1, GameConfig.GRID_SIZE do
 		if tiles[i] == nil then
 			return i
@@ -172,9 +164,12 @@ local function createEmptyTileAuras(): { [number]: MatchTypes.TileAuraStats }
 			critChanceBonus = 0,
 			critDamageBonus = 0,
 			energyRechargeBonus = 0,
+			empDamageBonus = 0,
+			techSkillDamageBonus = 0,
 			rangeBonus = 0,
 			bossDamageBonus = 0,
-			procRateBonus = 0,
+			controlProcBonus = 0,
+			economyProcBonus = 0,
 		}
 	end
 	return auras
@@ -193,8 +188,6 @@ function MatchLogic.placeUnitOrGrantDice(
 	if MatchLogic.getTotalBoardUnits(state) < cap then
 		local placedIdx = placeUnitAutoStack(state, unitId)
 		if placedIdx ~= nil then
-			state.aurasDirty = true
-			BountyMissionLogic.evaluateMissions(state)
 			return placedIdx
 		end
 	end
@@ -202,19 +195,40 @@ function MatchLogic.placeUnitOrGrantDice(
 	return nil
 end
 
-function MatchLogic.createInitialState(classId: MatchTypes.ClassId?): MatchState
+function MatchLogic.createInitialState(
+	classId: MatchTypes.ClassId?,
+	enemyCurve: MatchTypes.EnemyScalingCurve?,
+	activeModifiers: MatchTypes.EnemyModifierConfig?
+): MatchState
 	local tiles: { [number]: TileState? } = {}
 	local resolvedClass: MatchTypes.ClassId = if classId ~= nil
 		then classId
 		else "Tactician" :: MatchTypes.ClassId
 	local classDef = GameConfig.getClassDef(resolvedClass)
+	local resolvedCurve: MatchTypes.EnemyScalingCurve = if enemyCurve ~= nil
+		then table.clone(enemyCurve)
+		else EnemyModifiers.createDefaultCurve()
+	local resolvedModifiers: MatchTypes.EnemyModifierConfig = if activeModifiers ~= nil
+		then table.clone(activeModifiers)
+		else EnemyModifiers.createDefaultModifiers()
+	local primaryArchetype: MatchTypes.BossArchetype = GameConfig.CHAPTER_ARCHETYPES[1]
+	local secondaryArchetype: MatchTypes.BossArchetype = if EnemyModifiers.getTier(
+			resolvedModifiers,
+			"MOD_DualTrait"
+		) > 0
+		then EnemyModifiers.getSecondaryArchetype(primaryArchetype)
+		else "None"
+
 	return {
 		status = "Active",
 		endReason = "None",
 		wave = 0,
 		chapter = 1,
-		upcomingBossArchetype = GameConfig.CHAPTER_ARCHETYPES[1],
+		upcomingBossArchetype = primaryArchetype,
 		upcomingBossWave = GameConfig.CHAPTER_SIZE,
+		secondaryBossArchetype = secondaryArchetype,
+		enemyCurve = resolvedCurve,
+		activeModifiers = resolvedModifiers,
 		activeBossEnemyId = nil,
 		bossTimerRemaining = 0,
 		bossTimerMax = 0,
@@ -250,16 +264,16 @@ function MatchLogic.createInitialState(classId: MatchTypes.ClassId?): MatchState
 		},
 		tiles = tiles,
 		tileAuras = createEmptyTileAuras(),
+		tileAuraRecipientCounts = table.create(GameConfig.GRID_SIZE, 0),
 		tileSurges = {},
 		tileSilences = {},
+		tileSlows = {},
+		tileCleanseImmunity = {},
 		aurasDirty = true,
 		trackZones = {},
 		enemies = {},
+		telemetry = CombatTelemetry.createState(),
 	}
-end
-
-function MatchLogic.resetMatchState(classId: MatchTypes.ClassId?): MatchState
-	return MatchLogic.createInitialState(classId)
 end
 
 function MatchLogic.tickDiceGenerator(state: MatchState, dt: number): number
@@ -335,7 +349,7 @@ function MatchLogic.summon(state: MatchState, rng: RngFn?): ActionResult
 	if state.dice < GameConfig.SUMMON_COST then
 		return fail("InsufficientDice")
 	end
-	if MatchLogic.getTotalBoardUnits(state) >= GameConfig.BOARD_UNIT_CAP then
+	if MatchLogic.getTotalBoardUnits(state) >= state.boardUnitCap then
 		return fail("BoardUnitCapReached")
 	end
 	if not MatchLogic.hasAnySummonSlot(state) then
@@ -350,25 +364,19 @@ function MatchLogic.summon(state: MatchState, rng: RngFn?): ActionResult
 	end
 
 	state.dice -= GameConfig.SUMMON_COST
-	state.aurasDirty = true
 	if rarity == "Common" then
 		state.consecutiveCommonSummons += 1
 	else
 		state.consecutiveCommonSummons = 0
 	end
-	BountyMissionLogic.evaluateMissions(state)
 	return succeed(placedIdx, unitId)
-end
-
-local function isValidTileIndex(tileIdx: number): boolean
-	return tileIdx >= 1 and tileIdx <= GameConfig.GRID_SIZE and math.floor(tileIdx) == tileIdx
 end
 
 function MatchLogic.moveOrSwapTile(state: MatchState, fromIdx: number, toIdx: number): ActionResult
 	if state.status ~= "Active" then
 		return fail("MatchNotActive")
 	end
-	if not isValidTileIndex(fromIdx) or not isValidTileIndex(toIdx) then
+	if not MatchUtil.isValidTileIndex(fromIdx) or not MatchUtil.isValidTileIndex(toIdx) then
 		return fail("InvalidTileIndex")
 	end
 	if fromIdx == toIdx then
@@ -384,7 +392,6 @@ function MatchLogic.moveOrSwapTile(state: MatchState, fromIdx: number, toIdx: nu
 	if toTile == nil then
 		state.tiles[toIdx] = fromTile
 		state.tiles[fromIdx] = nil
-		state.aurasDirty = true
 		return succeed(toIdx, fromTile.unitId)
 	end
 
@@ -403,20 +410,16 @@ function MatchLogic.moveOrSwapTile(state: MatchState, fromIdx: number, toIdx: nu
 		if fromTile.count <= 0 then
 			state.tiles[fromIdx] = nil
 		end
-		state.aurasDirty = true
-		BountyMissionLogic.evaluateMissions(state)
 		return succeed(toIdx, toTile.unitId)
 	end
 
 	state.tiles[toIdx] = fromTile
 	state.tiles[fromIdx] = toTile
-	state.aurasDirty = true
-	BountyMissionLogic.evaluateMissions(state)
 	return succeed(toIdx, fromTile.unitId)
 end
 
 function MatchLogic.canMergeTile(state: MatchReadView, tileIdx: number): boolean
-	if state.status ~= "Active" or not isValidTileIndex(tileIdx) then
+	if state.status ~= "Active" or not MatchUtil.isValidTileIndex(tileIdx) then
 		return false
 	end
 	local tile = state.tiles[tileIdx]
@@ -436,7 +439,7 @@ function MatchLogic.mergeTile(state: MatchState, tileIdx: number, rng: RngFn?): 
 	if state.status ~= "Active" then
 		return fail("MatchNotActive")
 	end
-	if not isValidTileIndex(tileIdx) then
+	if not MatchUtil.isValidTileIndex(tileIdx) then
 		return fail("InvalidTileIndex")
 	end
 	local tile = state.tiles[tileIdx]
@@ -462,8 +465,6 @@ function MatchLogic.mergeTile(state: MatchState, tileIdx: number, rng: RngFn?): 
 		if existing ~= nil then
 			table.insert(existing.units, MatchLogic.createUnitInstance())
 			existing.count = #existing.units
-			state.aurasDirty = true
-			BountyMissionLogic.evaluateMissions(state)
 			return succeed(stackIdx, rolledUnit)
 		end
 	end
@@ -473,8 +474,6 @@ function MatchLogic.mergeTile(state: MatchState, tileIdx: number, rng: RngFn?): 
 		count = 1,
 		units = { MatchLogic.createUnitInstance() },
 	}
-	state.aurasDirty = true
-	BountyMissionLogic.evaluateMissions(state)
 	return succeed(tileIdx, rolledUnit)
 end
 
@@ -493,12 +492,13 @@ local function rollDifferentUnitInRarity(
 	if #candidates == 0 then
 		return nil
 	end
-	local idx = math.clamp(math.floor(sampleRandom01(rng) * #candidates) + 1, 1, #candidates)
+	local idx =
+		math.clamp(math.floor(MatchUtil.sampleRandom01(rng) * #candidates) + 1, 1, #candidates)
 	return candidates[idx]
 end
 
 function MatchLogic.canPeelRerollTile(state: MatchReadView, tileIdx: number): boolean
-	if state.status ~= "Active" or not isValidTileIndex(tileIdx) then
+	if state.status ~= "Active" or not MatchUtil.isValidTileIndex(tileIdx) then
 		return false
 	end
 	local tile = state.tiles[tileIdx]
@@ -524,7 +524,7 @@ function MatchLogic.peelRerollTile(state: MatchState, tileIdx: number, rng: RngF
 	if state.status ~= "Active" then
 		return fail("MatchNotActive")
 	end
-	if not isValidTileIndex(tileIdx) then
+	if not MatchUtil.isValidTileIndex(tileIdx) then
 		return fail("InvalidTileIndex")
 	end
 	local tile = state.tiles[tileIdx]
@@ -555,16 +555,12 @@ function MatchLogic.peelRerollTile(state: MatchState, tileIdx: number, rng: RngF
 		tile.unitId = chosenUnit
 		tile.units = { MatchLogic.createUnitInstance() }
 		tile.count = 1
-		state.aurasDirty = true
-		BountyMissionLogic.evaluateMissions(state)
 		return succeed(tileIdx, chosenUnit)
 	end
 
 	table.remove(tile.units)
 	tile.count = #tile.units
 	local placedIdx = placeUnitAutoStack(state, chosenUnit)
-	state.aurasDirty = true
-	BountyMissionLogic.evaluateMissions(state)
 	return succeed(placedIdx, chosenUnit)
 end
 
@@ -572,7 +568,7 @@ function MatchLogic.sellTileUnit(state: MatchState, tileIdx: number): ActionResu
 	if state.status ~= "Active" then
 		return fail("MatchNotActive")
 	end
-	if not isValidTileIndex(tileIdx) then
+	if not MatchUtil.isValidTileIndex(tileIdx) then
 		return fail("InvalidTileIndex")
 	end
 	local tile = state.tiles[tileIdx]
@@ -590,7 +586,6 @@ function MatchLogic.sellTileUnit(state: MatchState, tileIdx: number): ActionResu
 	if tile.count <= 0 then
 		state.tiles[tileIdx] = nil
 	end
-	state.aurasDirty = true
 	return succeed(tileIdx, unitId)
 end
 

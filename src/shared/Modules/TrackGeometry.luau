@@ -46,7 +46,7 @@ function TrackGeometry.getLoopLength(): number
 	return LOOP_LENGTH
 end
 
-function TrackGeometry.sampleTrackPosition(distance: number): TrackSample
+function TrackGeometry.sampleTrackXZ(distance: number): (number, number)
 	local d = distance % LOOP_LENGTH
 	if d < 0 then
 		d += LOOP_LENGTH
@@ -57,99 +57,133 @@ function TrackGeometry.sampleTrackPosition(distance: number): TrackSample
 	local hz = TrackGeometry.TRACK_HALF_Z
 	local sx = STRAIGHT_HALF_X
 	local sz = STRAIGHT_HALF_Z
-	local y = TrackGeometry.TRACK_Y
 
 	-- 1. Top straight (-sx -> +sx, z = -hz)
 	if d < TOP_LEN then
-		return {
-			x = -sx + d,
-			y = y,
-			z = -hz,
-			yaw = math.atan2(1, 0),
-		}
+		return -sx + d, -hz
 	end
 	d -= TOP_LEN
 
 	-- 2. Top-right arc (-pi/2 -> 0)
 	if d < ARC_LEN then
 		local a = -math.pi * 0.5 + (d / r)
-		return {
-			x = sx + r * math.cos(a),
-			y = y,
-			z = -sz + r * math.sin(a),
-			yaw = math.atan2(-math.sin(a), math.cos(a)),
-		}
+		return sx + r * math.cos(a), -sz + r * math.sin(a)
 	end
 	d -= ARC_LEN
 
 	-- 3. Right straight (x = +hx, -sz -> +sz)
 	if d < SIDE_LEN then
-		return {
-			x = hx,
-			y = y,
-			z = -sz + d,
-			yaw = math.atan2(0, 1),
-		}
+		return hx, -sz + d
 	end
 	d -= SIDE_LEN
 
 	-- 4. Bottom-right arc (0 -> pi/2)
 	if d < ARC_LEN then
 		local a = d / r
-		return {
-			x = sx + r * math.cos(a),
-			y = y,
-			z = sz + r * math.sin(a),
-			yaw = math.atan2(-math.sin(a), math.cos(a)),
-		}
+		return sx + r * math.cos(a), sz + r * math.sin(a)
 	end
 	d -= ARC_LEN
 
 	-- 5. Bottom straight (+sx -> -sx, z = +hz)
 	if d < TOP_LEN then
-		return {
-			x = sx - d,
-			y = y,
-			z = hz,
-			yaw = math.atan2(-1, 0),
-		}
+		return sx - d, hz
 	end
 	d -= TOP_LEN
 
 	-- 6. Bottom-left arc (pi/2 -> pi)
 	if d < ARC_LEN then
 		local a = math.pi * 0.5 + (d / r)
-		return {
-			x = -sx + r * math.cos(a),
-			y = y,
-			z = sz + r * math.sin(a),
-			yaw = math.atan2(-math.sin(a), math.cos(a)),
-		}
+		return -sx + r * math.cos(a), sz + r * math.sin(a)
 	end
 	d -= ARC_LEN
 
 	-- 7. Left straight (x = -hx, +sz -> -sz)
 	if d < SIDE_LEN then
-		return {
-			x = -hx,
-			y = y,
-			z = sz - d,
-			yaw = math.atan2(0, -1),
-		}
+		return -hx, sz - d
 	end
 	d -= SIDE_LEN
 
 	-- 8. Top-left arc (pi -> 3*pi/2)
 	local a = math.pi + (d / r)
+	return -sx + r * math.cos(a), -sz + r * math.sin(a)
+end
+
+function TrackGeometry.sampleTrackXZYaw(distance: number): (number, number, number)
+	local d = distance % LOOP_LENGTH
+	if d < 0 then
+		d += LOOP_LENGTH
+	end
+
+	local r = TrackGeometry.CORNER_RADIUS
+	local hx = TrackGeometry.TRACK_HALF_X
+	local hz = TrackGeometry.TRACK_HALF_Z
+	local sx = STRAIGHT_HALF_X
+	local sz = STRAIGHT_HALF_Z
+
+	-- 1. Top straight (-sx -> +sx, z = -hz)
+	if d < TOP_LEN then
+		return -sx + d, -hz, math.atan2(1, 0)
+	end
+	d -= TOP_LEN
+
+	-- 2. Top-right arc (-pi/2 -> 0)
+	if d < ARC_LEN then
+		local a = -math.pi * 0.5 + (d / r)
+		return sx + r * math.cos(a), -sz + r * math.sin(a), math.atan2(-math.sin(a), math.cos(a))
+	end
+	d -= ARC_LEN
+
+	-- 3. Right straight (x = +hx, -sz -> +sz)
+	if d < SIDE_LEN then
+		return hx, -sz + d, math.atan2(0, 1)
+	end
+	d -= SIDE_LEN
+
+	-- 4. Bottom-right arc (0 -> pi/2)
+	if d < ARC_LEN then
+		local a = d / r
+		return sx + r * math.cos(a), sz + r * math.sin(a), math.atan2(-math.sin(a), math.cos(a))
+	end
+	d -= ARC_LEN
+
+	-- 5. Bottom straight (+sx -> -sx, z = +hz)
+	if d < TOP_LEN then
+		return sx - d, hz, math.atan2(-1, 0)
+	end
+	d -= TOP_LEN
+
+	-- 6. Bottom-left arc (pi/2 -> pi)
+	if d < ARC_LEN then
+		local a = math.pi * 0.5 + (d / r)
+		return -sx + r * math.cos(a), sz + r * math.sin(a), math.atan2(-math.sin(a), math.cos(a))
+	end
+	d -= ARC_LEN
+
+	-- 7. Left straight (x = -hx, +sz -> -sz)
+	if d < SIDE_LEN then
+		return -hx, sz - d, math.atan2(0, -1)
+	end
+	d -= SIDE_LEN
+
+	-- 8. Top-left arc (pi -> 3*pi/2)
+	local a = math.pi + (d / r)
+	return -sx + r * math.cos(a), -sz + r * math.sin(a), math.atan2(-math.sin(a), math.cos(a))
+end
+
+function TrackGeometry.sampleTrackPosition(distance: number): TrackSample
+	local x, z, yaw = TrackGeometry.sampleTrackXZYaw(distance)
 	return {
-		x = -sx + r * math.cos(a),
-		y = y,
-		z = -sz + r * math.sin(a),
-		yaw = math.atan2(-math.sin(a), math.cos(a)),
+		x = x,
+		y = TrackGeometry.TRACK_Y,
+		z = z,
+		yaw = yaw,
 	}
 end
 
-function TrackGeometry.getTilePosition(boardSide: BoardSide, tileIdx: number): GridPoint
+local function computeTileCoords(
+	boardSide: BoardSide,
+	tileIdx: number
+): (number, number, number, number)
 	local cols = GameConfig.GRID_COLS
 	local clamped = math.clamp(math.floor(tileIdx), 1, GameConfig.GRID_SIZE)
 	local zeroIdx = clamped - 1
@@ -159,7 +193,16 @@ function TrackGeometry.getTilePosition(boardSide: BoardSide, tileIdx: number): G
 	local x = (col - (cols + 1) * 0.5) * TrackGeometry.TILE_STEP
 	local zMag = TrackGeometry.GRID_ROW_START_Z + (row - 1) * TrackGeometry.TILE_STEP
 	local z = if boardSide == "Active" then zMag else -zMag
+	return x, z, col, row
+end
 
+function TrackGeometry.getTileXZ(boardSide: BoardSide, tileIdx: number): (number, number)
+	local x, z = computeTileCoords(boardSide, tileIdx)
+	return x, z
+end
+
+function TrackGeometry.getTilePosition(boardSide: BoardSide, tileIdx: number): GridPoint
+	local x, z, col, row = computeTileCoords(boardSide, tileIdx)
 	return {
 		x = x,
 		y = TrackGeometry.GRID_Y,

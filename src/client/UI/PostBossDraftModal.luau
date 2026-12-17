@@ -6,20 +6,28 @@ local Vide = require("@game/ReplicatedStorage/Packages/Vide")
 local Theme = require("@game/ReplicatedStorage/Shared/Devkit/Theme")
 local ChapterLogic = require("@game/ReplicatedStorage/Shared/Modules/ChapterLogic")
 local GameConfig = require("@game/ReplicatedStorage/Shared/Modules/GameConfig")
-local MatchStateController = require("../Controllers/MatchStateController")
+local MatchTypes = require("@game/ReplicatedStorage/Shared/Modules/MatchTypes")
+local MatchViewCodec = require("@game/ReplicatedStorage/Shared/Modules/MatchViewCodec")
+local PlayerSettings = require("@game/ReplicatedStorage/Shared/Modules/PlayerSettings")
+local HudHelpers = require("./HudHelpers")
+local KeywordChip = require("./KeywordChip")
 
-type ClientMatchView = MatchStateController.ClientMatchView
+type MatchView = MatchViewCodec.MatchView
+type PlayerSettingsData = PlayerSettings.PlayerSettingsData
+type UnitId = MatchTypes.UnitId
 
 export type PostBossDraftModalProps = {
-	matchState: () -> ClientMatchView,
+	matchState: () -> MatchView,
+	settings: (() -> PlayerSettingsData)?,
 	onSelectDraftPick: (number) -> (),
+	onInspectKeyword: ((string) -> ())?,
 }
 
 local create = Vide.create
 
 local function makeChoiceButton(
 	index: number,
-	matchState: () -> ClientMatchView,
+	matchState: () -> MatchView,
 	onSelect: (number) -> ()
 ): TextButton
 	return create("TextButton")({
@@ -30,18 +38,18 @@ local function makeChoiceButton(
 		BorderSizePixel = 0,
 		Active = true,
 		Font = Theme.Typography.HeadingFont,
-		TextSize = Theme.Typography.CaptionSize + 1,
+		TextSize = Theme.Typography.BodySize,
 		TextColor3 = Theme.Colors.TextPrimary,
 		TextWrapped = true,
 		Visible = function()
 			return matchState().draftChoices[index] ~= nil
 		end,
 		Text = function()
-			local uid = matchState().draftChoices[index]
+			local uid: UnitId? = matchState().draftChoices[index]
 			if uid == nil then
 				return ""
 			end
-			local def = GameConfig.getUnitDef(uid :: any)
+			local def = GameConfig.getUnitDef(uid)
 			return string.format("%s\n[%s | %s]", def.displayName, def.damageType, def.primarySpec)
 		end,
 		Activated = function()
@@ -69,18 +77,21 @@ local function PostBossDraftModal(props: PostBossDraftModalProps): Frame
 	return create("Frame")({
 		Name = "PostBossDraftModal",
 		AnchorPoint = Vector2.new(0.5, 0),
-		Position = UDim2.new(0.5, 0, 0, 124),
-		Size = UDim2.new(0.92, 0, 0, 152),
+		Position = UDim2.new(0.5, 0, 0, 184),
+		Size = UDim2.fromScale(0.92, 0),
+		AutomaticSize = Enum.AutomaticSize.Y,
 		BackgroundColor3 = Theme.Colors.Surface,
 		BorderSizePixel = 0,
 		Active = true,
+		ZIndex = 20,
 		Visible = function()
 			local s = matchState()
 			return s.status == "Active" and s.draftActive and #s.draftChoices > 0
 		end,
 
 		create("UISizeConstraint")({
-			MaxSize = Vector2.new(600, 168),
+			MinSize = Vector2.new(0, 152),
+			MaxSize = Vector2.new(640, 240),
 		}),
 
 		create("UICorner")({
@@ -123,22 +134,57 @@ local function PostBossDraftModal(props: PostBossDraftModalProps): Frame
 			end,
 		}),
 
-		create("TextLabel")({
-			Name = "NextBossTeaser",
+		create("Frame")({
+			Name = "NextBossRow",
 			LayoutOrder = 2,
-			Size = UDim2.new(1, 0, 0, 16),
+			Size = UDim2.new(1, 0, 0, Theme.Touch.MinTargetPx),
 			BackgroundTransparency = 1,
-			Font = Theme.Typography.BodyFont,
-			TextSize = Theme.Typography.CaptionSize,
-			TextColor3 = Theme.Colors.TextSecondary,
-			Text = function()
-				local s = matchState()
-				return string.format(
-					"Next Boss: %s — %s",
-					ChapterLogic.getBossTitle(s.upcomingBossArchetype),
-					ChapterLogic.getCounterHint(s.upcomingBossArchetype)
-				)
-			end,
+
+			create("UIListLayout")({
+				FillDirection = Enum.FillDirection.Horizontal,
+				VerticalAlignment = Enum.VerticalAlignment.Center,
+				Padding = UDim.new(0, Theme.Spacing.Sm),
+				SortOrder = Enum.SortOrder.LayoutOrder,
+			}),
+
+			create("TextLabel")({
+				Name = "NextBossTeaser",
+				LayoutOrder = 1,
+				Size = UDim2.fromOffset(0, Theme.Touch.MinTargetPx),
+				BackgroundTransparency = 1,
+				Font = Theme.Typography.BodyFont,
+				TextSize = Theme.Typography.CaptionSize,
+				TextColor3 = Theme.Colors.TextSecondary,
+				TextWrapped = true,
+				TextXAlignment = Enum.TextXAlignment.Left,
+				Text = function()
+					local s = matchState()
+					return string.format(
+						"Next Boss: %s — %s",
+						ChapterLogic.getBossTitle(s.upcomingBossArchetype),
+						ChapterLogic.getCounterHint(s.upcomingBossArchetype)
+					)
+				end,
+
+				create("UIFlexItem")({
+					FlexMode = Enum.UIFlexMode.Fill,
+				}),
+			}),
+
+			if props.onInspectKeyword ~= nil
+				then KeywordChip({
+					keywordId = function()
+						return HudHelpers.getBossKeywordId(matchState().upcomingBossArchetype)
+					end,
+					settings = function()
+						return HudHelpers.resolveSettings(props.settings)
+					end,
+					onInspectKeyword = props.onInspectKeyword,
+					layoutOrder = 2,
+					useShortLabel = false,
+					minWidth = 84,
+				})
+				else nil,
 		}),
 
 		create("Frame")({

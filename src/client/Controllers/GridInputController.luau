@@ -155,7 +155,9 @@ local function onInputChanged(input: InputObject, _gameProcessedEvent: boolean):
 	end
 
 	local state = MatchStateController.matchStateAtom()
-	local canDragAvatar = state.tiles[fromTile] == nil and fromTile == state.avatarTileIndex
+	local avatarMoveActive = MatchStateController.avatarMoveModeAtom()
+	local canDragAvatar = avatarMoveActive
+		or (state.tiles[fromTile] == nil and fromTile == state.avatarTileIndex)
 	if state.status ~= "Active" or (state.tiles[fromTile] == nil and not canDragAvatar) then
 		return
 	end
@@ -193,7 +195,8 @@ local function onInputEnded(input: InputObject, _gameProcessedEvent: boolean): (
 	end
 
 	local releasePos = Vector2.new(input.Position.X, input.Position.Y)
-	local releaseTile = raycastActiveTile(releasePos, isDragging)
+	local avatarMoveActive = MatchStateController.avatarMoveModeAtom()
+	local releaseTile = raycastActiveTile(releasePos, isDragging or avatarMoveActive)
 	local fromTile = pressTileIndex
 	local wasDragging = isDragging
 
@@ -204,6 +207,16 @@ local function onInputEnded(input: InputObject, _gameProcessedEvent: boolean): (
 		return
 	end
 
+	-- Explicit Avatar move mode: tap or drag onto any grid tile (occupied or empty) to reposition Avatar
+	if avatarMoveActive then
+		if releaseTile ~= nil then
+			MatchStateController.moveAvatar(releaseTile)
+		else
+			MatchStateController.setAvatarMoveMode(false)
+		end
+		return
+	end
+
 	if wasDragging then
 		if fromTile ~= nil and releaseTile ~= nil and releaseTile ~= fromTile then
 			if state.tiles[fromTile] == nil and fromTile == state.avatarTileIndex then
@@ -211,16 +224,6 @@ local function onInputEnded(input: InputObject, _gameProcessedEvent: boolean): (
 			else
 				MatchStateController.moveOrSwapTile(fromTile, releaseTile)
 			end
-		end
-		return
-	end
-
-	-- Explicit Avatar move mode: tap any grid tile (occupied or empty) to reposition Avatar
-	if MatchStateController.avatarMoveModeAtom() then
-		if releaseTile ~= nil then
-			MatchStateController.moveAvatar(releaseTile)
-		else
-			MatchStateController.setAvatarMoveMode(false)
 		end
 		return
 	end

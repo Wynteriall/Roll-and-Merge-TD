@@ -15,6 +15,7 @@ local Theme = require("@game/ReplicatedStorage/Shared/Devkit/Theme")
 local LobbyHud = require("../UI/LobbyHud")
 local LobbyInteractionController = require("./LobbyInteractionController")
 local SessionController = require("./SessionController")
+local SettingsController = require("./SettingsController")
 
 local HUD_GUI_NAME = "SkyCarrierLobbyHud"
 
@@ -119,10 +120,12 @@ function LobbyHudController.Start(): ()
 
 	local unmount = Vide.mount(function()
 		local interactionState = VideCharm.useAtom(LobbyInteractionController.stateAtom)
+		local settings = VideCharm.useAtom(SettingsController.settingsAtom)
 
 		return LobbyHud({
 			interactionState = interactionState,
 			viewportScale = scaleSource,
+			settings = settings,
 			onToggleStation = LobbyInteractionController.toggleStation,
 			onCloseStation = LobbyInteractionController.closeStation,
 			onStationAction = LobbyInteractionController.triggerStationAction,

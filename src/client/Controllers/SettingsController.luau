@@ -1,6 +1,6 @@
 --!strict
 -- Client-side Player Settings & Accessibility store (Charm atoms) + live Lighting hook
--- + cross-session device-bucket persistence via MatchStateController / Blink.
+-- + cross-session device-bucket persistence directly over Blink.
 
 local Lighting = game:GetService("Lighting")
 local RunService = game:GetService("RunService")
@@ -9,9 +9,9 @@ local UserInputService = game:GetService("UserInputService")
 local Charm = require("@game/ReplicatedStorage/Packages/Charm")
 local Trove = require("@game/ReplicatedStorage/Packages/Trove")
 local StudioBridge = require("@game/ReplicatedStorage/Shared/Devkit/StudioBridge")
+local NetClient = require("@game/ReplicatedStorage/Shared/Generated/Net/Client")
+local NetTypes = require("@game/ReplicatedStorage/Shared/Generated/Net/Types")
 local PlayerSettings = require("@game/ReplicatedStorage/Shared/Modules/PlayerSettings")
-
-local MatchStateController = require("./MatchStateController")
 
 export type PlayerSettingsData = PlayerSettings.PlayerSettingsData
 export type SettingsTab = PlayerSettings.SettingsTab
@@ -64,7 +64,10 @@ local function scheduleSave(nextSettings: PlayerSettingsData): ()
 	local bucket: DeviceBucket = SettingsController.deviceBucketAtom()
 	pendingSaveThread = task.delay(SAVE_DEBOUNCE_SECONDS, function()
 		pendingSaveThread = nil
-		MatchStateController.savePlayerSettings(bucket, nextSettings)
+		NetClient.SavePlayerSettings.Fire({
+			DeviceBucket = bucket,
+			Settings = PlayerSettings.toNetPayload(nextSettings),
+		})
 	end)
 end
 
@@ -144,17 +147,26 @@ function SettingsController.Start(): ()
 	end))
 
 	controllerTrove:Add(
-		MatchStateController.onPlayerSettingsSync:Connect(
-			function(bucket: DeviceBucket, serverSettings: PlayerSettingsData)
-				cancelPendingSave()
-				syncedFromServer = true
-				SettingsController.deviceBucketAtom(bucket)
-				SettingsController.settingsAtom(PlayerSettings.sanitize(serverSettings))
-			end
-		)
+		NetClient.PlayerSettingsSync.On(function(payload: NetTypes.PlayerSettingsSyncPayload)
+			local bucket: DeviceBucket = PlayerSettings.sanitizeDeviceBucket(payload.DeviceBucket)
+			local decoded = PlayerSettings.fromNetPayload(payload.Settings)
+			cancelPendingSave()
+			syncedFromServer = true
+			SettingsController.deviceBucketAtom(bucket)
+			SettingsController.settingsAtom(PlayerSettings.sanitize(decoded))
+		end)
 	)
 
-	MatchStateController.requestProfileSync(SettingsController.deviceBucketAtom())
+	NetClient.RequestProfileSync.Fire({
+		DeviceBucket = SettingsController.deviceBucketAtom(),
+	})
+end
+
+function SettingsController.Destroy(): ()
+	controllerTrove:Clean()
+	cancelPendingSave()
+	syncedFromServer = false
+	started = false
 end
 
 if __STUDIO_DEV__ ~= false and RunService:IsStudio() then

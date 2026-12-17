@@ -32,10 +32,13 @@ A run ends on either of these:
    - The run ends if the countdown reaches 0.
 2. **Chapter Boss timer expires.** Failing a wave 10 Chapter Boss timer ends the run. (A wave 5 Mini-Boss timer is non-lethal.)
 
-## Difficulty Scaling
+## Difficulty Scaling (3-Layer Modular Enemy Engine)
 
-Discrete 50-wave tiers using mechanical escalation instead of endless wave inflation:
+Instead of endless wave inflation or separate side-board objectives (Hard Mode **Side Dungeon** is dropped to keep mobile focus clean on the `6×3` board), all modes share one **3-Layer Modular Enemy Engine**:
 
-- **Normal:** Single-trait Boss Chapters.
-- **Hard:** Adds a secondary macro objective such as a Side Dungeon.
-- **Hell:** Dual-trait Boss Chapters.
+1. **Layer 1 — Lean Core Roster:** `6–8` readable alien bug chassis (built on the 6 locked Enemy Specializations) + `4` Mini-Bosses + `4` Chapter Bosses.
+2. **Layer 2 — Scaling Curves (Math Knobs):** Mode-driven curve multipliers (`HP`, `Shield %`, `Move Speed`, `Spawn Density`, `Boss Timer`) that scale smoothly across early Chapters, high Breach Chapters, Custom Co-op, and future Boss Rush.
+3. **Layer 3 — Composable Modifiers (Mix-and-Match Rules):** Shared gameplay mutators (e.g., *Shielded Waves*, *Combo Elites*, *Dual-Trait Bosses*, *Enrage*, *Fast Spawns*) applied in two ways:
+   - **Co-op (Customizable Grind · `50` Waves):** Players select/stack **Difficulty & Trait Modifiers** before launch to raise Lobby Gold, Charm, and Unit Scroll multipliers (no fixed Side Dungeon).
+   - **Mothership Breach (Solo Main Campaign · `20–30` Waves / `5–7` min):** Curated fixed-difficulty Chapters built from `(Curve + Modifiers + Featured Boss)` with accelerated early Dice/economy pacing so Champions still come online inside shorter, bingeable runs.
+   - **Boss Rush (Future Mode):** Reuses the same Chapter Bosses on an escalating HP/phase curve for damage/clear-speed leaderboards.

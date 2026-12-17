@@ -5,12 +5,12 @@
 local Vide = require("@game/ReplicatedStorage/Packages/Vide")
 local Theme = require("@game/ReplicatedStorage/Shared/Devkit/Theme")
 local GameConfig = require("@game/ReplicatedStorage/Shared/Modules/GameConfig")
-local MatchStateController = require("../Controllers/MatchStateController")
+local MatchViewCodec = require("@game/ReplicatedStorage/Shared/Modules/MatchViewCodec")
 
-type ClientMatchView = MatchStateController.ClientMatchView
+type MatchView = MatchViewCodec.MatchView
 
 export type BountyMissionBarProps = {
-	matchState: () -> ClientMatchView,
+	matchState: () -> MatchView,
 	onTriggerBounty: () -> (),
 }
 
@@ -174,7 +174,7 @@ local function BountyMissionBar(props: BountyMissionBarProps): Frame
 					return if missionsOpen() then Theme.Colors.Accent else Theme.Colors.Surface
 				end,
 				BorderSizePixel = 0,
-				AutoButtonColor = bountyReady,
+				AutoButtonColor = true,
 				Active = true,
 				Font = Theme.Typography.HeadingFont,
 				TextSize = Theme.Typography.CaptionSize,

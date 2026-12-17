@@ -46,8 +46,8 @@ Because Roblox has no client-side `localStorage`, `profile.settings` stores `Pla
 ## 4. Runtime Wiring & Authority
 
 - **Boot Order (`src/server/init.server.luau`):** `ProfileService` initializes **before** `DataService` so `DataService.configure(...)` registers the store name, template, and migration pipeline prior to `ProfileStore.New(...)`.
-- **Match Rewards Crediting (`MatchService` → `ProfileService`):** When a match transitions from `Active` to `Won` or `Lost`, `MatchService` calculates `MatchRewards.calculateRewards(...)` once per session (`rewardsCredited` guard), calls `ProfileService.creditMatchRewards(player, rewards)`, updates `totalMatches` / `totalWins` / `highestWave` / wallet / `profileXp` level rollovers, and pushes `ProfileSummary` over Blink.
-- **Settings Hydration & Save (`MatchStateController` ↔ `SettingsController` ↔ `ProfileService`):** On startup, `SettingsController` resolves the local `DeviceBucket` via `UserInputService`, requests `RequestProfileSync`, hydrates `settingsAtom` without echoing a save back, and debounces local setting edits (`0.25s`) to `SavePlayerSettings` (server-validated & rate-limited).
+- **Match Rewards Crediting (`MatchService` → `ProfileService` → `ProfileController`):** When a match transitions from `Active` to `Won` or `Lost`, `MatchService` calculates `MatchRewards.calculateRewards(...)` once per session (`rewardsCredited` guard), calls `ProfileService.creditMatchRewards(player, rewards)`, updates `totalMatches` / `totalWins` / `highestWave` / wallet / `profileXp` level rollovers, and pushes `ProfileSummary` over Blink to `ProfileController`.
+- **Settings Hydration & Save (`SettingsController` ↔ `ProfileService`):** On startup, `SettingsController` resolves the local `DeviceBucket` via `UserInputService`, requests `RequestProfileSync`, hydrates `settingsAtom` from `PlayerSettingsSync` without echoing a save back, and debounces local setting edits (`0.25s`) to `SavePlayerSettings` (server-validated & rate-limited).
 
 ## Cross-References
 
