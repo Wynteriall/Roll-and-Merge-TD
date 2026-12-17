@@ -40,9 +40,8 @@
 
 - **5. 3D Lobby & Social / Live-Ops** (`P2–P4`)
   `Design: Partial · Code: Built (HQ) · Assets: Placeholder`
-  Sky-Carrier HQ 3D deck, skybox, station interactions, mobile shortcut bar, and solo Lobby ↔ Match launch loop (`LobbyWorldBuilder`, `LobbyService`, `SessionService`) are **Built**; QoL Benefits / Permanent Gem Pass / Tactical Sandbox AFK Patrol are **Locked** (uncoded); Clans and Weekly Events remain Draft.
-  - **Studio migration (2026-12-17)** [Saved lobby protection](../.scratch/lobby-studio-migration/issues/01-protect-saved-lobbies.md), the [editable HQ pilot](../.scratch/lobby-studio-migration/issues/02-make-hq-editable.md), [interaction anchor binding](../.scratch/lobby-studio-migration/issues/03-make-interactions-follow-edits.md), [Git HQ rebuild & audit](../.scratch/lobby-studio-migration/issues/04-rebuild-hq-from-git.md), and [editable sky](../.scratch/lobby-studio-migration/issues/05-make-the-sky-editable.md) are complete. [Ticket 06](../.scratch/lobby-studio-migration/issues/06-switch-to-the-saved-lobby.md) is unblocked and next to switch the default.
-  - **Lobby art** Preserve the [floor study](./design/lobby-and-liveops/lobby-and-spectating.md#lobby-floor-study-and-handoff-2026-12-14) and first twilight pass during conversion. Begin the [larger carrier and new twilight artwork](./design/lobby-and-liveops/lobby-and-spectating.md#carrier-redesign) after the saved lobby passes the release and recovery checks.
+  Sky-Carrier HQ 3D deck, skybox, station interactions, mobile shortcut bar, and solo Lobby ↔ Match launch loop (`LobbyService`, `SessionService`, `LobbyVisualController`) are **Built**; QoL Benefits / Permanent Gem Pass / Tactical Sandbox AFK Patrol are **Locked** (uncoded); Clans and Weekly Events remain Draft.
+  - **Studio migration (2026-12-17 — Complete):** All 6 tickets ([01](../.scratch/lobby-studio-migration/issues/01-protect-saved-lobbies.md)–[06](../.scratch/lobby-studio-migration/issues/06-switch-to-the-saved-lobby.md)) are **done**. The reviewed Studio ship ([SkyCarrierLobby.rbxm](../assets/exports/SkyCarrierLobby.rbxm)) and paired backdrop + lighting ([SkyCarrierBackdrop.rbxm](../assets/exports/SkyCarrierBackdrop.rbxm)) are now the standard HQ in development and stripped release builds, automatic procedural ship/sky generation and destructive rebuild actions are retired, and the [larger carrier and new twilight redesign](./design/lobby-and-liveops/lobby-and-spectating.md#carrier-redesign) is unblocked.
 
 - **6. Out-of-Match Meta & Economy** (`P3`)
   `Design: Partial · Code: None · Assets: None`
@@ -190,10 +189,9 @@
 
 - **3D Sky-Carrier HQ & Mothership Skybox** · `P2 · Vertical Slice`
   `Design: Locked · Code: Built · Assets: Placeholder`
-  Have: Full locked 3-tier layout (`192×184`), Palette A, 15 color-coded modules, procedural 3D carrier and [permanent starry twilight lobby](./design/lobby-and-liveops/lobby-and-spectating.md) with a cratered moon, layered clouds, floating islands and distant fleets (`LobbyLayoutConfig.luau`, `LobbyWorldBuilder.luau`, `Lobby/*`), station interactions (`LobbyService.luau`, `LobbyInteractionController.luau`), hybrid mobile HUD/shortcut/station/launch UI (`LobbyHud.luau` + stories), and 3 lobby unit test suites.
-  Lack: Continuous hull with a distinct bow and stern, warm and cool light on opposing sides, a cloud sea with no visible sun and a larger softly glowing moon. Live Meta/Shop/AFK station wiring and the final Studio `WorldAuditCore` review also remain open.
-  Next: [Migrate HQ to Studio](../.scratch/lobby-studio-migration/spec.md). Preserve the layout and interaction IDs while making the ship and backdrop editable before Play. Verify that a clean build reproduces the saved changes.
-  Ref: [Lobby & Spectating](./design/lobby-and-liveops/lobby-and-spectating.md) · [Original Lobby Build Spec](../.scratch/lobby-sky-carrier/spec.md)
+  Have: Full locked 3-tier layout (`192×184`), Palette A, 15 color-coded modules, reviewed Studio exports ([SkyCarrierLobby.rbxm](../assets/exports/SkyCarrierLobby.rbxm) + [SkyCarrierBackdrop.rbxm](../assets/exports/SkyCarrierBackdrop.rbxm)) assembled by `build-dev` and `build-release`, station interactions (`LobbyService.luau`, `LobbyInteractionController.luau`), hybrid mobile HUD/shortcut/station/launch UI (`LobbyHud.luau` + stories), and fail-loud runtime validation + actual-geometry/anchor unit tests.
+  Lack: [Larger hull and twilight redesign](./design/lobby-and-liveops/lobby-and-spectating.md#carrier-redesign) (continuous hull with distinct bow/stern, warm/cool opposing light, cloud sea with no visible sun, larger softly glowing moon) and live Meta/Shop/AFK station wiring.
+  Ref: [Lobby & Spectating](./design/lobby-and-liveops/lobby-and-spectating.md) · [HQ Authoring & Recovery Guide](./workflows/lobby-hq-authoring.md) · [Studio Migration Spec](../.scratch/lobby-studio-migration/spec.md)
 
 - **QoL Benefits (2x Speed/Rewards), Tactical AFK Patrol & Quests** · `P3 · Soft Launch`
   `Design: Locked · Code: None · Assets: None`

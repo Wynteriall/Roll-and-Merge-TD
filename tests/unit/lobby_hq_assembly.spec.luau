@@ -4,8 +4,11 @@ local fs = require("@lune/fs")
 local roblox = require("@lune/roblox")
 local frktest = require("../vendor/frktest/frktest")
 local HQ = require("../../scripts/lobby/HQAssembly")
+local Backdrop = require("../../scripts/lobby/Backdrop")
 local WorldAuditCore = require("../../src/shared/Devkit/WorldAuditCore")
 local Catalog = require("../../src/shared/Modules/LobbyInteractionCatalog")
+local Layout = require("../../src/shared/Modules/LobbyLayoutConfig")
+local LobbyWorldSelection = require("../../src/server/LobbyWorldSelection")
 
 local test = frktest.test
 local check = frktest.assert.check
@@ -191,5 +194,186 @@ test.suite("Lobby HQ assembly & export", function()
 		local okInstall, errInstall = pcall(HQ.install, place2, raw)
 		check.is_false(okInstall)
 		check.is_true(tostring(errInstall):find("Edit mode", 1, true) ~= nil, tostring(errInstall))
+	end)
+
+	test.case(
+		"validates actual exported ship geometry, stairs, spawn clearance, and anchor bounds",
+		function()
+			local ship = loadShip()
+			local anchors = LobbyWorldSelection.resolveInteractions(ship, Layout, Catalog)
+
+			-- 1. Actual deck slab AABB matches 192x184 footprint and tier elevations
+			local minX, maxX = math.huge, -math.huge
+			local minZ, maxZ = math.huge, -math.huge
+			local slabsByTier: { [string]: { any } } = { base = {}, mid = {}, top = {} }
+			for _, slab in ipairs(Layout.DECK_SLABS) do
+				local tierGroup = (ship :: any).DeckTiers[slab.tier]
+				local part = tierGroup:FindFirstChild(slab.id)
+				check.not_nil(part)
+				local pos = part.CFrame.Position
+				local half = part.Size * 0.5
+				minX = math.min(minX, pos.X - half.X)
+				maxX = math.max(maxX, pos.X + half.X)
+				minZ = math.min(minZ, pos.Z - half.Z)
+				maxZ = math.max(maxZ, pos.Z + half.Z)
+				local topY = pos.Y + half.Y
+				check.is_true(
+					math.abs(topY - Layout.TIERS[slab.tier]) < 0.05,
+					string.format(
+						"%s topY=%.2f expected=%.2f",
+						slab.id,
+						topY,
+						Layout.TIERS[slab.tier]
+					)
+				)
+				for _, other in ipairs(slabsByTier[slab.tier]) do
+					local oPos = other.CFrame.Position
+					local oHalf = other.Size * 0.5
+					local separated = math.abs(pos.X - oPos.X) >= (half.X + oHalf.X - 0.01)
+						or math.abs(pos.Z - oPos.Z) >= (half.Z + oHalf.Z - 0.01)
+					check.is_true(
+						separated,
+						"Overlapping deck slabs: " .. slab.id .. " & " .. other.Name
+					)
+				end
+				table.insert(slabsByTier[slab.tier], part)
+			end
+			check.is_true(math.abs(minX - Layout.FOOTPRINT.minX) < 0.05)
+			check.is_true(math.abs(maxX - Layout.FOOTPRINT.maxX) < 0.05)
+			check.is_true(math.abs(minZ - Layout.FOOTPRINT.minZ) < 0.05)
+			check.is_true(math.abs(maxZ - Layout.FOOTPRINT.maxZ) < 0.05)
+
+			-- 2. All 7 staircases have collidable steps spanning tier heights with step rise <= 1 stud
+			for _, stair in ipairs(Layout.STAIRS) do
+				local stairModel = (ship :: any).Stairs:FindFirstChild(stair.id)
+				check.not_nil(stairModel)
+				local minStepY, maxStepY = math.huge, -math.huge
+				local collidableSteps = 0
+				for _, item in ipairs(stairModel:GetDescendants()) do
+					if item:IsA("BasePart") and item.CanCollide then
+						collidableSteps += 1
+						local topY = item.CFrame.Position.Y + item.Size.Y * 0.5
+						minStepY = math.min(minStepY, topY)
+						maxStepY = math.max(maxStepY, topY)
+					end
+				end
+				check.is_true(collidableSteps >= stair.steps, "Missing steps in " .. stair.id)
+				local expectedSpan = Layout.TIERS[stair.fromTier] - Layout.TIERS[stair.toTier]
+				check.is_true(
+					maxStepY - minStepY >= expectedSpan - 1.5,
+					"Short stair span in " .. stair.id
+				)
+			end
+
+			-- 3. HQSpawnLocation sits on top tier and has unobstructed arrival clearance
+			local spawn = anchors.spawn
+			local spawnTopY = spawn.CFrame.Position.Y + spawn.Size.Y * 0.5
+			check.is_true(spawnTopY >= Layout.TIERS.top, "HQSpawnLocation below top tier")
+			local arrivalPos = LobbyWorldSelection.arrivalFrame(spawn, 3.5).Position
+			for _, desc in ipairs(ship:GetDescendants()) do
+				if desc:IsA("BasePart") and desc ~= spawn and desc.CanCollide then
+					local rel = desc.CFrame:PointToObjectSpace(arrivalPos)
+					local h = desc.Size * 0.5
+					local inside = math.abs(rel.X) < h.X
+						and math.abs(rel.Y) < h.Y
+						and math.abs(rel.Z) < h.Z
+					check.is_false(
+						inside,
+						"Collidable part obstructs spawn arrival: " .. desc:GetFullName()
+					)
+				end
+			end
+
+			-- 4. Launch triggers, visuals, and station prompts align with actual module geometry
+			local function moduleBounds(modInst: Instance): (any, any)
+				local lo = roblox.Vector3.new(math.huge, math.huge, math.huge)
+				local hi = roblox.Vector3.new(-math.huge, -math.huge, -math.huge)
+				for _, desc in ipairs(modInst:GetDescendants()) do
+					if desc:IsA("BasePart") then
+						local p = desc.CFrame.Position
+						local hs = desc.Size * 0.5
+						lo = roblox.Vector3.new(
+							math.min(lo.X, p.X - hs.X),
+							math.min(lo.Y, p.Y - hs.Y),
+							math.min(lo.Z, p.Z - hs.Z)
+						)
+						hi = roblox.Vector3.new(
+							math.max(hi.X, p.X + hs.X),
+							math.max(hi.Y, p.Y + hs.Y),
+							math.max(hi.Z, p.Z + hs.Z)
+						)
+					end
+				end
+				return lo, hi
+			end
+
+			for _, pad in ipairs(Catalog.LAUNCH_PADS) do
+				local trigger = anchors.pads[pad.padId]
+				local modInst = (ship :: any).Modules:FindFirstChild(pad.moduleId)
+				local lo, hi = moduleBounds(modInst)
+				local tp = trigger.CFrame.Position
+				check.is_true(
+					tp.X >= lo.X - 1 and tp.X <= hi.X + 1 and tp.Z >= lo.Z - 1 and tp.Z <= hi.Z + 1,
+					"Trigger outside module geometry: " .. pad.padId
+				)
+				for _, piece in ipairs(anchors.visuals[pad.padId]) do
+					check.is_true(
+						(piece.CFrame.Position - tp).Magnitude <= 20,
+						"Launch visual too far from trigger: " .. piece:GetFullName()
+					)
+				end
+			end
+
+			for stationId, prompt in pairs(anchors.prompts) do
+				local anchor = prompt.Parent :: any
+				local modInst = (ship :: any).Modules:FindFirstChild(stationId)
+				local modSpec = Layout.getModuleById(stationId) :: any
+				local lo, hi = moduleBounds(modInst)
+				local center = (lo + hi) * 0.5
+				local ap = anchor.CFrame.Position
+				check.is_true(
+					(ap - center).Magnitude <= 25,
+					"Station prompt anchor far from module geometry: " .. stationId
+				)
+				check.is_true(
+					ap.Y >= Layout.TIERS[modSpec.tier] and ap.Y <= Layout.TIERS[modSpec.tier] + 8,
+					"Station prompt anchor unreachable height: " .. stationId
+				)
+			end
+		end
+	)
+
+	test.case("assembles Backdrop + Lighting + Ship together and passes WorldAuditCore", function()
+		local place = roblox.Instance.new("DataModel")
+		Backdrop.install(place, fs.readFile("assets/exports/SkyCarrierBackdrop.rbxm"))
+		HQ.install(place, loadExportBytes())
+
+		local reopened = roblox.deserializePlace(roblox.serializePlace(place))
+		Backdrop.validatePlace(reopened)
+		local ship = HQ.validatePlace(reopened)
+		local shipParts = 0
+		for _, d in ipairs(ship:GetDescendants()) do
+			if d:IsA("BasePart") then
+				shipParts += 1
+			end
+		end
+		local backdropParts = 0
+		for _, d in
+			ipairs((reopened:GetService("Workspace") :: any).SkyCarrierBackdrop:GetDescendants())
+		do
+			if d:IsA("BasePart") then
+				backdropParts += 1
+			end
+		end
+		check.equal(shipParts, 1082)
+		check.equal(backdropParts, 217)
+
+		local report = WorldAuditCore.runAudit(
+			reopened:GetService("Workspace"),
+			reopened:GetService("Lighting"),
+			reopened:GetService("MaterialService")
+		)
+		check.equal(report.overallVerdict, "PASS")
+		check.is_true(report.prioritizeLightingQuality)
 	end)
 end)

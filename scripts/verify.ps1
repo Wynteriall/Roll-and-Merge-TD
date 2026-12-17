@@ -198,9 +198,12 @@ try {
     $StepCount++
     Invoke-GateCli -Step 'audit-hotloops' -Exe 'lune' -Arguments @('run', 'scripts/perf/audit_hotloops.luau')
 
-    # 11. Reviewed HQ export catalog validation
+    # 11. Reviewed HQ & backdrop export catalog validation
     $StepCount++
     Invoke-GateCli -Step 'hq-validate' -Exe 'lune' -Arguments @('run', 'scripts/lobby/hq', 'validate', 'assets/exports/SkyCarrierLobby.rbxm')
+
+    $StepCount++
+    Invoke-GateCli -Step 'sky-validate' -Exe 'lune' -Arguments @('run', 'scripts/lobby/sky', 'validate', 'assets/exports/SkyCarrierBackdrop.rbxm')
 
     # 12. Offline .rbxl/.rbxm World Audit (requires at least one target)
     $StepCount++

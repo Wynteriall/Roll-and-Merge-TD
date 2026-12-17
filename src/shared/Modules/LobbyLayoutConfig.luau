@@ -205,6 +205,8 @@ end
 local LobbyLayoutConfig = {}
 
 LobbyLayoutConfig.SERVER_FOLDER_NAME = "SkyCarrierLobby"
+LobbyLayoutConfig.CLIENT_FOLDER_NAME = "SkyCarrierClientVisuals"
+LobbyLayoutConfig.MODULES_FOLDER_NAME = "Modules"
 
 LobbyLayoutConfig.FOOTPRINT = table.freeze({
 	width = 192,

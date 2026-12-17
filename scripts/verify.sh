@@ -170,9 +170,12 @@ run_gate_cli "lune-tests" lune run tests/unit/run.luau
 STEP_COUNT=$((STEP_COUNT + 1))
 run_gate_cli "audit-hotloops" lune run scripts/perf/audit_hotloops.luau
 
-# 11. Reviewed HQ export catalog validation
+# 11. Reviewed HQ & backdrop export catalog validation
 STEP_COUNT=$((STEP_COUNT + 1))
 run_gate_cli "hq-validate" lune run scripts/lobby/hq validate assets/exports/SkyCarrierLobby.rbxm
+
+STEP_COUNT=$((STEP_COUNT + 1))
+run_gate_cli "sky-validate" lune run scripts/lobby/sky validate assets/exports/SkyCarrierBackdrop.rbxm
 
 # 12. Offline .rbxl/.rbxm World Audit (requires at least one target)
 STEP_COUNT=$((STEP_COUNT + 1))

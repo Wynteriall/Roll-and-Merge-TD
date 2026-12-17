@@ -150,50 +150,52 @@ local function child(parent, className, name)
 end
 
 local function savedHQ(world)
-	local root = child(world, "Folder", "SkyCarrierLobby")
+	local root = child(world, "Model", "SkyCarrierLobby")
+	child(child(root, "Model", "Hull"), "Part", "HullKeel")
 	for _, group in ipairs({ "Railings", "HoverThrusters", "ArrivalFraming" }) do
 		child(child(root, "Folder", group), "Part", "Trim")
 	end
 	local stairs = child(root, "Folder", "Stairs")
 	for _, stair in ipairs(Layout.STAIRS) do
-		child(child(stairs, "Folder", stair.id), "Part", "Step_01")
+		child(child(stairs, "Model", stair.id), "Part", "Step_01")
 	end
 	local decks = child(root, "Folder", "DeckTiers")
+	local tiers = {
+		base = child(decks, "Model", "base"),
+		mid = child(decks, "Model", "mid"),
+		top = child(decks, "Model", "top"),
+	}
 	for _, slab in ipairs(Layout.DECK_SLABS) do
-		child(decks, "Part", slab.id)
+		child(tiers[slab.tier], "Part", slab.id)
 	end
 	local modules = child(root, "Folder", "Modules")
 	for _, spec in ipairs(Layout.MODULES) do
 		child(child(modules, "Model", spec.id), "Part", "Marker")
 	end
-	local spawn = child(root.ArrivalFraming, "SpawnLocation", "HQSpawnLocation")
+	local spawn = child(modules.hq_spawn, "SpawnLocation", "HQSpawnLocation")
 	spawn.Enabled = true
 	spawn.Anchored = true
 	return root
 end
 
 test.suite("Sky-Carrier world selection", function()
-	test.case(
-		"only permits rebuilding the exact runtime root and refuses mixed ownership",
-		function()
-			local world = roblox.Instance.new("Folder")
-			local owned = savedHQ(world)
-			check.equal(LobbyWorldSelection.findSaved(world, Layout, owned), nil)
-			local saved = owned:Clone()
-			saved.Parent = world
-			local ok = pcall(LobbyWorldSelection.findSaved, world, Layout, owned)
-			check.is_false(ok)
-			check.equal(#world:GetChildren(), 2)
-			owned.Parent = nil
-			check.equal(LobbyWorldSelection.findSaved(world, Layout, owned), saved)
-		end
-	)
-
 	local function expectRejection(world, message)
 		local ok, problem = pcall(LobbyWorldSelection.findSaved, world, Layout)
 		check.is_false(ok)
 		check.is_true(string.find(tostring(problem), message, 1, true) ~= nil, tostring(problem))
 	end
+
+	test.case(
+		"fails loudly with recovery guidance when Workspace.SkyCarrierLobby is missing",
+		function()
+			local world = roblox.Instance.new("Folder")
+			child(world, "Part", "Baseplate")
+			child(world, "SpawnLocation", "SpawnLocation")
+			expectRejection(world, "SkyCarrierLobby")
+			expectRejection(world, "build-dev")
+			check.equal(#world:GetChildren(), 2)
+		end
+	)
 
 	test.case("selects the same marked HQ repeatedly", function()
 		local world = roblox.Instance.new("Folder")
@@ -240,15 +242,21 @@ test.suite("Sky-Carrier world selection", function()
 				end,
 			},
 			{
+				expectedMessage = "Hull",
+				mutate = function(root)
+					root.Hull:Destroy()
+				end,
+			},
+			{
 				expectedMessage = "CoreMainDeck",
 				mutate = function(root)
-					root.DeckTiers.CoreMainDeck:Destroy()
+					root.DeckTiers.base.CoreMainDeck:Destroy()
 				end,
 			},
 			{
 				expectedMessage = "HQSpawnLocation",
 				mutate = function(root)
-					root.ArrivalFraming.HQSpawnLocation.Enabled = false
+					root.Modules.hq_spawn.HQSpawnLocation.Enabled = false
 				end,
 			},
 			{
@@ -271,24 +279,16 @@ test.suite("Sky-Carrier world selection", function()
 	test.case("rejects a name collision without replacing the object", function()
 		local world = roblox.Instance.new("Folder")
 		local part = child(world, "Part", "SkyCarrierLobby")
-		expectRejection(world, "Folder or Model")
+		expectRejection(world, "Model")
 		check.equal(part.Parent, world)
 	end)
 
 	test.case("reports duplicate roots before inspecting or replacing either", function()
 		local world = roblox.Instance.new("Folder")
-		local first = child(world, "Folder", "SkyCarrierLobby")
+		local first = child(world, "Model", "SkyCarrierLobby")
 		local second = child(world, "Model", "SkyCarrierLobby")
 		expectRejection(world, "duplicate")
 		check.equal(first.Parent, world)
 		check.equal(second.Parent, world)
-	end)
-
-	test.case("allows generation when only unrelated scenery exists", function()
-		local world = roblox.Instance.new("Folder")
-		child(world, "Part", "Baseplate")
-		child(world, "SpawnLocation", "SpawnLocation")
-		check.equal(LobbyWorldSelection.findSaved(world, Layout), nil)
-		check.equal(#world:GetChildren(), 2)
 	end)
 end)

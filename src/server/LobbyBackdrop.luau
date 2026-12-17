@@ -2,11 +2,19 @@
 -- Shared by the offline exporter and the server before it stages the Studio preview.
 local LobbyBackdrop = {}
 
+local function checkCond(condition: boolean, message: string): ()
+	if not condition then
+		error(message, 0)
+	end
+end
+
 local function unique(parent: Instance, name: string): Instance?
 	local found: Instance? = nil
 	for _, child in parent:GetChildren() do
 		if child.Name == name then
-			assert(not found, "Duplicate " .. name .. " under " .. parent.Name)
+			if found ~= nil then
+				error("Duplicate " .. name .. " under " .. parent.Name, 0)
+			end
 			found = child
 		end
 	end
@@ -15,16 +23,18 @@ end
 
 local function required(parent: Instance, name: string, class: string): Instance
 	local child = unique(parent, name)
-	assert(child and child:IsA(class), "Missing or invalid " .. parent.Name .. "." .. name)
+	if not (child and child:IsA(class)) then
+		error("Missing or invalid " .. parent.Name .. "." .. name, 0)
+	end
 	return child
 end
 
-function LobbyBackdrop.check(root: Instance, lighting: Instance)
-	assert(
+function LobbyBackdrop.check(root: Instance, lighting: Instance): ()
+	checkCond(
 		root.Archivable and root:IsA("Folder") and root.Name == "SkyCarrierBackdrop",
 		"Expected SkyCarrierBackdrop folder"
 	)
-	assert(lighting:IsA("Lighting"), "Expected the saved Lighting service")
+	checkCond(lighting:IsA("Lighting"), "Expected the saved Lighting service")
 	for _, class in { "Sky", "Atmosphere", "BloomEffect" } do
 		local count = 0
 		for _, child in lighting:GetChildren() do
@@ -32,19 +42,19 @@ function LobbyBackdrop.check(root: Instance, lighting: Instance)
 				count += 1
 			end
 		end
-		assert(count == 1, "Expected one " .. class .. " in Lighting")
+		checkCond(count == 1, "Expected one " .. class .. " in Lighting")
 	end
 	local containers: { Instance } = { root, lighting }
 	for _, container in containers do
 		for _, child in container:GetDescendants() do
-			assert(
+			checkCond(
 				child.Archivable
 					and not child:IsA("LuaSourceContainer")
 					and child.Name ~= "SkyPreviewHelpers",
 				"Unexpected content in sky export: " .. child.Name
 			)
 			if child:IsA("BasePart") then
-				assert(
+				checkCond(
 					child.Anchored
 						and not child.CanCollide
 						and not child.CanQuery
@@ -57,14 +67,17 @@ function LobbyBackdrop.check(root: Instance, lighting: Instance)
 	required(required(root, "Mothership", "Model"), "CentralKeel", "BasePart")
 	for _, name in { "SunsetSun", "BrightMoon" } do
 		local canvas = required(required(root, name, "BasePart"), "BillboardGui", "BillboardGui")
-		assert(canvas:FindFirstChildOfClass("Frame"), "Restore artwork in " .. name)
+		checkCond(canvas:FindFirstChildOfClass("Frame") ~= nil, "Restore artwork in " .. name)
 	end
 	local horizon = required(root, "Horizon", "Folder")
 	local groups: { [string]: number } = { Outpost = 4, Carrier = 2, Scout = 5 }
 	for prefix, amount in groups do
 		for i = 1, amount do
 			local model = required(horizon, prefix .. i, "Model")
-			assert(model:IsA("Model") and model.PrimaryPart, "Missing pivot: " .. model.Name)
+			checkCond(
+				model:IsA("Model") and model.PrimaryPart ~= nil,
+				"Missing pivot: " .. model.Name
+			)
 		end
 	end
 	local clouds = required(root, "CloudSea", "Folder")
@@ -75,27 +88,34 @@ function LobbyBackdrop.check(root: Instance, lighting: Instance)
 	for _, bank in clouds:GetChildren() do
 		if bank.Name == "Cirrus" then
 			local canvas = required(bank, "BillboardGui", "BillboardGui")
-			assert(canvas:FindFirstChildOfClass("ImageLabel"), "Missing cirrus artwork")
+			checkCond(canvas:FindFirstChildOfClass("ImageLabel") ~= nil, "Missing cirrus artwork")
 			cirrus += 1
 		elseif bank:IsA("Model") then
-			assert(
-				bank.PrimaryPart
+			checkCond(
+				bank.PrimaryPart ~= nil
 					and type(bank:GetAttribute("DriftPhase")) == "number"
 					and type(bank:GetAttribute("DriftSpeed")) == "number",
 				"Invalid cloud bank: " .. bank.Name
 			)
 		end
 	end
-	assert(cirrus > 0, "Restore the cirrus layer")
+	checkCond(cirrus > 0, "Restore the cirrus layer")
 end
 
 -- The client root exists only during Play. Never treat it as a source.
 function LobbyBackdrop.findPreview(world: Instance, storage: Instance): Instance?
-	assert(
-		not storage:FindFirstChild("SkyCarrierBackdrop"),
+	checkCond(
+		storage:FindFirstChild("SkyCarrierBackdrop") == nil,
 		"Unexpected backdrop in ReplicatedStorage"
 	)
-	assert(not world:FindFirstChild("SkyCarrierClientVisuals"), "Remove the saved runtime sky")
+	checkCond(
+		world:FindFirstChild("SkyCarrierClientVisuals") == nil,
+		"Remove the saved runtime sky"
+	)
+	checkCond(
+		world:FindFirstChild("SkyPreviewHelpers") == nil,
+		"Remove retired SkyPreviewHelpers from Workspace"
+	)
 	return unique(world, "SkyCarrierBackdrop")
 end
 
@@ -103,16 +123,16 @@ end
 function LobbyBackdrop.stage(place: DataModel): string
 	local world = place:GetService("Workspace")
 	local storage = place:GetService("ReplicatedStorage")
-	local helpers = unique(world, "SkyPreviewHelpers")
 	local preview = LobbyBackdrop.findPreview(world, storage)
-	if preview then
-		LobbyBackdrop.check(preview, place:GetService("Lighting"))
-		preview.Parent = storage
+	if preview == nil then
+		error(
+			"Missing Workspace.SkyCarrierBackdrop. Open a fresh place with scripts/build-dev.ps1 (or scripts/build-dev.sh) or restore assets/exports/SkyCarrierBackdrop.rbxm from Git.",
+			0
+		)
 	end
-	if helpers then
-		helpers.Parent = place:GetService("ServerStorage")
-	end
-	return if preview then "Authored" else "Generated"
+	LobbyBackdrop.check(preview, place:GetService("Lighting"))
+	preview.Parent = storage
+	return "Authored"
 end
 
 return table.freeze(LobbyBackdrop)

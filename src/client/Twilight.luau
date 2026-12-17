@@ -1,12 +1,12 @@
 --!strict
--- Authored HQ uses Lighting as saved. Temporary presets borrow its effects
+-- Authored HQ uses Lighting as saved. Temporary match presets borrow its effects
 -- and restore the exact instances when the owning Trove cleans up.
 local Lighting = game:GetService("Lighting")
 local LobbyLayoutConfig = require("@game/ReplicatedStorage/Shared/Modules/LobbyLayoutConfig")
 
 local Twilight = {}
 
-local function apply(lobby: boolean): () -> ()
+function Twilight.applyMatch(): () -> ()
 	local timeOfDay = Lighting.TimeOfDay
 	local latitude = Lighting.GeographicLatitude
 	local brightness = Lighting.Brightness
@@ -23,7 +23,7 @@ local function apply(lobby: boolean): () -> ()
 		end
 	end
 
-	local cfg = if lobby then LobbyLayoutConfig.DUSK else LobbyLayoutConfig.LIGHTING
+	local cfg = LobbyLayoutConfig.LIGHTING
 	Lighting.ClockTime = cfg.clockTime
 	Lighting.GeographicLatitude = cfg.geographicLatitude
 	Lighting.Brightness = cfg.brightness
@@ -48,27 +48,16 @@ local function apply(lobby: boolean): () -> ()
 	bloom.Threshold = cfg.bloomThreshold
 	bloom.Parent = Lighting
 
-	local effect: Instance
-	if lobby then
-		local sky = Instance.new("Sky")
-		sky.SunAngularSize = 0
-		sky.MoonAngularSize = 0
-		sky.CelestialBodiesShown = true
-		sky.StarCount = LobbyLayoutConfig.SKYBOX.starCount
-		effect = sky
-	else
-		local cc = Instance.new("ColorCorrectionEffect")
-		cc.Name = "MatchArenaColorCorrection"
-		cc.Brightness = 0.02
-		cc.Contrast = 0.08
-		cc.Saturation = 0.1
-		cc.TintColor = Color3.fromRGB(244, 248, 255)
-		effect = cc
-	end
-	effect.Parent = Lighting
+	local cc = Instance.new("ColorCorrectionEffect")
+	cc.Name = "MatchArenaColorCorrection"
+	cc.Brightness = 0.02
+	cc.Contrast = 0.08
+	cc.Saturation = 0.1
+	cc.TintColor = Color3.fromRGB(244, 248, 255)
+	cc.Parent = Lighting
 
 	return function()
-		effect:Destroy()
+		cc:Destroy()
 		bloom:Destroy()
 		atmosphere:Destroy()
 		Lighting.TimeOfDay = timeOfDay
@@ -83,14 +72,6 @@ local function apply(lobby: boolean): () -> ()
 			child.Parent = Lighting
 		end
 	end
-end
-
-function Twilight.applyMatch(): () -> ()
-	return apply(false)
-end
-
-function Twilight.applyGeneratedLobby(): () -> ()
-	return apply(true)
 end
 
 return table.freeze(Twilight)

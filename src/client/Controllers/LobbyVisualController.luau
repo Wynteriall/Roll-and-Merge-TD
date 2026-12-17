@@ -1,6 +1,6 @@
 --!strict
--- Client-local Sky-Carrier visuals (Mothership, Sunset Sun, Bright Moon, Cloud Sea),
--- Twilight Lighting, entry Spawn Photo framing, and PerfBudget benchmark station registration.
+-- Client-local Sky-Carrier backdrop view, Twilight Lighting isolation,
+-- entry Spawn Photo framing, and PerfBudget benchmark station registration.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Players = game:GetService("Players")
@@ -14,12 +14,16 @@ local PerfMonitor = require("@game/ReplicatedStorage/Shared/Devkit/PerfMonitor")
 local StudioBridge = require("@game/ReplicatedStorage/Shared/Devkit/StudioBridge")
 local LobbyLayoutConfig = require("@game/ReplicatedStorage/Shared/Modules/LobbyLayoutConfig")
 local LobbyStationCatalog = require("@game/ReplicatedStorage/Shared/Modules/LobbyStationCatalog")
-local LobbyWorldBuilder = require("@game/ReplicatedStorage/Shared/Modules/LobbyWorldBuilder")
 
 local Twilight = require("../Twilight")
 local SessionController = require("./SessionController")
 
-type CloudDrifter = LobbyWorldBuilder.CloudDrifter
+type CloudDrifter = {
+	target: Model,
+	origin: CFrame,
+	phase: number,
+	speedMul: number,
+}
 
 local LobbyVisualController = {}
 
@@ -141,32 +145,40 @@ local function mountBackdrop(): ()
 		ReplicatedStorage:GetAttributeChangedSignal("BackdropSource"):Wait()
 	end
 	local source = ReplicatedStorage:GetAttribute("BackdropSource")
-	if source == "Authored" then
-		local template = ReplicatedStorage:WaitForChild("SkyCarrierBackdrop")
-		assert(template:IsA("Folder"), "Missing backdrop folder")
-		local root = template:Clone()
-		controllerTrove:Add(root)
-		root.Name = LobbyWorldBuilder.CLIENT_FOLDER_NAME
-		visualsFolder = root
-		local clouds = assert(root:FindFirstChild("CloudSea"), "Incomplete sky template")
-		for _, bank in clouds:GetChildren() do
-			if bank:IsA("Model") then
-				table.insert(cloudDrifters, {
-					target = bank,
-					origin = bank:GetPivot(),
-					phase = bank:GetAttribute("DriftPhase"),
-					speedMul = bank:GetAttribute("DriftSpeed"),
-				})
-			end
-		end
-	elseif source == "Generated" then
-		local built = LobbyWorldBuilder.buildClientVisuals(Workspace, controllerTrove)
-		visualsFolder = built.root
-		cloudDrifters = built.cloudDrifters
-	else
+	if source ~= "Authored" then
 		warn("Lobby sky unavailable. Check the server backdrop validation.")
 		return
 	end
+
+	local template = ReplicatedStorage:WaitForChild("SkyCarrierBackdrop")
+	if not template:IsA("Folder") then
+		error("Missing SkyCarrierBackdrop folder in ReplicatedStorage", 0)
+	end
+	local root = template:Clone()
+	controllerTrove:Add(root)
+	root.Name = LobbyLayoutConfig.CLIENT_FOLDER_NAME
+	visualsFolder = root
+
+	local clouds = root:FindFirstChild("CloudSea")
+	if clouds == nil then
+		error("Incomplete sky template: missing CloudSea", 0)
+	end
+	for _, bank in clouds:GetChildren() do
+		if bank:IsA("Model") then
+			local phase = bank:GetAttribute("DriftPhase")
+			local speedMul = bank:GetAttribute("DriftSpeed")
+			if type(phase) ~= "number" or type(speedMul) ~= "number" then
+				error("Invalid cloud drift attributes on " .. bank.Name, 0)
+			end
+			table.insert(cloudDrifters, {
+				target = bank,
+				origin = bank:GetPivot(),
+				phase = phase,
+				speedMul = speedMul,
+			})
+		end
+	end
+
 	driftElapsed = 0
 	registerBenchmarkStations()
 
@@ -201,7 +213,7 @@ local function mountBackdrop(): ()
 		end)
 	)
 
-	-- Own both presets here so they can never borrow one another's effects.
+	-- Own match lighting override here so returning to Lobby restores the exact authored Lighting.
 	local lightingTrove = controllerTrove:Extend()
 	local function applySessionMode(
 		session: SessionController.ClientSessionView,
@@ -219,9 +231,6 @@ local function mountBackdrop(): ()
 			return
 		end
 
-		if source == "Generated" then
-			lightingTrove:Add(Twilight.applyGeneratedLobby())
-		end
 		if visualsFolder ~= nil and visualsFolder.Parent ~= Workspace then
 			visualsFolder.Parent = Workspace
 		end

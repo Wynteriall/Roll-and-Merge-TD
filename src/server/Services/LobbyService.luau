@@ -12,7 +12,6 @@ local StudioBridge = require("@game/ReplicatedStorage/Shared/Devkit/StudioBridge
 local LobbyInteractionCatalog =
 	require("@game/ReplicatedStorage/Shared/Modules/LobbyInteractionCatalog")
 local LobbyLayoutConfig = require("@game/ReplicatedStorage/Shared/Modules/LobbyLayoutConfig")
-local LobbyWorldBuilder = require("@game/ReplicatedStorage/Shared/Modules/LobbyWorldBuilder")
 local LobbyWorldSelection = require("../LobbyWorldSelection")
 
 export type LaunchCallback = (player: Player, padId: string) -> ()
@@ -24,7 +23,6 @@ local playerTroves: { [Player]: any } = {}
 local initialized = false
 local started = false
 local worldRoot: Instance? = nil
-local generatedWorld: Folder? = nil
 local sessionService: any = nil
 local launchSignal = LemonSignal.new()
 
@@ -150,21 +148,10 @@ local function onPlayerAdded(player: Player): ()
 	end
 end
 
-local function buildWorld(): boolean
-	local saved = LobbyWorldSelection.findSaved(Workspace, LobbyLayoutConfig, generatedWorld)
-	local root = saved or LobbyWorldBuilder.buildServerWorld()
+local function bindSavedWorld(): boolean
+	local root = LobbyWorldSelection.findSaved(Workspace, LobbyLayoutConfig)
 	local index =
 		LobbyWorldSelection.resolveInteractions(root, LobbyLayoutConfig, LobbyInteractionCatalog)
-	if generatedWorld ~= nil then
-		serviceTrove:Remove(generatedWorld)
-		generatedWorld = nil
-	end
-
-	if root:IsA("Folder") and not saved then
-		serviceTrove:Add(root)
-		generatedWorld = root
-		root.Parent = Workspace
-	end
 	worldRoot = root
 	anchors = index
 	publishBindings(index)
@@ -228,7 +215,7 @@ function LobbyService.Init(registry: { [string]: any }): ()
 		StudioBridge.expose("LobbyService", {
 			getSummary = function()
 				local modulesFolder = if worldRoot ~= nil
-					then worldRoot:FindFirstChild(LobbyWorldBuilder.MODULES_FOLDER_NAME)
+					then worldRoot:FindFirstChild(LobbyLayoutConfig.MODULES_FOLDER_NAME)
 					else nil
 				return {
 					started = started,
@@ -239,8 +226,6 @@ function LobbyService.Init(registry: { [string]: any }): ()
 			getInteractableSummary = function()
 				return LobbyService.getInteractableSummary()
 			end,
-			rebuildWorld = buildWorld,
-			rebuildGreybox = buildWorld,
 		})
 	end
 end
@@ -249,11 +234,10 @@ function LobbyService.Start(): ()
 	if started then
 		return
 	end
-	assert(
-		not ReplicatedStorage:FindFirstChild(LobbyInteractionCatalog.BINDINGS_FOLDER_NAME),
-		"Remove the conflicting LobbyBindings folder before starting HQ"
-	)
-	buildWorld()
+	if ReplicatedStorage:FindFirstChild(LobbyInteractionCatalog.BINDINGS_FOLDER_NAME) ~= nil then
+		error("Remove the conflicting LobbyBindings folder before starting HQ", 0)
+	end
+	bindSavedWorld()
 	started = true
 
 	serviceTrove:Connect(Players.PlayerAdded, onPlayerAdded)
@@ -270,7 +254,6 @@ function LobbyService.Destroy(): ()
 	table.clear(playerTroves)
 	launchSignal:DisconnectAll()
 	worldRoot = nil
-	generatedWorld = nil
 	started = false
 end
 

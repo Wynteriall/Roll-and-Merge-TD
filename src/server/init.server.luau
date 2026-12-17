@@ -6,9 +6,14 @@ local LobbyBackdrop = require("@self/LobbyBackdrop")
 
 local ok, source = pcall(LobbyBackdrop.stage, game)
 if not ok then
-	warn("Invalid lobby sky. Restore the paired export: " .. tostring(source))
+	ReplicatedStorage:SetAttribute("BackdropSource", "Invalid")
+	error(
+		"Invalid or missing lobby sky backdrop. Rebuild with scripts/build-dev.ps1 (or scripts/build-dev.sh) or restore assets/exports/SkyCarrierBackdrop.rbxm from Git: "
+			.. tostring(source),
+		0
+	)
 end
-ReplicatedStorage:SetAttribute("BackdropSource", if ok then source else "Invalid")
+ReplicatedStorage:SetAttribute("BackdropSource", source)
 
 local StudioBridge = require("@game/ReplicatedStorage/Shared/Devkit/StudioBridge")
 if __STUDIO_DEV__ ~= false and RunService:IsStudio() then
