@@ -14,6 +14,7 @@ local MatchTypes = require("./MatchTypes")
 local MatchViewCodec = require("./MatchViewCodec")
 
 type ActionResult = MatchTypes.ActionResult
+type BoardLayoutId = MatchTypes.BoardLayoutId
 type BossArchetype = MatchTypes.BossArchetype
 type ClassId = MatchTypes.ClassId
 type CombatStepResult = MatchTypes.CombatStepResult
@@ -42,6 +43,7 @@ export type SessionConfig = {
 	telemetrySyncInterval: number?,
 	enemyCurve: EnemyScalingCurve?,
 	activeModifiers: EnemyModifierConfig?,
+	boardLayout: BoardLayoutId?,
 }
 
 export type MatchCommand =
@@ -177,9 +179,10 @@ function MatchSession.create(config: SessionConfig?): Session
 	local activeModifiers: EnemyModifierConfig? = if config ~= nil
 		then config.activeModifiers
 		else nil
+	local boardLayout: BoardLayoutId? = if config ~= nil then config.boardLayout else nil
 
 	return {
-		_state = MatchLogic.createInitialState(classId, enemyCurve, activeModifiers),
+		_state = MatchLogic.createInitialState(classId, enemyCurve, activeModifiers, boardLayout),
 		_rng = rng,
 		_doubleRewards = doubleRewards,
 		_snapshotSyncInterval = snapshotInterval,
@@ -211,7 +214,8 @@ function MatchSession.dispatch(session: Session, command: MatchCommand): Dispatc
 		session._state = MatchLogic.createInitialState(
 			cmd.classId,
 			session._enemyCurve,
-			session._activeModifiers
+			session._activeModifiers,
+			state.boardLayout
 		)
 		session._snapshotAccum = 0
 		session._enemyAccum = 0

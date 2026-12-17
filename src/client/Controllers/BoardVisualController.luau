@@ -492,6 +492,9 @@ local function refreshBoardAndIndicators(): ()
 	refreshCombatPalette(settings)
 	local perfMode = settings.stackVisuals == "SingleCompact"
 	local origin = activeOrigin
+	local layout: MatchTypes.BoardLayoutId = if state.boardLayout == "SoloSingleGrid"
+		then "SoloSingleGrid"
+		else "CoopSplitLane"
 
 	for tileIdx = 1, GameConfig.GRID_SIZE do
 		local slot = unitSlots[tileIdx]
@@ -500,7 +503,7 @@ local function refreshBoardAndIndicators(): ()
 			if tile ~= nil and tile.count > 0 then
 				local unitId: UnitId = tile.unitId
 				local def = GameConfig.getUnitDef(unitId)
-				local pos = TrackGeometry.getTilePosition("Active", tileIdx)
+				local pos = TrackGeometry.getTilePosition("Active", tileIdx, layout)
 				local tileWorldPos = origin + Vector3.new(pos.x, pos.y + 0.2, pos.z)
 				local isDragging = draggingFrom == tileIdx
 
@@ -560,7 +563,7 @@ local function refreshBoardAndIndicators(): ()
 	local highlightIdx = if draggingFrom ~= nil then draggingFrom else selectedTile
 	if selPart ~= nil then
 		if highlightIdx ~= nil then
-			local pos = TrackGeometry.getTilePosition("Active", highlightIdx)
+			local pos = TrackGeometry.getTilePosition("Active", highlightIdx, layout)
 			selPart.CFrame = CFrame.new(origin + Vector3.new(pos.x, pos.y + 0.24, pos.z))
 		else
 			selPart.CFrame = HIDDEN_CFRAME
@@ -575,7 +578,7 @@ local function refreshBoardAndIndicators(): ()
 		if showRing and rangeTileIdx ~= nil and tile ~= nil then
 			local unitId: UnitId = tile.unitId
 			local def = GameConfig.getUnitDef(unitId)
-			local pos = TrackGeometry.getTilePosition("Active", rangeTileIdx)
+			local pos = TrackGeometry.getTilePosition("Active", rangeTileIdx, layout)
 			local rangeBonus = if state.avatarTileIndex == rangeTileIdx
 				then GameConfig.getClassDef(state.avatarClassId).rangeBonus
 				else 0
@@ -591,7 +594,7 @@ local function refreshBoardAndIndicators(): ()
 	local dragPart = dragTargetHighlight
 	if dragPart ~= nil then
 		if draggingFrom ~= nil and hoveredTarget ~= nil and hoveredTarget ~= draggingFrom then
-			local pos = TrackGeometry.getTilePosition("Active", hoveredTarget)
+			local pos = TrackGeometry.getTilePosition("Active", hoveredTarget, layout)
 			dragPart.CFrame = CFrame.new(origin + Vector3.new(pos.x, pos.y + 0.28, pos.z))
 		else
 			dragPart.CFrame = HIDDEN_CFRAME
@@ -603,7 +606,7 @@ local function refreshBoardAndIndicators(): ()
 	if avBody ~= nil and avRing ~= nil then
 		local avIdx = state.avatarTileIndex
 		if avIdx >= 1 and avIdx <= GameConfig.GRID_SIZE then
-			local avPos = TrackGeometry.getTilePosition("Active", avIdx)
+			local avPos = TrackGeometry.getTilePosition("Active", avIdx, layout)
 			local classDef = GameConfig.getClassDef(state.avatarClassId)
 			local classColor = toColor3(classDef.accentColor)
 			avBody.Color = classColor
@@ -635,7 +638,7 @@ local function refreshBoardAndIndicators(): ()
 				if mode == 0 then
 					dPart.CFrame = HIDDEN_CFRAME
 				else
-					local pos = TrackGeometry.getTilePosition("Active", tileIdx)
+					local pos = TrackGeometry.getTilePosition("Active", tileIdx, layout)
 					dPart.Color = if mode == 3
 						then EnemyVisualConfig.TELEGRAPH_COLOR
 						elseif mode == 2 then EnemyVisualConfig.SILENCE_COLOR
@@ -693,13 +696,16 @@ local function spawnShotBeam(shot: ClientShotEvent): ()
 	end
 
 	local origin = activeOrigin
-	local tilePos = TrackGeometry.getTilePosition("Active", shot.tileIndex)
 	local now = os.clock()
 	local state = MatchStateController.matchStateAtom()
+	local layout: MatchTypes.BoardLayoutId = if state.boardLayout == "SoloSingleGrid"
+		then "SoloSingleGrid"
+		else "CoopSplitLane"
+	local tilePos = TrackGeometry.getTilePosition("Active", shot.tileIndex, layout)
 	local extrap = if state.status == "Active"
 		then math.min(now - enemy.receivedAt, MAX_EXTRAPOLATION_SECONDS)
 		else 0
-	local sx, sz = TrackGeometry.sampleTrackXZYaw(enemy.distance + extrap * enemy.speed)
+	local sx, sz = TrackGeometry.sampleTrackXZYaw(enemy.distance + extrap * enemy.speed, layout)
 
 	local fromVec = origin + Vector3.new(tilePos.x, tilePos.y + 1.8, tilePos.z)
 	local toVec = origin + Vector3.new(sx, TrackGeometry.TRACK_Y + 1.2, sz)
@@ -769,6 +775,10 @@ local function onRenderStepped(_dt: number): ()
 	local enemyCount = math.min(#enemies, #enemyPool)
 	local origin = activeOrigin
 	local shapeBadges = settings.shapeBadges
+	local rawLayout = MatchStateController.matchStateAtom().boardLayout
+	local layout: MatchTypes.BoardLayoutId = if rawLayout == "SoloSingleGrid"
+		then "SoloSingleGrid"
+		else "CoopSplitLane"
 
 	for i = 1, enemyCount do
 		local enemy = enemies[i]
@@ -782,8 +792,10 @@ local function onRenderStepped(_dt: number): ()
 				bit32.band(enemy.debuffMask, MatchTypes.DebuffFlags.CHILL) ~= 0
 			then CHILL_EXTRAP_SPEED_FACTOR
 			else 1.0
-		local sx, sz, syaw =
-			TrackGeometry.sampleTrackXZYaw(enemy.distance + extrap * enemy.speed * speedFactor)
+		local sx, sz, syaw = TrackGeometry.sampleTrackXZYaw(
+			enemy.distance + extrap * enemy.speed * speedFactor,
+			layout
+		)
 
 		local preset = EnemyVisualConfig.getPreset(enemy.archetype)
 		if

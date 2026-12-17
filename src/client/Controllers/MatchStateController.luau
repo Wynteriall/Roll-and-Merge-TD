@@ -57,7 +57,8 @@ local MatchStateController = {}
 local controllerTrove = Trove.new()
 local started = false
 
-MatchStateController.matchStateAtom = Charm.atom(MatchViewCodec.createDefaultView())
+local defaultMatchView: MatchView = MatchViewCodec.createDefaultView()
+MatchStateController.matchStateAtom = Charm.atom(defaultMatchView)
 MatchStateController.telemetryAtom =
 	Charm.atom(CombatTelemetry.createEmptySnapshot("FullMatch", "Mine"))
 MatchStateController.selectedTileAtom = Charm.atom(nil :: number?)

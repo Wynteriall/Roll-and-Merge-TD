@@ -9,6 +9,7 @@ local EnemyFactory = require("../../src/shared/Modules/MatchInternal/EnemyFactor
 local MatchLogic = require("../../src/shared/Modules/MatchLogic")
 local MatchSession = require("../../src/shared/Modules/MatchSession")
 local MatchTypes = require("../../src/shared/Modules/MatchTypes")
+local TrackGeometry = require("../../src/shared/Modules/TrackGeometry")
 
 local test = frktest.test
 local check = frktest.assert.check
@@ -155,13 +156,24 @@ test.suite("CombatTelemetry", function()
 			placeUnit(state, 13, "C5_Relay", 1, 1)
 			placeUnit(state, 9, "R4_Capacitor", 1, 6)
 
-			-- Spawn a shielded boss directly along the front bottom straight
+			-- Spawn a shielded boss on the track nearest to C3_Collector (tile 16, Short range)
+			local collectorPos = TrackGeometry.getTilePosition("Active", 16, state.boardLayout)
+			local bossDist = 0
+			local bestDistSq = math.huge
+			for d = 0, math.floor(TrackGeometry.getLoopLength(state.boardLayout)), 1 do
+				local p = TrackGeometry.sampleTrackPosition(d, state.boardLayout)
+				local dSq = (p.x - collectorPos.x) ^ 2 + (p.z - collectorPos.z) ^ 2
+				if dSq < bestDistSq then
+					bestDistSq = dSq
+					bossDist = d
+				end
+			end
 			local boss = EnemyFactory.spawnEnemy(state, {
 				enemyId = "MOB_Aegis",
 				hp = 5000,
 				shield = 1000,
 				baseSpeed = 0,
-				totalDistanceTraveled = 82,
+				totalDistanceTraveled = bossDist,
 				killGold = 10,
 				isBoss = true,
 				isMiniBoss = true,

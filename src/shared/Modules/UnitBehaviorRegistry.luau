@@ -376,7 +376,8 @@ local function applyAuraScopeSurge(
 				otherIdx,
 				scope,
 				radiusTiles,
-				ctx.def.range
+				ctx.def.range,
+				state.boardLayout
 			)
 		then
 			local otherTile = state.tiles[otherIdx]
@@ -448,7 +449,8 @@ local function grantAuraScopeEnergy(
 				otherIdx,
 				scope,
 				radiusTiles,
-				ctx.def.range
+				ctx.def.range,
+				state.boardLayout
 			)
 		then
 			local tile = state.tiles[otherIdx]

@@ -6,6 +6,7 @@ local EnemyModifiers = require("./EnemyModifiers")
 local GameConfig = require("./GameConfig")
 local MatchUtil = require("./MatchInternal/MatchUtil")
 local MatchTypes = require("./MatchTypes")
+local TrackGeometry = require("./TrackGeometry")
 local UnitCatalog = require("./UnitCatalog")
 
 type Rarity = MatchTypes.Rarity
@@ -198,12 +199,16 @@ end
 function MatchLogic.createInitialState(
 	classId: MatchTypes.ClassId?,
 	enemyCurve: MatchTypes.EnemyScalingCurve?,
-	activeModifiers: MatchTypes.EnemyModifierConfig?
+	activeModifiers: MatchTypes.EnemyModifierConfig?,
+	boardLayout: MatchTypes.BoardLayoutId?
 ): MatchState
 	local tiles: { [number]: TileState? } = {}
 	local resolvedClass: MatchTypes.ClassId = if classId ~= nil
 		then classId
 		else "Tactician" :: MatchTypes.ClassId
+	local resolvedLayout: MatchTypes.BoardLayoutId = if boardLayout ~= nil
+		then boardLayout
+		else TrackGeometry.getDefaultLayout()
 	local classDef = GameConfig.getClassDef(resolvedClass)
 	local resolvedCurve: MatchTypes.EnemyScalingCurve = if enemyCurve ~= nil
 		then table.clone(enemyCurve)
@@ -220,6 +225,7 @@ function MatchLogic.createInitialState(
 		else "None"
 
 	return {
+		boardLayout = resolvedLayout,
 		status = "Active",
 		endReason = "None",
 		wave = 0,

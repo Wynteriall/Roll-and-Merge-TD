@@ -11,6 +11,7 @@ local Trove = require("@game/ReplicatedStorage/Packages/Trove")
 local PerfUtil = require("@game/ReplicatedStorage/Shared/Devkit/PerfUtil")
 local StudioBridge = require("@game/ReplicatedStorage/Shared/Devkit/StudioBridge")
 local GameConfig = require("@game/ReplicatedStorage/Shared/Modules/GameConfig")
+local MatchTypes = require("@game/ReplicatedStorage/Shared/Modules/MatchTypes")
 local TrackGeometry = require("@game/ReplicatedStorage/Shared/Modules/TrackGeometry")
 
 local ArenaController = require("./ArenaController")
@@ -72,8 +73,12 @@ local function raycastActiveTile(screenPosition: Vector2, allowMagneticSnap: boo
 			local relZ = hit.Z - origin.Z
 			local bestTile: number? = nil
 			local bestDistSq = MAGNETIC_SNAP_MAX_DIST_SQ
+			local rawLayout = MatchStateController.matchStateAtom().boardLayout
+			local layout: MatchTypes.BoardLayoutId = if rawLayout == "SoloSingleGrid"
+				then "SoloSingleGrid"
+				else "CoopSplitLane"
 			for tileIdx = 1, GameConfig.GRID_SIZE do
-				local tp = TrackGeometry.getTilePosition("Active", tileIdx)
+				local tp = TrackGeometry.getTilePosition("Active", tileIdx, layout)
 				local dx = relX - tp.x
 				local dz = relZ - tp.z
 				local dSq = dx * dx + dz * dz

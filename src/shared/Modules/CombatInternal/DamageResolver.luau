@@ -180,7 +180,8 @@ local function getEnemyXZ(
 	enemyX: { number }?,
 	enemyZ: { number }?,
 	enemyPosCount: number?,
-	enemyIdx: number?
+	enemyIdx: number?,
+	boardLayout: MatchTypes.BoardLayoutId?
 ): (number, number)
 	if enemyX ~= nil and enemyZ ~= nil and enemyIdx ~= nil and enemyIdx >= 1 then
 		local count = if enemyPosCount ~= nil then enemyPosCount else #enemyX
@@ -188,7 +189,7 @@ local function getEnemyXZ(
 			return enemyX[enemyIdx], enemyZ[enemyIdx]
 		end
 	end
-	return TrackGeometry.sampleTrackXZ(enemy.totalDistanceTraveled)
+	return TrackGeometry.sampleTrackXZ(enemy.totalDistanceTraveled, boardLayout)
 end
 
 local function awardContractPayout(
@@ -252,7 +253,8 @@ local function spreadBurnOnDeath(
 	local napalmLevel = debuffs.napalmDeathLevel
 	local napalmDamage = debuffs.napalmDeathDamage
 
-	local originX, originZ = getEnemyXZ(dyingEnemy, enemyX, enemyZ, enemyPosCount, dyingIdx)
+	local originX, originZ =
+		getEnemyXZ(dyingEnemy, enemyX, enemyZ, enemyPosCount, dyingIdx, state.boardLayout)
 	local spreadRadius = if burnPopRadius > 0 then burnPopRadius else GameConfig.BURN_SPREAD_RADIUS
 	local radiusSq = spreadRadius * spreadRadius
 
@@ -262,7 +264,7 @@ local function spreadBurnOnDeath(
 	for i = 1, #state.enemies do
 		local other = state.enemies[i]
 		if other ~= dyingEnemy and other.hp > 0 then
-			local ox, oz = getEnemyXZ(other, enemyX, enemyZ, enemyPosCount, i)
+			local ox, oz = getEnemyXZ(other, enemyX, enemyZ, enemyPosCount, i, state.boardLayout)
 			local dx = ox - originX
 			local dz = oz - originZ
 			if (dx * dx + dz * dz) <= radiusSq then
@@ -331,7 +333,8 @@ local function spreadBurnOnDeath(
 		for i = 1, #state.enemies do
 			local other = state.enemies[i]
 			if other ~= dyingEnemy and other.hp > 0 then
-				local ox, oz = getEnemyXZ(other, enemyX, enemyZ, enemyPosCount, i)
+				local ox, oz =
+					getEnemyXZ(other, enemyX, enemyZ, enemyPosCount, i, state.boardLayout)
 				local dx = ox - originX
 				local dz = oz - originZ
 				if (dx * dx + dz * dz) <= napalmRadiusSq then
@@ -466,13 +469,27 @@ function DamageResolver.resolveFreezeShatter(req: FreezeShatterRequest): number
 
 	-- AoE Shatter splash + Lv 6 chain-Chill spread (L6_Zero)
 	if shatterRadius > 0 then
-		local ox, oz = getEnemyXZ(enemy, req.enemyX, req.enemyZ, req.enemyPosCount, req.enemyIdx)
+		local ox, oz = getEnemyXZ(
+			enemy,
+			req.enemyX,
+			req.enemyZ,
+			req.enemyPosCount,
+			req.enemyIdx,
+			req.state.boardLayout
+		)
 		local radiusSq = shatterRadius * shatterRadius
 		local enemies = req.state.enemies
 		for i = 1, #enemies do
 			local other = enemies[i]
 			if other ~= enemy and other.hp > 0 then
-				local ex, ez = getEnemyXZ(other, req.enemyX, req.enemyZ, req.enemyPosCount, i)
+				local ex, ez = getEnemyXZ(
+					other,
+					req.enemyX,
+					req.enemyZ,
+					req.enemyPosCount,
+					i,
+					req.state.boardLayout
+				)
 				local dx = ex - ox
 				local dz = ez - oz
 				if (dx * dx + dz * dz) <= radiusSq then
@@ -734,8 +751,14 @@ function DamageResolver.applyDamage(ctx: DamageContext): (number, boolean)
 
 		-- Broker BountyZone bonus Gold/Dice on kill inside zone
 		if #state.trackZones > 0 then
-			local ex, ez =
-				getEnemyXZ(enemy, ctx.enemyX, ctx.enemyZ, ctx.enemyPosCount, ctx.enemyIdx)
+			local ex, ez = getEnemyXZ(
+				enemy,
+				ctx.enemyX,
+				ctx.enemyZ,
+				ctx.enemyPosCount,
+				ctx.enemyIdx,
+				state.boardLayout
+			)
 			for zIdx = 1, #state.trackZones do
 				local zone = state.trackZones[zIdx]
 				if zone.kind == "BountyZone" and zone.remaining > 0 then

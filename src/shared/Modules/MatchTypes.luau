@@ -145,6 +145,7 @@ export type PostBossDraftState = {
 }
 
 export type BoardSide = "Active" | "Dormant"
+export type BoardLayoutId = "SoloSingleGrid" | "CoopSplitLane"
 
 export type TelemetryWindowId = "CurrentWave" | "CurrentBoss" | "FullMatch"
 export type TelemetryRoleTab = "Damage" | "BossShield" | "SupportControl" | "EconomyUtility"
@@ -522,6 +523,7 @@ export type CombatStepResult = {
 }
 
 export type MatchState = {
+	boardLayout: BoardLayoutId,
 	status: MatchStatus,
 	endReason: MatchEndReason,
 	wave: number,

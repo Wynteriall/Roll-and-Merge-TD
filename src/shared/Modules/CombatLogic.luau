@@ -109,7 +109,8 @@ local function recomputeBoardAuras(state: MatchState): ()
 								dstIdx,
 								scope,
 								cfg.radiusTiles,
-								def.range
+								def.range,
+								state.boardLayout
 							)
 						then
 							local dst = state.tileAuras[dstIdx]
@@ -286,7 +287,7 @@ function CombatLogic.step(state: MatchState, dt: number, rng: RngFn?): CombatSte
 			local empAuraBonus = if def.damageType == "EMP" then aura.empDamageBonus else 0
 			local upgradeMult = GameConfig.getDamageMultiplierForRarity(def.rarity, state.upgrades)
 			local baseDamage = def.damage * upgradeMult * (1 + attackBonus + empAuraBonus)
-			local tileX, tileZ = TrackGeometry.getTileXZ("Active", tileIdx)
+			local tileX, tileZ = TrackGeometry.getTileXZ("Active", tileIdx, state.boardLayout)
 			local effectiveRange = def.range + aura.rangeBonus
 			local rangeSq = effectiveRange * effectiveRange
 
@@ -324,7 +325,8 @@ function CombatLogic.step(state: MatchState, dt: number, rng: RngFn?): CombatSte
 							if not positionsSampled or liveEnemyCount > sampledCount then
 								for i = sampledCount + 1, liveEnemyCount do
 									local ex, ez = TrackGeometry.sampleTrackXZ(
-										state.enemies[i].totalDistanceTraveled
+										state.enemies[i].totalDistanceTraveled,
+										state.boardLayout
 									)
 									scratchPostX[i] = ex
 									scratchPostZ[i] = ez

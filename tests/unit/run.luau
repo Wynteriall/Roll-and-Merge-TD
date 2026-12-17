@@ -8,6 +8,7 @@ consoleReporter.init()
 
 require("./perf_core.spec")
 require("./world_audit.spec")
+require("./track_geometry.spec")
 require("./unit_catalog.spec")
 require("./launch_defenders.spec")
 require("./session_logic.spec")

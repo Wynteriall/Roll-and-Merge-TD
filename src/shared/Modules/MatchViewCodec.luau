@@ -7,7 +7,9 @@ local EnemyCatalog = require("./EnemyCatalog")
 local GameConfig = require("./GameConfig")
 local MatchLogic = require("./MatchLogic")
 local MatchTypes = require("./MatchTypes")
+local TrackGeometry = require("./TrackGeometry")
 
+export type BoardLayoutId = MatchTypes.BoardLayoutId
 type BossArchetype = MatchTypes.BossArchetype
 type ClassId = MatchTypes.ClassId
 type MatchEndReason = MatchTypes.MatchEndReason
@@ -84,6 +86,7 @@ export type MatchSnapshot = {
 
 -- Structurally compatible with MatchTypes.MatchReadView (uses TileView without UnitInstanceState arrays).
 export type MatchView = {
+	boardLayout: BoardLayoutId,
 	synced: boolean,
 	status: MatchStatus,
 	endReason: MatchEndReason,
@@ -126,6 +129,7 @@ export type MatchView = {
 }
 
 export type MatchViewOverrides = {
+	boardLayout: BoardLayoutId?,
 	synced: boolean?,
 	status: MatchStatus?,
 	endReason: MatchEndReason?,
@@ -320,7 +324,10 @@ function MatchViewCodec.encodeSnapshot(state: MatchState): MatchSnapshot
 	}
 end
 
-function MatchViewCodec.decodeSnapshot(payload: MatchSnapshot): MatchView
+function MatchViewCodec.decodeSnapshot(
+	payload: MatchSnapshot,
+	boardLayout: BoardLayoutId?
+): MatchView
 	local tiles: { [number]: TileView? } = {}
 	for i = 1, #payload.Tiles do
 		local entry = payload.Tiles[i]
@@ -352,6 +359,7 @@ function MatchViewCodec.decodeSnapshot(payload: MatchSnapshot): MatchView
 	end
 
 	return {
+		boardLayout = if boardLayout ~= nil then boardLayout else TrackGeometry.getDefaultLayout(),
 		synced = true,
 		status = payload.Status,
 		endReason = payload.EndReason,
@@ -401,6 +409,7 @@ end
 
 function MatchViewCodec.createDefaultView(): MatchView
 	return {
+		boardLayout = TrackGeometry.getDefaultLayout(),
 		synced = false,
 		status = "Active",
 		endReason = "None",
@@ -494,6 +503,9 @@ function MatchViewCodec.createMockView(overrides: MatchViewOverrides?): MatchVie
 	}
 
 	if overrides ~= nil then
+		if overrides.boardLayout ~= nil then
+			view.boardLayout = overrides.boardLayout
+		end
 		if overrides.synced ~= nil then
 			view.synced = overrides.synced
 		end

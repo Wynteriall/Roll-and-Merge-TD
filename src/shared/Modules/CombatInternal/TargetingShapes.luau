@@ -44,14 +44,15 @@ function TargetingShapes.isTileInAuraScope(
 	dstIdx: number,
 	scope: AuraScope,
 	radiusTiles: number,
-	defRange: number
+	defRange: number,
+	boardLayout: MatchTypes.BoardLayoutId?
 ): boolean
 	if scope == "OwnBoard" then
 		return true
 	end
 	if scope == "InRange" then
-		local sx, sz = TrackGeometry.getTileXZ("Active", srcIdx)
-		local dx, dz = TrackGeometry.getTileXZ("Active", dstIdx)
+		local sx, sz = TrackGeometry.getTileXZ("Active", srcIdx, boardLayout)
+		local dx, dz = TrackGeometry.getTileXZ("Active", dstIdx, boardLayout)
 		local maxStuds = math.min(defRange, GameConfig.AURA_IN_RANGE_MAX_STUDS)
 		local ddx = sx - dx
 		local ddz = sz - dz

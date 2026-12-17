@@ -344,7 +344,8 @@ function DebuffEngine.tickEnemies(
 	local prePosCount = 0
 	if needPrePositions then
 		for i = 1, preCount do
-			local x, z = TrackGeometry.sampleTrackXZ(enemies[i].totalDistanceTraveled)
+			local x, z =
+				TrackGeometry.sampleTrackXZ(enemies[i].totalDistanceTraveled, state.boardLayout)
 			scratchPreX[i] = x
 			scratchPreZ[i] = z
 		end
@@ -901,8 +902,10 @@ function DebuffEngine.tickEnemies(
 									activePulses < GameConfig.JAMMER_MAX_CONCURRENT_PULSES
 									and budget > 0
 								then
-									local ex, ez =
-										TrackGeometry.sampleTrackXZ(enemy.totalDistanceTraveled)
+									local ex, ez = TrackGeometry.sampleTrackXZ(
+										enemy.totalDistanceTraveled,
+										state.boardLayout
+									)
 									table.clear(scratchFrontRowTiles)
 									table.clear(scratchFrontRowDistSq)
 									for tIdx = 1, GameConfig.GRID_SIZE do
@@ -915,8 +918,11 @@ function DebuffEngine.tickEnemies(
 												and (state.tileCleanseImmunity[tIdx] or 0) <= 0
 												and bit32.band(telegraphedMask, bit) == 0
 											then
-												local tx, tz =
-													TrackGeometry.getTileXZ("Active", tIdx)
+												local tx, tz = TrackGeometry.getTileXZ(
+													"Active",
+													tIdx,
+													state.boardLayout
+												)
 												local dx = tx - ex
 												local dz = tz - ez
 												table.insert(scratchFrontRowTiles, tIdx)

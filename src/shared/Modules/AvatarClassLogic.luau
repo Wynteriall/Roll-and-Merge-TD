@@ -17,14 +17,17 @@ type TelemetrySourceId = MatchTypes.TelemetrySourceId
 
 local AvatarClassLogic = {}
 
-local function findNearestTrackPointToTile(tileIdx: number): (number, number)
-	local tilePos = TrackGeometry.getTilePosition("Active", tileIdx)
-	local loopLen = TrackGeometry.getLoopLength()
+local function findNearestTrackPointToTile(
+	tileIdx: number,
+	boardLayout: MatchTypes.BoardLayoutId?
+): (number, number)
+	local tilePos = TrackGeometry.getTilePosition("Active", tileIdx, boardLayout)
+	local loopLen = TrackGeometry.getLoopLength(boardLayout)
 	local bestX = tilePos.x
 	local bestZ = tilePos.z
 	local bestDistSq = math.huge
 	for d = 0, math.floor(loopLen), 2 do
-		local p = TrackGeometry.sampleTrackPosition(d)
+		local p = TrackGeometry.sampleTrackPosition(d, boardLayout)
 		local dx = p.x - tilePos.x
 		local dz = p.z - tilePos.z
 		local dSq = dx * dx + dz * dz
@@ -192,7 +195,7 @@ function AvatarClassLogic.castActiveSkill(state: MatchState): ActionResult
 		end
 	else
 		-- Broker: drop a BountyZone on the track nearest to the Avatar's tile
-		local zx, zz = findNearestTrackPointToTile(state.avatarTileIndex)
+		local zx, zz = findNearestTrackPointToTile(state.avatarTileIndex, state.boardLayout)
 		table.insert(state.trackZones, {
 			id = state.nextZoneId,
 			kind = "BountyZone",
