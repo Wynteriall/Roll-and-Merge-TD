@@ -140,7 +140,7 @@ local function trackBinding(inst: Instance): ()
 			end)
 		end
 	end
-	trove:Connect(inst.Changed, refresh)
+	trove:Connect(inst:GetPropertyChangedSignal("Value"), refresh)
 	refresh()
 end
 

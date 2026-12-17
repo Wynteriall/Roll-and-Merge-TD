@@ -29,6 +29,7 @@ local started = false
 local visualsFolder: Folder? = nil
 local cloudDrifters: { CloudDrifter } = {}
 local driftElapsed = 0
+local alignGen = 0
 
 local function registerBenchmarkStations(): ()
 	for _, station in ipairs(LobbyLayoutConfig.BENCHMARK_STATIONS) do
@@ -47,30 +48,65 @@ local function registerBenchmarkStations(): ()
 end
 
 local function alignEntryCamera(character: Model): ()
+	alignGen += 1
+	local gen = alignGen
 	local rootPart = character:WaitForChild("HumanoidRootPart", 5)
-	if rootPart == nil or not rootPart:IsA("BasePart") then
+	if rootPart == nil or not rootPart:IsA("BasePart") or gen ~= alignGen then
 		return
 	end
-	-- Let Roblox initialize its follow camera before setting the opening angle once.
+	local function isStale(): boolean
+		return gen ~= alignGen
+			or character.Parent == nil
+			or SessionController.sessionAtom().mode ~= "Lobby"
+	end
+	local function applyCamera(): ()
+		if isStale() then
+			return
+		end
+		local spawn = Players.LocalPlayer.RespawnLocation
+		if spawn == nil then
+			return
+		end
+		local camera = Workspace.CurrentCamera
+		if camera == nil then
+			return
+		end
+		camera.CameraType = Enum.CameraType.Custom
+		local frame = spawn.CFrame
+		local pos = frame.Position + frame.UpVector * (spawn.Size.Y / 2 + 3)
+		camera.Focus = CFrame.new(pos)
+		camera.CFrame = CFrame.lookAt(
+			pos - frame.LookVector * 12 + Vector3.yAxis * 4,
+			pos + frame.LookVector * 120 + Vector3.yAxis * 3
+		)
+	end
+	-- Wait two PreRender frames so PlayerModule.CameraModule finishes frame-1 initialization.
 	controllerTrove:Add(
 		RunService.PreRender:Once(PerfMonitor.wrapNoArg("LobbyEntryCamera", function()
-			if character.Parent == nil or SessionController.sessionAtom().mode ~= "Lobby" then
+			if isStale() then
 				return
 			end
-			local camera = Workspace.CurrentCamera
-			if camera == nil then
-				return
-			end
-			camera.CameraType = Enum.CameraType.Custom
-			local spawn = Players.LocalPlayer.RespawnLocation
-			local frame = if spawn then spawn.CFrame else rootPart.CFrame
-			local pos = if spawn then frame.Position + Vector3.yAxis * 3 else rootPart.Position
-			camera.CFrame = CFrame.lookAt(
-				pos - frame.LookVector * 12 + Vector3.yAxis * 4,
-				pos + frame.LookVector * 120 + Vector3.yAxis * 3
+			controllerTrove:Add(
+				RunService.PreRender:Once(PerfMonitor.wrapNoArg("LobbyEntryCamera", applyCamera))
 			)
 		end))
 	)
+	controllerTrove:Add(task.delay(0.3, function()
+		if isStale() then
+			return
+		end
+		local spawn = Players.LocalPlayer.RespawnLocation
+		local camera = Workspace.CurrentCamera
+		if
+			spawn ~= nil
+			and camera ~= nil
+			and camera.CFrame.LookVector:Dot(spawn.CFrame.LookVector) < 0.7
+		then
+			controllerTrove:Add(
+				RunService.PreRender:Once(PerfMonitor.wrapNoArg("LobbyEntryCamera", applyCamera))
+			)
+		end
+	end))
 end
 
 function LobbyVisualController.Init(_registry: { [string]: any }): ()
@@ -211,6 +247,15 @@ local function mountBackdrop(): ()
 		if localPlayer.Character ~= nil and SessionController.sessionAtom().mode == "Lobby" then
 			alignEntryCamera(localPlayer.Character)
 		end
+		controllerTrove:Connect(localPlayer:GetPropertyChangedSignal("RespawnLocation"), function()
+			if
+				localPlayer.RespawnLocation ~= nil
+				and localPlayer.Character ~= nil
+				and SessionController.sessionAtom().mode == "Lobby"
+			then
+				alignEntryCamera(localPlayer.Character)
+			end
+		end)
 	end
 end
 
@@ -228,6 +273,7 @@ function LobbyVisualController.Destroy(): ()
 	visualsFolder = nil
 	cloudDrifters = {}
 	driftElapsed = 0
+	alignGen = 0
 	started = false
 end
 
