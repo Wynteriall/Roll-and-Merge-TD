@@ -198,9 +198,13 @@ try {
     $StepCount++
     Invoke-GateCli -Step 'audit-hotloops' -Exe 'lune' -Arguments @('run', 'scripts/perf/audit_hotloops.luau')
 
-    # 11. Offline .rbxl/.rbxm World Audit (runs automatically if snapshots exist)
+    # 11. Reviewed HQ export catalog validation
     $StepCount++
-    Invoke-GateCli -Step 'audit-rbxl' -Exe 'lune' -Arguments @('run', 'scripts/perf/audit_rbxl.luau')
+    Invoke-GateCli -Step 'hq-validate' -Exe 'lune' -Arguments @('run', 'scripts/lobby/hq', 'validate', 'assets/exports/SkyCarrierLobby.rbxm')
+
+    # 12. Offline .rbxl/.rbxm World Audit (requires at least one target)
+    $StepCount++
+    Invoke-GateCli -Step 'audit-rbxl' -Exe 'lune' -Arguments @('run', 'scripts/perf/audit_rbxl.luau', '--require-targets')
 
     $Stopwatch.Stop()
     Write-Host "PASS: $StepCount verify checks green ($($Stopwatch.ElapsedMilliseconds) ms)." -ForegroundColor Green

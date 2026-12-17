@@ -170,9 +170,13 @@ run_gate_cli "lune-tests" lune run tests/unit/run.luau
 STEP_COUNT=$((STEP_COUNT + 1))
 run_gate_cli "audit-hotloops" lune run scripts/perf/audit_hotloops.luau
 
-# 11. Offline .rbxl/.rbxm World Audit (runs automatically if snapshots exist)
+# 11. Reviewed HQ export catalog validation
 STEP_COUNT=$((STEP_COUNT + 1))
-run_gate_cli "audit-rbxl" lune run scripts/perf/audit_rbxl.luau
+run_gate_cli "hq-validate" lune run scripts/lobby/hq validate assets/exports/SkyCarrierLobby.rbxm
+
+# 12. Offline .rbxl/.rbxm World Audit (requires at least one target)
+STEP_COUNT=$((STEP_COUNT + 1))
+run_gate_cli "audit-rbxl" lune run scripts/perf/audit_rbxl.luau --require-targets
 
 END_MS="$(python3 -c 'import time; print(int(time.time()*1000))')"
 ELAPSED_MS=$((END_MS - START_MS))

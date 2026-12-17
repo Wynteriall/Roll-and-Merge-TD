@@ -21,18 +21,27 @@ local function collectSnapshots(dir: string, out: { string }): ()
 	end
 end
 
+local requireTargets = false
 local targets: { string } = {}
-if #process.args > 0 then
-	for _, arg in ipairs(process.args) do
+for _, arg in ipairs(process.args) do
+	if arg == "--require-targets" then
+		requireTargets = true
+	else
 		table.insert(targets, arg)
 	end
-else
+end
+if #targets == 0 then
 	collectSnapshots(".", targets)
 	collectSnapshots("snapshots", targets)
+	collectSnapshots("assets/exports", targets)
 end
 table.sort(targets)
 
 if #targets == 0 then
+	if requireTargets then
+		print("FAIL: no .rbxl/.rbxm snapshots found to audit.")
+		process.exit(1)
+	end
 	print("SKIP: no .rbxl/.rbxm snapshots found.")
 	process.exit(0)
 end

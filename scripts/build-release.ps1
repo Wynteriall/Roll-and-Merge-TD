@@ -1,15 +1,18 @@
 <#
 .SYNOPSIS
-    Processes src/ with Darklua (__STUDIO_DEV__ = false) into dist/ and builds dist/release.rbxl.
+    Processes src/ with Darklua (__STUDIO_DEV__ = false) into dist/, assembles the reviewed HQ, and verifies dist/release.rbxl.
 #>
 [CmdletBinding()]
-param()
+param(
+    [string]$HqModel = 'assets/exports/SkyCarrierLobby.rbxm'
+)
 
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
 
 $ProjectRoot = Split-Path -Parent $PSScriptRoot
 $DistDir = Join-Path $ProjectRoot 'dist'
+$ScriptsRbxl = Join-Path $DistDir 'release-scripts.rbxl'
 $OutRbxl = Join-Path $DistDir 'release.rbxl'
 
 $rokitBin = Join-Path $env:USERPROFILE '.rokit\bin'
@@ -61,10 +64,14 @@ try {
         }
     }
 
-    Invoke-NativeStep -Label 'rojo build' -Exe 'rojo' -Arguments @('build', 'build.project.json', '--output', $OutRbxl)
+    Invoke-NativeStep -Label 'rojo build' -Exe 'rojo' -Arguments @('build', 'build.project.json', '--output', $ScriptsRbxl)
+    Invoke-NativeStep -Label 'hq-install' -Exe 'lune' -Arguments @('run', 'scripts/lobby/hq', 'install', $ScriptsRbxl, $OutRbxl, $HqModel)
+    Remove-Item -LiteralPath $ScriptsRbxl -Force -ErrorAction SilentlyContinue
+    Invoke-NativeStep -Label 'hq-validate' -Exe 'lune' -Arguments @('run', 'scripts/lobby/hq', 'validate', $OutRbxl)
+    Invoke-NativeStep -Label 'audit-rbxl' -Exe 'lune' -Arguments @('run', 'scripts/perf/audit_rbxl.luau', '--require-targets', $OutRbxl)
 
     $sizeKb = [math]::Round((Get-Item -LiteralPath $OutRbxl).Length / 1KB, 1)
-    Write-Host "PASS: release build ready at dist/release.rbxl ($sizeKb KB, dev harnesses stripped)." -ForegroundColor Green
+    Write-Host "PASS: release build ready at dist/release.rbxl ($sizeKb KB, dev harnesses stripped, HQ validated & world-audited)." -ForegroundColor Green
 } finally {
     Pop-Location
 }

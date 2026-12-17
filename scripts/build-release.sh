@@ -6,7 +6,9 @@ set -euo pipefail
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 PROJECT_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
 DIST_DIR="$PROJECT_ROOT/dist"
+SCRIPTS_RBXL="$DIST_DIR/release-scripts.rbxl"
 OUT_RBXL="$DIST_DIR/release.rbxl"
+HQ_MODEL="${1:-${HQ_MODEL_PATH:-assets/exports/SkyCarrierLobby.rbxm}}"
 
 if [ -d "$HOME/.rokit/bin" ]; then
   export PATH="$HOME/.rokit/bin:$PATH"
@@ -39,7 +41,11 @@ for dirpath, _, filenames in os.walk(dist):
                     sys.exit(1)
 PY
 
-rojo build build.project.json --output "$OUT_RBXL"
+rojo build build.project.json --output "$SCRIPTS_RBXL"
+lune run scripts/lobby/hq install "$SCRIPTS_RBXL" "$OUT_RBXL" "$HQ_MODEL"
+rm -f "$SCRIPTS_RBXL"
+lune run scripts/lobby/hq validate "$OUT_RBXL"
+lune run scripts/perf/audit_rbxl.luau --require-targets "$OUT_RBXL"
 
 SIZE_KB="$(python3 -c "import os; print(f'{os.path.getsize(\"$OUT_RBXL\")/1024:.1f}')")"
-echo "PASS: release build ready at dist/release.rbxl (${SIZE_KB} KB, dev harnesses stripped)."
+echo "PASS: release build ready at dist/release.rbxl (${SIZE_KB} KB, dev harnesses stripped, HQ validated & world-audited)."
