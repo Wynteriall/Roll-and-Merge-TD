@@ -87,7 +87,7 @@ export type SkyboxSpec = {
 	mothership: MothershipSpec,
 	sunsetSun: CelestialSpec,
 	brightMoon: CelestialSpec,
-	cloudBaseY: number,
+	starCount: number,
 	cloudMinY: number,
 	cloudMaxY: number,
 }
@@ -102,6 +102,8 @@ export type LightingSpec = {
 	atmosphereOffset: number,
 	atmosphereHaze: number,
 	atmosphereGlare: number,
+	atmosphereColorHex: string,
+	atmosphereDecayHex: string,
 	outdoorAmbientHex: string,
 	ambientHex: string,
 	colorShiftTopHex: string,
@@ -202,6 +204,8 @@ end
 
 local LobbyLayoutConfig = {}
 
+LobbyLayoutConfig.SERVER_FOLDER_NAME = "SkyCarrierLobby"
+
 LobbyLayoutConfig.FOOTPRINT = table.freeze({
 	width = 192,
 	depth = 184,
@@ -223,6 +227,7 @@ LobbyLayoutConfig.PALETTE = table.freeze({
 		deckMid = "#94A3B8",
 		hullTrim = "#3B485E",
 		primaryAccent = "#06B6D4",
+		stepMarker = "#FFA64D",
 		thrusterGlow = "#38BDF8",
 		signBackground = "#1E293B",
 		signText = "#F8FAFC",
@@ -234,16 +239,33 @@ LobbyLayoutConfig.PALETTE = table.freeze({
 		secondaryVent = "#FF8A3D",
 	}),
 	sky = table.freeze({
-		zenith = "#070B19",
-		midUpper = "#1B1E3D",
-		midLower = "#7C2D49",
-		horizon = "#F97316",
-		sunsetSun = "#FFE08A",
-		brightMoon = "#E8F4FF",
-		cloudTop = "#FDBA74",
-		cloudUnderside = "#3B3154",
+		sunsetSun = "#FFF4BE",
+		brightMoon = "#DAF6FF",
+		cloudTop = "#E8C4DD",
+		cloudUnderside = "#786798",
 	}),
 })
+
+-- The arena keeps the original server preset. Only the lobby client uses dusk.
+LobbyLayoutConfig.DUSK = table.freeze({
+	prioritizeLightingQuality = true,
+	clockTime = 18.45,
+	geographicLatitude = 18,
+	brightness = 2.2,
+	exposureCompensation = 0.08,
+	atmosphereDensity = 0.21,
+	atmosphereOffset = 0.12,
+	atmosphereHaze = 1.65,
+	atmosphereGlare = 0,
+	atmosphereColorHex = "#FFB59D",
+	atmosphereDecayHex = "#644C9F",
+	outdoorAmbientHex = "#7883B1",
+	ambientHex = "#625579",
+	colorShiftTopHex = "#FFC695",
+	bloomIntensity = 0.13,
+	bloomSize = 20,
+	bloomThreshold = 1.45,
+}) :: LightingSpec
 
 LobbyLayoutConfig.LIGHTING = table.freeze({
 	prioritizeLightingQuality = true,
@@ -255,30 +277,44 @@ LobbyLayoutConfig.LIGHTING = table.freeze({
 	atmosphereOffset = 0.15,
 	atmosphereHaze = 1.4,
 	atmosphereGlare = 0.25,
+	atmosphereColorHex = "#F99660",
+	atmosphereDecayHex = "#1C1E3E",
 	outdoorAmbientHex = "#1C2648",
 	ambientHex = "#241E38",
 	colorShiftTopHex = "#FFE08A",
-	bloomIntensity = 0.35,
-	bloomSize = 20,
-	bloomThreshold = 1.1,
+	bloomIntensity = 0.52,
+	bloomSize = 22,
+	bloomThreshold = 1.12,
 }) :: LightingSpec
 
--- Symmetrical 3-Tier Sky-Carrier deck slabs (top surfaces at Y=0, +4, +8; thickness 4)
+-- Separate the three elevations by value as well as hue under the cool twilight fill.
+local floor = table.freeze({
+	field = "#808B98",
+	landing = "#BCA995",
+	arrival = "#D6D8D2",
+	perimeter = "#737E87",
+	tread = "#9B9D9F",
+	wearSeed = 71349,
+	scuff = "#423F3D",
+})
+LobbyLayoutConfig.FLOOR = floor
+
+-- Abut same-height slabs edge to edge so their concrete and wear masks never overlap.
 local deckSlabs: { DeckSlabSpec } = {
 	-- Tier 1 (Y = 0)
-	makeDeckSlab("CoreMainDeck", "base", v3(0, -2, 1), v3(188, 4, 90), "#CBD5E1"),
-	makeDeckSlab("NorthLaunchApron", "base", v3(0, -2, -64), v3(124, 4, 40), "#CBD5E1"),
-	makeDeckSlab("NorthProwCap", "base", v3(0, -2, -88), v3(28, 4, 8), "#94A3B8"),
-	makeDeckSlab("NwSunsetPier", "base", v3(-72, -2, -48), v3(48, 4, 36), "#CBD5E1"),
-	makeDeckSlab("NePvpPier", "base", v3(72, -2, -48), v3(48, 4, 36), "#CBD5E1"),
-	makeDeckSlab("SwClanTerrace", "base", v3(-64, -2, 62), v3(60, 4, 44), "#CBD5E1"),
-	makeDeckSlab("SeBattlepassTerrace", "base", v3(64, -2, 62), v3(60, 4, 44), "#CBD5E1"),
-	-- Tier 2 (Y = +4)
-	makeDeckSlab("CenterCommandDais", "mid", v3(0, 2, 4), v3(62, 4, 50), "#CBD5E1"),
-	makeDeckSlab("SouthArrivalPromenade", "mid", v3(0, 2, 35.5), v3(28, 4, 13), "#94A3B8"),
-	makeDeckSlab("NorthBreachPier", "mid", v3(0, 2, -71), v3(42, 4, 34), "#CBD5E1"),
+	makeDeckSlab("CoreMainDeck", "base", v3(0, -2, 8), v3(188, 4, 76), floor.field),
+	makeDeckSlab("NorthLaunchApron", "base", v3(0, -2, -57), v3(124, 4, 54), floor.field),
+	makeDeckSlab("NorthProwCap", "base", v3(0, -2, -88), v3(28, 4, 8), floor.perimeter),
+	makeDeckSlab("NwSunsetPier", "base", v3(-79, -2, -48), v3(34, 4, 36), floor.perimeter),
+	makeDeckSlab("NePvpPier", "base", v3(79, -2, -48), v3(34, 4, 36), floor.perimeter),
+	makeDeckSlab("SwClanTerrace", "base", v3(-66, -2, 65), v3(56, 4, 38), floor.perimeter),
+	makeDeckSlab("SeBattlepassTerrace", "base", v3(66, -2, 65), v3(56, 4, 38), floor.perimeter),
+	-- Tier 2 (Y = +4). One solid landing from the dais to the stern, beneath both stair flanks.
+	makeDeckSlab("CenterCommandDais", "mid", v3(0, 2, 4), v3(62, 4, 50), floor.landing),
+	makeDeckSlab("SouthArrivalPromenade", "mid", v3(0, 2, 60.5), v3(76, 4, 63), floor.landing),
+	makeDeckSlab("NorthBreachPier", "mid", v3(0, 2, -71), v3(42, 4, 34), floor.landing),
 	-- Tier 3 (Y = +8)
-	makeDeckSlab("SouthArrivalDeck", "top", v3(0, 6, 73), v3(76, 4, 38), "#CBD5E1"),
+	makeDeckSlab("SouthArrivalDeck", "top", v3(0, 6, 73), v3(76, 4, 38), floor.arrival),
 }
 LobbyLayoutConfig.DECK_SLABS = table.freeze(deckSlabs)
 
@@ -515,16 +551,16 @@ LobbyLayoutConfig.SKYBOX = table.freeze({
 		pitchDeg = 12,
 	}),
 	sunsetSun = table.freeze({
-		pos = v3(-175, 24, -275),
-		radius = 42,
-		colorHex = "#FFE08A",
+		pos = v3(-195, 56, -305),
+		radius = 27,
+		colorHex = LobbyLayoutConfig.PALETTE.sky.sunsetSun,
 	}),
 	brightMoon = table.freeze({
-		pos = v3(165, 195, -265),
-		radius = 24,
-		colorHex = "#E8F4FF",
+		pos = v3(211, 190, -302),
+		radius = 21,
+		colorHex = LobbyLayoutConfig.PALETTE.sky.brightMoon,
 	}),
-	cloudBaseY = -44,
+	starCount = 5000,
 	cloudMinY = -64,
 	cloudMaxY = -40,
 }) :: SkyboxSpec

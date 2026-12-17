@@ -53,7 +53,8 @@ This directory organizes the game documentation into three top-level entry point
   - [Co-op, Solo Mode & Leaver Protection](./design/multiplayer/coop-and-solo.md)
   - [Game Modes, Story Framing & Leaderboards *(Draft)*](./design/multiplayer/game-modes.md)
 - **Lobby & Live-Ops *(Draft Notes)***
-  - [3D Lobby, Mothership Skybox & Live Spectating *(Draft)*](./design/lobby-and-liveops/lobby-and-spectating.md)
+  - [Sky-Carrier HQ and live spectating](./design/lobby-and-liveops/lobby-and-spectating.md) · [Hull redesign and twilight concept](./design/lobby-and-liveops/lobby-and-spectating.md#carrier-redesign)
+  - [Studio lobby migration plan and six implementation tickets](../.scratch/lobby-studio-migration/spec.md)
   - [Clans & Rotating Weekly Events *(Draft)*](./design/lobby-and-liveops/clans-and-events.md)
   - [QoL Benefits, Tactical AFK Patrol & Quests](./design/lobby-and-liveops/retention-and-benefits.md)
 - **Planning**

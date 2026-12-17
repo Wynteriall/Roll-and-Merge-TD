@@ -26,6 +26,8 @@ require("./match_rewards.spec")
 require("./player_settings.spec")
 require("./player_profile.spec")
 require("./lobby_layout.spec")
+require("./lobby_world.spec")
+require("./lobby_backdrop.spec")
 require("./lobby_station_catalog.spec")
 require("./lobby_interactions.spec")
 

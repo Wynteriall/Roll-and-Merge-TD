@@ -16,6 +16,7 @@ Before adding new dependencies or custom systems, evaluate in order:
 - Every Service (`src/server/Services/`) and Controller (`src/client/Controllers/`) exports `Init(registry)` and `Start()`.
 - Call `debug.setmemorycategory(moduleName)` inside `Init()`.
 - Track connections, instances, and tasks with `Trove` so teardown is deterministic; attach per-player listeners (e.g., `CharacterAdded`) to per-player child `Trove`s cleaned on `Players.PlayerRemoving`.
+- During the [Studio lobby migration](./.scratch/lobby-studio-migration/spec.md), treat saved instances as borrowed. Track the connections and runtime copies that the service or controller creates. Startup, Studio rebuild actions and teardown must preserve designer-owned roots.
 - Prefer event-driven signal waits (`LemonSignal` / `RBXScriptSignal` + `task.delay`) over `task.wait(...)` polling loops.
 - Wrap all Studio-only hooks (`StudioBridge.expose`, `PerfService`, `PerfController`, `UiStoryMounter`, debug triggers) with `if __STUDIO_DEV__ ~= false and RunService:IsStudio() then` (enforced automatically by `scripts/verify.ps1`).
 

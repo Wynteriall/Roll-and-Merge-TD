@@ -3,7 +3,7 @@
 > **Role:** Single source of truth for story-driven environments, mode-specific board layouts, materials, lighting, and future Blender/Cube `.glb` budgets.
 
 ## 1. Story-Driven 3-Environment Split
-- **Sky-Carrier HQ (Lobby):** Human coalition transport & command aircraft floating in the twilight clouds. Players deploy from here down to Earth (Co-op) or up into the alien Mothership (Solo Breach).
+- **Sky-Carrier HQ (Lobby).** Players deploy from a Coalition command ship down to Earth (Co-op) or up into the alien Mothership (Solo Breach). The [next carrier art pass](../lobby-and-liveops/lobby-and-spectating.md#carrier-redesign) gives HQ a longer bow, deep continuous hull and prominent stern engines. Keep the ship's crisp Roblox forms against soft, natural clouds. A coral afterglow from the west and cool moonlight from the northeast should both be visible on the hull. Permanent starry twilight belongs to HQ. Each destination keeps its own lighting.
 - **Co-op — World Defense (Starter Biome: Fortified City Outpost):** Defending Earth's frontlines from the alien invasion at golden dusk.
 - **Mothership Breach — Solo Campaign (Biomechanical Hive Deck):** Assaulting the interior/deck of the alien Mothership by dropping an armored human beachhead platform directly onto the enemy ship.
 
